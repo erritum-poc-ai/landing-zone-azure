@@ -1,0 +1,17 @@
+# Local Terraform data and private variables. Keep .terraform.lock.hcl tracked.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
+*_override.tf
+*_override.tf.json
+override.tf
+override.tf.json
+.terraformrc
+terraform.rc
+.env
+.env.*
