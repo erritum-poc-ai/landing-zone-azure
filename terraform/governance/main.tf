@@ -100,13 +100,6 @@ resource "azapi_resource" "pilot" {
   }
 }
 
-# One-time adoption of the verified Azure association. Remove this block after
-# the owner applies an import-only plan and verifies the managed placement.
-import {
-  to = azapi_resource.pilot_subscription_placement
-  id = "/providers/Microsoft.Management/managementGroups/lz-pilot/subscriptions/${var.subscription_id}?api-version=2023-04-01"
-}
-
 resource "azapi_resource" "pilot_subscription_placement" {
   type = "Microsoft.Management/managementGroups/subscriptions@2023-04-01"
   # AzAPI imports the ARM resource name without a sensitivity mark. Match
