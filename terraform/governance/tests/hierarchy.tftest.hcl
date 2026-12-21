@@ -76,6 +76,40 @@ run "build_the_pilot_hierarchy" {
   }
 }
 
+run "pilot_policy_is_audit_only" {
+  command = plan
+
+  assert {
+    condition = (
+      length(azapi_resource.pilot_audit_definition) == 4 &&
+      length(azapi_resource.pilot_audit_assignment) == 4 &&
+      alltrue([
+        for key, definition in azapi_resource.pilot_audit_definition :
+        definition.parent_id == azapi_resource.pilot.id &&
+        definition.body.properties.policyRule.then.effect == "audit" &&
+        azapi_resource.pilot_audit_assignment[key].parent_id == azapi_resource.pilot.id &&
+        azapi_resource.pilot_audit_assignment[key].body.properties.enforcementMode == "DoNotEnforce" &&
+        azapi_resource.pilot_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
+        !can(azapi_resource.pilot_audit_assignment[key].body.identity)
+      ])
+    )
+    error_message = "Every pilot policy must be Audit-only, non-enforcing, and paired with a Pilot-scoped assignment without a remediation identity."
+  }
+
+  assert {
+    condition = (
+      toset(local.required_pilot_tags) == toset(["owner", "environment", "cost-centre", "data-classification"]) &&
+      local.pilot_audit_policies["lz-audit-resource-tags"].mode == "Indexed" &&
+      local.pilot_audit_policies["lz-audit-rg-tags"].mode == "All" &&
+      local.pilot_audit_policies["lz-audit-location"].rule.allOf[1].notEquals == "australiaeast" &&
+      toset(local.pilot_audit_policies["lz-audit-location"].rule.allOf[2].not.allOf[1].in) == toset(["Microsoft.Insights/diagnosticSettings", "Microsoft.Consumption/budgets"]) &&
+      local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[0].notEquals == false &&
+      local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[1].notEquals == "Disabled"
+    )
+    error_message = "Pilot Audit rules must preserve the approved region, narrow global exceptions, required tags, and both storage public access checks."
+  }
+}
+
 run "reject_invalid_tenant_id" {
   command = plan
 
