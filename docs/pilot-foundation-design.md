@@ -1,0 +1,201 @@
+# Azure landing zone pilot foundation design
+
+**Status:** Proposed. This document and its PR do not authorize provisioning,
+subscription moves, resource provider registrations, role assignments, or a
+Terraform apply.
+
+## Context
+
+The [pilot bootstrap smoke test](pilot-bootstrap.md) proved the core execution
+boundary: HCP Terraform running against a dedicated Australia East resource
+group using separate Entra OIDC plan and apply identities, manual apply
+approval (`auto-apply` disabled), and reviewed cleanup.
+
+This document defines **Phase 1 (Pilot Foundation)**: establishing the
+management group hierarchy, baseline Azure Policy guardrails, central Activity
+Log monitoring, budget alerting, and a private-only test workload in the
+existing single non-production subscription before expanding to multiple
+subscriptions or production workloads.
+
+Where Microsoft and Google guidance differ, follow Microsoft Cloud Adoption
+Framework (CAF) guidance.
+
+## Goals and non-goals
+
+### Goals
+
+- Establish a lightweight CAF intermediate management group hierarchy below the
+  Tenant Root Group and place the approved pilot subscription under the pilot
+  child group.
+- Enforce baseline Azure Policy guardrails at the pilot management group scope
+  (never at Tenant Root Group), starting in Audit / `DoNotEnforce` mode and
+  moving to Deny only after compliance verification.
+- Route subscription Activity Logs to a central Log Analytics workspace in
+  Australia East with 30-day retention and configure a non-blocking monthly
+  Azure Consumption budget alert.
+- Prove policy enforcement and diagnostic delivery with a minimal, private-only
+  Storage Account in Australia East.
+- Maintain strict state, workspace, and identity separation in HCP Terraform
+  with manual apply approval on every workspace.
+
+### Non-goals
+
+- Creating a second subscription or automating subscription vending (deferred
+  until Phase 1 is verified and billing requirements are confirmed).
+- Deploying Hub-Spoke or Virtual WAN networking, Azure Firewall, VPN/ExpressRoute
+  gateways, or shared Private DNS Zones.
+- Enabling paid Microsoft Defender for Cloud plans or Microsoft Entra PIM
+  licensing changes.
+- Deploying to Azure from GitHub Actions. GitHub Actions runs offline checks
+  only (`fmt`, `validate`, mocked `test`).
+
+## Architecture
+
+### Management group hierarchy and scope
+
+```mermaid
+flowchart TB
+  Root["Tenant Root Group (no pilot policies)"] --> LZRoot["lz-root (Intermediate Root)"]
+  LZRoot --> Platform["lz-platform (Reserved for future Platform subscriptions)"]
+  LZRoot --> LZs["lz-landing-zones"]
+  LZs --> Pilot["lz-pilot (Pilot Policy Scope)"]
+  Pilot --> Sub["Approved Non-Production Pilot Subscription"]
+  Sub --> RGMon["rg-lz-pilot-management-aue (Log Analytics)"]
+  Sub --> RGWkld["rg-lz-pilot-workload-smoke-aue (Private Storage Account)"]
+```
+
+### HCP Terraform workspace separation
+
+Each layer uses its own HCP Terraform workspace in the `azure-pilot` project,
+its own remote state, and its own pair of Entra OIDC plan/apply service
+principals (see [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)).
+
+| Workspace | Working directory | Manages | Scope |
+| --- | --- | --- | --- |
+| `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, `lz-pilot`), pilot subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & `lz-pilot` |
+| `management` | `terraform/management` | Central Log Analytics workspace (`australiaeast`, 30-day retention), subscription Activity Log diagnostic setting, and monthly budget alert | Pilot subscription & `rg-lz-pilot-management-aue` |
+| `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to central Log Analytics | `rg-lz-pilot-workload-smoke-aue` only |
+
+Workspaces do not share Terraform state. Only non-secret resource IDs needed
+across layers (such as the Log Analytics workspace resource ID for diagnostic
+settings) are passed explicitly through reviewed workspace variables.
+
+## Identity, RBAC, and bootstrap boundaries
+
+- **Separate plan and apply identities per workspace:** Every workspace uses
+  distinct Entra applications with federated credentials bound to exact
+  `organization:<ORG>:project:azure-pilot:workspace:<WS>:run_phase:plan` and
+  `…:run_phase:apply` subjects. No client secrets are created.
+- **Least privilege:**
+  - Plan identities receive read-only roles (`Reader` / `Management Group Reader`
+    as required for the workspace scope).
+  - Apply identities receive narrowly scoped write roles for their layer only
+    (for example, `Resource Policy Contributor` at `lz-pilot`, `Log Analytics
+    Contributor` / `Monitoring Contributor` at the management resource group,
+    and `Storage Account Contributor` at the workload resource group).
+  - Do not grant subscription-wide `Owner` or `User Access Administrator` to
+    routine Terraform workspaces.
+- **One-time bootstrap prerequisites (operator-performed after separate approval):**
+  1. Verify required Azure resource providers are registered in the pilot
+     subscription (`Microsoft.Management`, `Microsoft.Authorization`,
+     `Microsoft.PolicyInsights`, `Microsoft.Insights`,
+     `Microsoft.OperationalInsights`, `Microsoft.Consumption`,
+     `Microsoft.Storage`).
+  2. If the Tenant Root Group hierarchy is not yet initialized, an authorized
+     Entra administrator elevates access temporarily to initialize management
+     groups and delegate `Management Group Contributor` on the target scope,
+     then removes the temporary elevation immediately.
+  3. Create the workspace-scoped Entra app registrations, federated credentials,
+     and HCP Terraform workspaces with `auto-apply: false` and
+     `speculative-enabled: false`.
+
+## Governance and policy rollout
+
+Policies are assigned at the `lz-pilot` management group scope (never Tenant
+Root Group) in two gated stages (see
+[ADR-0003](adr/0003-policy-audit-then-deny-rollout.md)):
+
+1. **Stage A — Audit / `DoNotEnforce`:**
+   - **Allowed locations:** `australiaeast` (and `global` only where explicitly
+     documented for global ARM resources such as activity log diagnostic
+     settings or budgets).
+   - **Required tags on resource groups and resources:** `owner`, `environment`,
+     `cost-centre`, `data-classification`.
+   - **Storage public access restriction:** Audit/deny storage accounts that
+     allow public blob access or public network access without an approved
+     exemption.
+   - Verify compliance results in Azure Policy and confirm zero unintended hits
+     on existing bootstrap resources before advancing.
+2. **Stage B — Deny (`Default` enforcement):**
+   - Switch the verified assignments at `lz-pilot` to enforce.
+   - Record Azure Policy evaluation and propagation delays (~15–30 minutes) in
+     the rollout runbook.
+   - Document any required exemption with scope, owner, rationale, and expiry
+     date.
+
+## Observability and cost posture
+
+- **Central Log Analytics workspace:** Deployed in `australiaeast` using the
+  `PerGB2018` SKU with **30-day retention** (the minimum included retention
+  window) and a daily cap configured as a safety guardrail.
+- **Activity Logs:** Subscription Activity Log diagnostic setting sends
+  Administrative, Security, ServiceHealth, Alert, Policy, and Autoscale events
+  to the central workspace. Azure Activity Log ingestion into Log Analytics is
+  free of ingestion charges.
+- **Budget alerts:** Configure an Azure Consumption budget at the pilot
+  subscription scope with forecasted and actual threshold notifications (for
+  example, 50%, 80%, 100%). Budget alerts notify owners; they do not stop
+  spending.
+- **Target cost:** Near **$0–$5/month** at pilot scale. Paid Defender for Cloud
+  plans, Azure Firewall, VPN/ExpressRoute, and VMs remain off.
+
+## Pilot workload verification (`workload-smoke`)
+
+After `governance` (in Deny mode) and `management` are verified:
+
+1. **Compliant deployment test:** Plan and (after explicit approval) apply
+   `terraform/workload-smoke` to create a private-only Storage Account in
+   `australiaeast` (`public_network_access_enabled = false`,
+   `allow_nested_items_to_be_public = false`, HTTPS-only, TLS 1.2+, required
+   tags applied) with diagnostic settings pointing to the central Log Analytics
+   workspace.
+2. **Policy enforcement test:** Verify through a non-applied plan or controlled
+   negative test that attempting to deploy a resource in a disallowed region
+   (for example, `eastus`) or without required tags is denied by Azure Policy at
+   `lz-pilot`.
+3. **Observability test:** Confirm the deployment's Activity Log entries and
+   Storage diagnostic logs appear in the central Log Analytics workspace.
+4. **Offboarding test:** Remove `workload-smoke` via a reviewed plan and confirm
+   the workload resource group returns to an empty state without affecting
+   `governance` or `management`.
+
+## Alternatives and trade-offs
+
+- **Single subscription vs. two subscriptions now:** Starting with the single
+  approved subscription avoids billing-agreement blockers and speeds up
+  end-to-end validation while keeping the CAF management group structure ready
+  for a dedicated Management subscription later (see
+  [ADR-0002](adr/0002-management-group-and-single-subscription-pilot.md)).
+- **Direct AzAPI/AzureRM vs. AVM modules:** Prefer Azure Verified Modules (AVM)
+  where stable, pinned versions fit the minimal scope without pulling in
+  unneeded paid resources or overly broad provider permissions; use direct
+  pinned `azurerm`/`azapi` resources where narrower permissions or clearer plan
+  diffs are needed.
+
+## Open questions for private configuration
+
+Before bootstrapping `management`, the owner supplies these private values
+directly in HCP Terraform (never committed to this repository):
+
+1. Monthly budget alert amount and currency (for example, AUD 20).
+2. Alert recipient email address(es) for budget notifications.
+3. Confirmation of whether to retain or retire `rg-azure-pilot-bootstrap` and
+   the `tag-smoke` workspace once Phase 1 is active.
+
+## References
+
+- [ADR-0001: HCP Terraform remote execution and Entra OIDC](adr/0001-hcp-terraform-and-oidc-execution.md)
+- [ADR-0002: Management group hierarchy and single-subscription pilot](adr/0002-management-group-and-single-subscription-pilot.md)
+- [ADR-0003: Azure Policy audit-first rollout](adr/0003-policy-audit-then-deny-rollout.md)
+- [Microsoft Cloud Adoption Framework: Azure landing zone](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/)
+- [Microsoft: Azure landing zone management group hierarchy](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-management-groups)

@@ -1,0 +1,43 @@
+name: Terraform offline checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Format, validate, and mocked tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive -diff terraform
+
+      - name: Validate and test each Terraform root
+        run: |
+          set -euo pipefail
+          for dir in terraform/*; do
+            if [ -d "$dir" ] && compgen -G "$dir/*.tf" > /dev/null; then
+              echo "::group::$dir"
+              terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly -no-color
+              terraform -chdir="$dir" validate -no-color
+              if [ -d "$dir/tests" ]; then
+                terraform -chdir="$dir" test -no-color
+              fi
+              echo "::endgroup::"
+            fi
+          done
