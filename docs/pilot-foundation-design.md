@@ -142,6 +142,9 @@ flowchart LR
 
 ## Governance and policy rollout
 
+Complete the [subscription placement preflight, move, and import](pilot-subscription-placement.md)
+before rolling out pilot policy.
+
 Policies are assigned at the `lz-pilot` management group scope (never Tenant
 Root Group) in two gated stages (see
 [ADR-0003](adr/0003-policy-audit-then-deny-rollout.md)):

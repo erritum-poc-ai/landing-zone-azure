@@ -1,0 +1,54 @@
+# Pilot subscription placement: preflight, move, and import
+
+Keep subscription placement separate from policy rollout. Use an operator with
+existing Azure access for this one-time move, then adopt the verified placement
+in Terraform. Do not give the HCP workload identity standing permission to
+write or delete Azure role assignments to perform the move.
+
+## 1. Read-only preflight
+
+- Verify the current parent and the full destination ancestry in Azure. Compare
+  the pilot subscription's effective role assignments with the roles it will
+  inherit at `lz-pilot`. Include group membership, role conditions, and deny
+  assignments. Review inherited Owner grants to automation identities explicitly:
+  a management-group grant can extend to the subscription after the move.
+- Compare policy and initiative assignments, definition effects and assignment
+  parameters, enforcement mode, exclusions, and exemptions at the current scope
+  and along the destination ancestry. Confirm that new controls won't block
+  approved workloads or their management. A denied or incomplete inventory is a
+  blocker, not evidence that there are no controls.
+- Verify the operator's effective permissions against Microsoft's
+  [subscription move requirements](https://learn.microsoft.com/en-us/azure/governance/management-groups/manage#move-management-groups-and-subscriptions).
+  Check the subscription, destination, and current parent separately. The
+  Tenant Root Group exception applies to the parent check at Tenant Root Group;
+  it doesn't waive destination permissions. Direct subscription Owner alone is
+  not enough. Check that an authorized operator could reverse the move if needed.
+
+## 2. Move and verify in Azure
+
+- Record the scope, approval, expected inheritance changes, and rollback plan
+  privately before the move. Use the approved operator, not a new HCP grant.
+- After the move, confirm the direct parent in Azure and recheck effective
+  access and policy. Allow for management-group cache propagation; don't repeat
+  the move on stale evidence. Stop if placement or inherited controls differ
+  from the preflight. A reverse move is a separate live operation and needs the
+  permissions applicable at that time.
+
+## 3. Adopt placement in Terraform
+
+- Verify that Azure reports the expected subscription under `lz-pilot` and that
+  the governance workspace does not already manage the association. Prepare a
+  reviewed, one-time Terraform `import` block targeting
+  `azapi_resource.pilot_subscription_placement`. Derive the Azure resource ID
+  from the configured destination and private `subscription_id` workspace
+  input; do not commit a resolved ID.
+- Verify the HCP plan shows only the intended import, with no creates, updates,
+  replacements or deletes. If Terraform proposes a write or the remote object
+  cannot be read, stop and reconcile before proceeding. Keep auto-apply off and
+  leave the apply to the owner. Do not use a failed placement run as a retry.
+- After apply, verify the managed association and Azure parent. Remove the
+  one-time import block in a reviewed change and verify a no-op plan. Only then
+  proceed with the separate Audit / `DoNotEnforce` rollout.
+
+Keep tenant and subscription IDs, live role and policy inventories, state,
+credentials, and raw plan output out of this public repository.
