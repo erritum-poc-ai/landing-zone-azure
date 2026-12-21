@@ -46,8 +46,8 @@ Framework (CAF) guidance.
   gateways, or shared Private DNS Zones.
 - Enabling paid Microsoft Defender for Cloud plans or Microsoft Entra PIM
   licensing changes.
-- Deploying to Azure from GitHub Actions. GitHub Actions runs offline checks
-  only (`fmt`, `validate`, mocked `test`).
+- Deploying to Azure from GitHub Actions. GitHub runs
+  [source and security checks](security-testing.md) without Azure access.
 
 ## Architecture
 

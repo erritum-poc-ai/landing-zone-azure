@@ -22,9 +22,8 @@ changes, without storing static cloud credentials in GitHub or HCP Terraform.
    federation (OIDC)** with separate single-tenant applications and service
    principals for `run_phase:plan` (read-only) and `run_phase:apply` (narrowly
    scoped write) per workspace.
-4. Use **GitHub Actions** strictly for offline checks (`terraform fmt`,
-   `terraform validate`, mocked `terraform test`) with zero Azure or HCP
-   credentials.
+4. Use **GitHub Actions** for [source and security checks](../security-testing.md)
+   and scheduled finding triage, with no Azure or HCP credentials.
 
 ## Consequences
 

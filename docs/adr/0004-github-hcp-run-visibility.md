@@ -40,7 +40,7 @@ sensitive run data behind authenticated boundaries:
 
 ## Alternatives considered
 
-- **GitHub Actions calling the HCP Terraform API on `push` to `main`:** A
+- **Deferred: GitHub Actions calling the HCP Terraform API on `push` to `main`:** A
   workflow triggered only on `main` could use a plan-only HCP API token to
   queue saved plans and publish a GitHub Deployment or job summary with
   sanitized resource counts. This remains a viable optional extension if GitHub
