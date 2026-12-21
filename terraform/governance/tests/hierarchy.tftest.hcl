@@ -31,15 +31,6 @@ override_resource {
   }
 }
 
-# Mock the association targeted by the one-time configuration import.
-override_resource {
-  override_during = plan
-  target          = azapi_resource.pilot_subscription_placement
-  values = {
-    id = "/providers/Microsoft.Management/managementGroups/lz-pilot/subscriptions/00000000-0000-0000-0000-000000000002"
-  }
-}
-
 run "build_the_pilot_hierarchy" {
   command = plan
 
