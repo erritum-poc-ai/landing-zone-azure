@@ -23,6 +23,14 @@ override_resource {
   }
 }
 
+override_resource {
+  override_during = plan
+  target          = azapi_resource.pilot
+  values = {
+    id = "/providers/Microsoft.Management/managementGroups/lz-pilot"
+  }
+}
+
 run "build_the_pilot_hierarchy" {
   command = plan
 
@@ -56,6 +64,15 @@ run "build_the_pilot_hierarchy" {
       ])
     )
     error_message = "Pilot must be under Landing Zones, and each group must use the tenant-scoped management group API."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.pilot_subscription_placement.type == "Microsoft.Management/managementGroups/subscriptions@2023-04-01" &&
+      azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
+      azapi_resource.pilot_subscription_placement.name == var.subscription_id
+    )
+    error_message = "The approved pilot subscription must be placed directly under lz-pilot."
   }
 }
 
