@@ -9,7 +9,7 @@ apply approval before deploying a landing zone. The pilot uses one existing
 non-production subscription and one dedicated, empty resource group,
 `rg-azure-pilot-bootstrap`, in Australia East (`australiaeast`). An authorized
 operator creates the group separately. HCP Terraform adds and then removes only
-`azure-pilot-smoke-test=hcp-terraform` using the Azure Tags API. The Terraform
+`lz-pilot-smoke-test=hcp-terraform` using the Azure Tags API. The Terraform
 root does not manage the group's lifecycle, other tags, or child resources.
 
 ```mermaid
@@ -99,7 +99,8 @@ Microsoft and Google guidance differ, follow Microsoft.
 
 - From a reviewed commit, queue a plan for `Merge`. Verify it targets only the
   `Microsoft.Resources/tags/default` endpoint at the expected group and sets only
-  `azure-pilot-smoke-test=hcp-terraform`. Verify the plan principal has no write
+  `lz-pilot-smoke-test=hcp-terraform`. Azure rejects tag names beginning with
+  `microsoft`, `azure`, or `windows`. Verify the plan principal has no write
   role and the apply principal has no off-scope role for the pilot. Review the
   plan and verify the commit before approving the apply separately.
 - Verify in Azure that the expected tag appears and that existing tags did not

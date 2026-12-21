@@ -41,7 +41,7 @@ variable "tag_operation" {
 
 locals {
   resource_group_id = "/subscriptions/${var.subscription_id}/resourceGroups/rg-azure-pilot-bootstrap"
-  tag_key           = "azure-pilot-smoke-test"
+  tag_key           = "lz-pilot-smoke-test"
   tag_value         = "hcp-terraform"
 }
 
@@ -66,6 +66,13 @@ resource "azapi_resource_action" "smoke_tag" {
   }
 
   lifecycle {
+    precondition {
+      condition = alltrue([
+        for prefix in ["microsoft", "azure", "windows"] : !startswith(lower(local.tag_key), prefix)
+      ])
+      error_message = "The smoke-test tag name must not start with microsoft, azure, or windows."
+    }
+
     precondition {
       condition     = try(data.azapi_resource.pilot.output.location, null) == "australiaeast"
       error_message = "The pilot resource group must already exist in Australia East."

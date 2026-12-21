@@ -19,7 +19,7 @@ run "merge_only_the_smoke_tag" {
     condition = azapi_resource_action.smoke_tag.method == "PATCH" && (
       azapi_resource_action.smoke_tag.body.operation == "Merge" &&
       length(azapi_resource_action.smoke_tag.body.properties.tags) == 1 &&
-      azapi_resource_action.smoke_tag.body.properties.tags["azure-pilot-smoke-test"] == "hcp-terraform"
+      azapi_resource_action.smoke_tag.body.properties.tags["lz-pilot-smoke-test"] == "hcp-terraform"
     )
     error_message = "Merge must touch only the reserved tag."
   }
@@ -36,9 +36,22 @@ run "delete_only_the_smoke_tag" {
     condition = azapi_resource_action.smoke_tag.method == "PATCH" && (
       azapi_resource_action.smoke_tag.body.operation == "Delete" &&
       length(azapi_resource_action.smoke_tag.body.properties.tags) == 1 &&
-      azapi_resource_action.smoke_tag.body.properties.tags["azure-pilot-smoke-test"] == "hcp-terraform"
+      azapi_resource_action.smoke_tag.body.properties.tags["lz-pilot-smoke-test"] == "hcp-terraform"
     )
     error_message = "Cleanup must touch only the reserved key and value."
+  }
+}
+
+run "use_an_allowed_azure_tag_prefix" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for key in keys(azapi_resource_action.smoke_tag.body.properties.tags) : [
+        for prefix in ["microsoft", "azure", "windows"] : !startswith(lower(key), prefix)
+      ]
+    ]))
+    error_message = "The Azure Tags API rejects tag names starting with microsoft, azure, or windows."
   }
 }
 
@@ -61,7 +74,7 @@ run "refuse_a_conflicting_tag" {
   override_data {
     target = data.azapi_resource.pilot
     values = {
-      output = { location = "australiaeast", tags = { Azure-Pilot-Smoke-Test = "someone-else" } }
+      output = { location = "australiaeast", tags = { Lz-Pilot-Smoke-Test = "someone-else" } }
     }
   }
 
