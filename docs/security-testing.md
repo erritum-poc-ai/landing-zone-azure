@@ -14,10 +14,14 @@ owner approves each exact plan in HCP Terraform.
 | actionlint and zizmor | GitHub Actions syntax and static workflow security | Safety of every upstream action or runtime dependency |
 | Trivy IaC and dependency scan | High and critical IaC misconfigurations and known advisories for supported manifests | Complete advisory coverage for Terraform providers or GitHub Actions |
 | Gitleaks | Potential secrets in Git history; findings are not printed to public logs | Absence of all secrets or revocation of past exposures |
-| Dependabot | Weekly update proposals for GitHub Actions and the configured Terraform root | A vulnerability verdict or permission to auto-merge updates |
+| Dependabot | Daily update checks, including weekends, for GitHub Actions and the configured Terraform roots | A vulnerability verdict or permission to auto-merge updates |
 
-Static security scans also run weekly so new advisories can surface without a
-code change. Review failed checks before merging and make the checks required
+Terraform checks and static security scans are also scheduled every five
+minutes on the default branch, staggered to avoid starting together. Five
+minutes is GitHub Actions' shortest supported interval, not a guaranteed start
+time. Each workflow allows only one active scheduled run at a time; a newer
+queued run can replace an older queued run. Review failed checks before merging
+and make the checks required
 through a separately reviewed branch rules change if they are not already
 required. For legitimate exceptions, record the finding, narrow scope,
 compensating control, owner, and expiry. If an actual secret is detected,
@@ -29,8 +33,10 @@ comments, and artifacts.
 
 ## Upgrade and remediation workflow
 
-- Dependabot opens update PRs for supported Terraform dependencies and GitHub
-  Actions. The same PR checks run on these changes, and a person reviews the
+- Dependabot checks daily for routine updates to supported Terraform
+  dependencies and GitHub Actions. Routine upgrades keep a seven-day release
+  cooldown; security updates do not wait for this cooldown or schedule. The
+  same PR checks run on these changes, and a person reviews the
   version, changelog, and lock-file changes before merge. Track versions
   embedded in shell commands, action inputs, and HCP workspace settings
   separately; Dependabot does not update all of those pins.
