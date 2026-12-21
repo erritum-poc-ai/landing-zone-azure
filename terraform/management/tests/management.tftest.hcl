@@ -1,0 +1,102 @@
+mock_provider "azapi" {
+  override_during = plan
+}
+
+variables {
+  tenant_id           = "00000000-0000-0000-0000-000000000001"
+  subscription_id     = "00000000-0000-0000-0000-000000000002"
+  owner_tag           = "platform-pilot"
+  budget_amount       = 20
+  budget_start_date   = "2026-12-01"
+  budget_alert_emails = ["alerts@example.com"]
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.management_rg
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue"
+  }
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.log_analytics
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+  }
+}
+
+run "build_management_baseline" {
+  command = plan
+
+  assert {
+    condition = (
+      azapi_resource.management_rg.name == "rg-lz-pilot-management-aue" &&
+      azapi_resource.management_rg.location == "australiaeast" &&
+      azapi_resource.management_rg.tags["environment"] == "pilot" &&
+      azapi_resource.management_rg.tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.management_rg.tags["data-classification"] == "internal"
+    )
+    error_message = "Management resource group must be in australiaeast with required pilot tags."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.log_analytics.name == "log-lz-pilot-aue" &&
+      azapi_resource.log_analytics.location == "australiaeast" &&
+      azapi_resource.log_analytics.body.properties.sku.name == "PerGB2018" &&
+      azapi_resource.log_analytics.body.properties.retentionInDays == 30 &&
+      azapi_resource.log_analytics.body.properties.workspaceCapping.dailyQuotaGb == 0.5
+    )
+    error_message = "Log Analytics workspace must use PerGB2018, 30-day retention, and a 0.5 GB daily cap."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.activity_log_diagnostics.body.properties.workspaceId == azapi_resource.log_analytics.id &&
+      length(azapi_resource.activity_log_diagnostics.body.properties.logs) == 6
+    )
+    error_message = "Subscription Activity Log diagnostics must route all 6 categories to the central Log Analytics workspace."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.monthly_budget.body.properties.category == "Cost" &&
+      azapi_resource.monthly_budget.body.properties.timeGrain == "Monthly" &&
+      azapi_resource.monthly_budget.body.properties.amount == 20 &&
+      length(keys(azapi_resource.monthly_budget.body.properties.notifications)) == 4
+    )
+    error_message = "Monthly budget must configure Cost/Monthly with actual 50/80/100 and forecasted 100 alerts."
+  }
+}
+
+run "reject_disallowed_region" {
+  command = plan
+
+  variables {
+    location = "eastus"
+  }
+
+  expect_failures = [var.location]
+}
+
+run "reject_invalid_budget_start_date" {
+  command = plan
+
+  variables {
+    budget_start_date = "2026-12-15"
+  }
+
+  expect_failures = [var.budget_start_date]
+}
+
+run "reject_empty_alert_emails" {
+  command = plan
+
+  variables {
+    budget_alert_emails = []
+  }
+
+  expect_failures = [var.budget_alert_emails]
+}
