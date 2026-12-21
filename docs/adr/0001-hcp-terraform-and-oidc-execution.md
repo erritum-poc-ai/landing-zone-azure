@@ -34,4 +34,6 @@ changes, without storing static cloud credentials in GitHub or HCP Terraform.
 - **Negative:** Requires one-time Entra app registration and federated
   credential setup per workspace and manual approval for every apply.
 - **Reversibility:** Workspaces can later adopt VCS-triggered plans on `main`
-  (still with `auto-apply: false`) without changing the OIDC trust model.
+  (still with `auto-apply: false`) and native GitHub commit status reporting
+  without changing the OIDC trust model (see
+  [ADR-0004](0004-github-hcp-run-visibility.md)).

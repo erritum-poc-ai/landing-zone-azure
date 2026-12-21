@@ -80,6 +80,37 @@ Workspaces do not share Terraform state. Only non-secret resource IDs needed
 across layers (such as the Log Analytics workspace resource ID for diagnostic
 settings) are passed explicitly through reviewed workspace variables.
 
+### GitHub and HCP Terraform run visibility
+
+To correlate GitHub commits with HCP Terraform plans and applies without leaking
+sensitive plan output or credentials into this public repository (see
+[ADR-0004](adr/0004-github-hcp-run-visibility.md)):
+
+```mermaid
+flowchart LR
+  PR["Pull Request"] --> GHA["GitHub Actions (offline fmt/validate/test)"]
+  PR -->|Merge to main| Main["main commit SHA"]
+  Main -->|HCP GitHub App| HCP["HCP Terraform (plan only, auto-apply off)"]
+  HCP -->|Commit status + auth link| Main
+  HCP -->|Sanitized lifecycle webhook| Ops["Private operations log / alerts"]
+  Owner["Owner manual approval"] --> HCP
+```
+
+- **Pre-merge (PRs):** GitHub Actions runs offline checks only (`fmt`,
+  `validate`, mocked `test`) with `contents: read` and zero cloud/HCP secrets.
+  Speculative plans remain disabled for untrusted/fork PRs.
+- **Post-merge (`main`):** Each Phase 1 HCP workspace connects via the HCP
+  Terraform GitHub App scoped to `main` (`auto-apply: false`), publishing native
+  commit status checks (`pending` / `planned` / `applied` / `errored`) directly
+  on the commit SHA with an authenticated link to the exact HCP run.
+- **Run summaries:** HCP run notifications record commit SHA, workspace, run ID,
+  status, and resource change counts (`+add / ~change / -destroy`) in the
+  private operations channel — never raw plan output on public GitHub.
+- **Optional extension:** If GitHub Deployments / Environments visibility is
+  desired later, a `main`-only workflow using a plan-only HCP token (never an
+  apply token and never triggered on PRs) can mirror sanitized run statuses into
+  GitHub Deployments.
+
 ## Identity, RBAC, and bootstrap boundaries
 
 - **Separate plan and apply identities per workspace:** Every workspace uses
@@ -197,5 +228,6 @@ directly in HCP Terraform (never committed to this repository):
 - [ADR-0001: HCP Terraform remote execution and Entra OIDC](adr/0001-hcp-terraform-and-oidc-execution.md)
 - [ADR-0002: Management group hierarchy and single-subscription pilot](adr/0002-management-group-and-single-subscription-pilot.md)
 - [ADR-0003: Azure Policy audit-first rollout](adr/0003-policy-audit-then-deny-rollout.md)
+- [ADR-0004: GitHub and HCP Terraform run visibility](adr/0004-github-hcp-run-visibility.md)
 - [Microsoft Cloud Adoption Framework: Azure landing zone](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/)
 - [Microsoft: Azure landing zone management group hierarchy](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-management-groups)
