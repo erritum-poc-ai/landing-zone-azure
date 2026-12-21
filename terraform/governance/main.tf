@@ -45,6 +45,14 @@ locals {
   tenant_root_id        = "/providers/Microsoft.Management/managementGroups/${var.tenant_id}"
 }
 
+# One-time adoption of lz-root (created on initial PUT before post-create GET
+# failed prior to state write). Remove this import block in a follow-up PR
+# after the governance apply succeeds.
+import {
+  to = azapi_resource.intermediate_root
+  id = "/providers/Microsoft.Management/managementGroups/lz-root?api-version=2023-04-01"
+}
+
 # The ARM scope is the tenant. Azure uses the request body to set the parent
 # within the management group hierarchy.
 resource "azapi_resource" "intermediate_root" {
