@@ -42,6 +42,28 @@ run "delete_only_the_smoke_tag" {
   }
 }
 
+run "target_only_the_pilot_tags_endpoint" {
+  command = plan
+
+  assert {
+    condition = azapi_resource_action.smoke_tag.when == "apply" && (
+      azapi_resource_action.smoke_tag.resource_id ==
+      "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-azure-pilot-bootstrap/providers/Microsoft.Resources/tags/default"
+    )
+    error_message = "Only the pilot group's tag endpoint should be targeted, and only during apply."
+  }
+}
+
+run "refuse_an_invalid_subscription_id" {
+  command = plan
+
+  variables {
+    subscription_id = "not-a-subscription-id"
+  }
+
+  expect_failures = [var.subscription_id]
+}
+
 run "use_an_allowed_azure_tag_prefix" {
   command = plan
 
