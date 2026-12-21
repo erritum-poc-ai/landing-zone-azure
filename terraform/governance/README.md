@@ -1,10 +1,12 @@
-# Pilot governance: management group hierarchy
+# Pilot governance: management group hierarchy and subscription placement
 
-This first governance change creates only the four management groups in the
-[pilot design](../../docs/pilot-foundation-design.md). It does not move a
-subscription, assign Azure Policy or RBAC, change tenant hierarchy settings,
-register providers, or create regional resources. The Tenant Root Group is
-referenced as the parent of `lz-root`, not managed by Terraform.
+This governance root manages the four Phase 1 management groups (`lz-root`,
+`lz-platform`, `lz-landing-zones`, `lz-pilot`) and places the approved pilot
+subscription under `lz-pilot`, as defined in the
+[pilot design](../../docs/pilot-foundation-design.md). It does not yet assign
+Azure Policy, change tenant hierarchy settings, register providers, or create
+regional resources. The Tenant Root Group is referenced as the parent of
+`lz-root`, not managed by Terraform.
 
 Use the existing AzAPI provider pin to send an explicit parent in each
 management-group request. Each group has `prevent_destroy` while its resource

@@ -22,7 +22,7 @@ variable "tenant_id" {
 }
 
 variable "subscription_id" {
-  description = "Approved pilot subscription for provider configuration only. This root does not move subscriptions."
+  description = "Approved pilot subscription UUID for provider configuration and placement under lz-pilot."
   type        = string
   sensitive   = true
   nullable    = false
@@ -94,6 +94,17 @@ resource "azapi_resource" "pilot" {
       details     = { parent = { id = azapi_resource.branch["lz-landing-zones"].id } }
     }
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azapi_resource" "pilot_subscription_placement" {
+  type      = "Microsoft.Management/managementGroups/subscriptions@2023-04-01"
+  name      = var.subscription_id
+  parent_id = azapi_resource.pilot.id
+  body      = {}
 
   lifecycle {
     prevent_destroy = true
