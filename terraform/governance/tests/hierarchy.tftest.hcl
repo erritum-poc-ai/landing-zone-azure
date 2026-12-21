@@ -1,0 +1,80 @@
+mock_provider "azapi" {
+  override_during = plan
+}
+
+variables {
+  tenant_id       = "00000000-0000-0000-0000-000000000001"
+  subscription_id = "00000000-0000-0000-0000-000000000002"
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.intermediate_root
+  values = {
+    id = "/providers/Microsoft.Management/managementGroups/lz-root"
+  }
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.branch["lz-landing-zones"]
+  values = {
+    id = "/providers/Microsoft.Management/managementGroups/lz-landing-zones"
+  }
+}
+
+run "build_the_pilot_hierarchy" {
+  command = plan
+
+  assert {
+    condition = (
+      azapi_resource.intermediate_root.name == "lz-root" &&
+      azapi_resource.intermediate_root.body.properties.details.parent.id ==
+      "/providers/Microsoft.Management/managementGroups/00000000-0000-0000-0000-000000000001"
+    )
+    error_message = "The intermediate root must attach directly beneath the approved tenant root."
+  }
+
+  assert {
+    condition = (
+      toset(keys(azapi_resource.branch)) == toset(["lz-platform", "lz-landing-zones"]) &&
+      alltrue([
+        for branch in azapi_resource.branch :
+        branch.name != "lz-root" && branch.body.properties.details.parent.id == azapi_resource.intermediate_root.id
+      ])
+    )
+    error_message = "Only the Platform and Landing Zones branches should attach to the intermediate root."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.pilot.name == "lz-pilot" &&
+      azapi_resource.pilot.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id &&
+      alltrue([
+        for group in concat([azapi_resource.intermediate_root, azapi_resource.pilot], values(azapi_resource.branch)) :
+        group.parent_id == "/" && group.type == "Microsoft.Management/managementGroups@2023-04-01"
+      ])
+    )
+    error_message = "Pilot must be under Landing Zones, and each group must use the tenant-scoped management group API."
+  }
+}
+
+run "reject_invalid_tenant_id" {
+  command = plan
+
+  variables {
+    tenant_id = "not-a-tenant-id"
+  }
+
+  expect_failures = [var.tenant_id]
+}
+
+run "reject_invalid_subscription_id" {
+  command = plan
+
+  variables {
+    subscription_id = "not-a-subscription-id"
+  }
+
+  expect_failures = [var.subscription_id]
+}
