@@ -8,6 +8,7 @@ pilot verifies HCP Terraform access in one non-production resource group.
 - [Architecture decision records](docs/adr/)
 - [Automated testing and security checks](docs/security-testing.md)
 - [Tag-only Terraform smoke test](terraform/pilot-smoke/)
+- [Pilot management group Terraform root](terraform/governance/)
 - [Landing zone design and pilot plan](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1)
 
 This repository is not an apply approval. GitHub Actions runs source checks,
