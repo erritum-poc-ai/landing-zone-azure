@@ -122,8 +122,9 @@ resource "azapi_resource" "key_vault" {
       networkAcls = {
         bypass        = "None"
         defaultAction = "Deny"
+        # Key Vault stores this ID in lowercase. Matching it avoids false changes.
         virtualNetworkRules = [
-          { id = local.job_subnet_id },
+          { id = lower(local.job_subnet_id) },
         ]
       }
     }
@@ -302,11 +303,19 @@ resource "azapi_resource" "job_diagnostics" {
   body = {
     properties = {
       workspaceId = var.log_analytics_workspace_id
+      # Azure returns every category, in this order.
       logs = [
-        {
-          category = "FunctionAppLogs"
-          enabled  = true
-        },
+        for category in [
+          "FunctionAppLogs",
+          "AppServiceAuditLogs",
+          "AppServiceIPSecAuditLogs",
+          "AppServiceAuthenticationLogs",
+          ] : {
+          category        = category
+          categoryGroup   = null
+          enabled         = category == "FunctionAppLogs"
+          retentionPolicy = local.no_diagnostic_retention
+        }
       ]
     }
   }

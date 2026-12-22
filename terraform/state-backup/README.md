@@ -111,8 +111,7 @@ identity never needs permission to grant access.
 - The function app's deployment endpoint is reachable from the internet but
   accepts only Entra sign-in. The app has no HTTP functions.
 - Microsoft's Flex Consumption docs say the subnet should not already have
-  service endpoints. Microsoft samples set them together, as here. If Azure
-  rejects that at apply, add the endpoints in a second change.
+  service endpoints. Azure accepted them set together, as here.
 
 ## Local checks (no Azure credentials)
 
