@@ -33,6 +33,23 @@ variable "subscription_id" {
   }
 }
 
+variable "backup_subscription_id" {
+  description = "Optional dedicated backup subscription UUID to place under lz-platform. Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  default     = null
+
+  validation {
+    condition     = var.backup_subscription_id == null || can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.backup_subscription_id))
+    error_message = "backup_subscription_id must be an Azure subscription UUID when set."
+  }
+
+  validation {
+    condition     = var.backup_subscription_id == null || lower(var.backup_subscription_id) != lower(var.subscription_id)
+    error_message = "backup_subscription_id must be separate from the pilot subscription_id."
+  }
+}
+
 provider "azapi" {
   tenant_id                  = var.tenant_id
   subscription_id            = var.subscription_id
@@ -107,6 +124,18 @@ resource "azapi_resource" "pilot_subscription_placement" {
   # The input remains sensitive in HCP; plan details stay in the workspace.
   name      = nonsensitive(var.subscription_id)
   parent_id = azapi_resource.pilot.id
+  body      = {}
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azapi_resource" "backup_subscription_placement" {
+  count     = var.backup_subscription_id == null ? 0 : 1
+  type      = "Microsoft.Management/managementGroups/subscriptions@2023-04-01"
+  name      = nonsensitive(var.backup_subscription_id)
+  parent_id = azapi_resource.branch["lz-platform"].id
   body      = {}
 
   lifecycle {

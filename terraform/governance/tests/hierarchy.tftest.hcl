@@ -17,6 +17,14 @@ override_resource {
 
 override_resource {
   override_during = plan
+  target          = azapi_resource.branch["lz-platform"]
+  values = {
+    id = "/providers/Microsoft.Management/managementGroups/lz-platform"
+  }
+}
+
+override_resource {
+  override_during = plan
   target          = azapi_resource.branch["lz-landing-zones"]
   values = {
     id = "/providers/Microsoft.Management/managementGroups/lz-landing-zones"
@@ -128,4 +136,32 @@ run "reject_invalid_subscription_id" {
   }
 
   expect_failures = [var.subscription_id]
+}
+
+run "place_backup_subscription_under_platform" {
+  command = plan
+
+  variables {
+    backup_subscription_id = "00000000-0000-0000-0000-000000000003"
+  }
+
+  assert {
+    condition = (
+      length(azapi_resource.backup_subscription_placement) == 1 &&
+      azapi_resource.backup_subscription_placement[0].type == "Microsoft.Management/managementGroups/subscriptions@2023-04-01" &&
+      azapi_resource.backup_subscription_placement[0].parent_id == azapi_resource.branch["lz-platform"].id &&
+      azapi_resource.backup_subscription_placement[0].name == var.backup_subscription_id
+    )
+    error_message = "The backup subscription must be placed directly under lz-platform."
+  }
+}
+
+run "reject_shared_backup_subscription" {
+  command = plan
+
+  variables {
+    backup_subscription_id = "00000000-0000-0000-0000-000000000002"
+  }
+
+  expect_failures = [var.backup_subscription_id]
 }
