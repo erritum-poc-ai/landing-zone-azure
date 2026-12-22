@@ -45,7 +45,7 @@ class OnboardWorkloadTests(unittest.TestCase):
             for tf_name in ("versions.tf", "providers.tf", "variables.tf", "README.md"):
                 self.assertTrue((bundle_dir / "infra" / "dev" / tf_name).exists())
 
-            # Update a temp copy of the registry and verify marker check passes end-to-end.
+            # Update a temp copy of the registry and verify marker check passes once registered.
             reg_copy = pathlib.Path(tmp) / "repos.yaml"
             cat_copy = pathlib.Path(tmp) / "catalogue.md"
             reg_copy.write_text((REPO_ROOT / "registry" / "repos.yaml").read_text(encoding="utf-8"), encoding="utf-8")
@@ -60,6 +60,9 @@ class OnboardWorkloadTests(unittest.TestCase):
             )
             loaded = load_registry(reg_copy)
             self.assertEqual(validate_registry(loaded, public=True), [])
+            with self.assertRaises(ValueError):
+                check_membership(marker, loaded, "erritum-poc-ai/sample-api")
+            loaded["repos"][-1]["environments"][0]["onboarding_stage"] = "registered"
             check_membership(marker, loaded, "erritum-poc-ai/sample-api")
             self.assertIn("sample-api", cat_copy.read_text(encoding="utf-8"))
 
