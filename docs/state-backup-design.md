@@ -37,7 +37,7 @@ deletion or SaaS unavailability.
 
 ```mermaid
 flowchart LR
-  HCP["HCP Terraform (azure-pilot workspaces)"] -->|Read-only Team API token| Worker["Scheduled Backup Job (private runner / Azure Container Apps Job)"]
+  HCP["HCP Terraform (azure-pilot workspaces)"] -->|Read-only Team API token| Worker["Scheduled backup job (Azure)"]
   Worker -->|Entra ID RBAC (no shared keys)| Blob["Azure Blob Storage (australiaeast, private, versioned, soft-delete, immutability)"]
   Blob -->|Diagnostic logs| LAW["Central Log Analytics (log-lz-pilot-aue)"]
 ```
@@ -71,8 +71,41 @@ storage with sufficient retention. It sets no retention period.
 - **Isolation:** backups live in their own subscription with their own role
   assignments. It shares the Entra tenant with the pilot, so tenant-level
   administrators can still reach both.
-- **Still to define:** backup schedule, recovery time objective and recovery
-  point objective, before the first restore drill.
+
+### Backup targets
+
+The owner approved these on 2026-12-22. ASD Essentials asks for defined targets
+but sets no numbers, so the values are this project's choices.
+
+| Target | Value |
+| --- | --- |
+| Schedule | Daily, overnight Sydney time |
+| Recovery point objective (most data lost) | 24 hours |
+| Recovery time objective (time to restore) | One working day |
+| Restore test | Every three months, and after major changes |
+| Alerting | Alert the owner if a backup fails or does not run |
+
+### Settings export
+
+State does not record everything needed to rebuild the pilot. The daily run also
+saves, without any secret or sensitive value:
+
+- Entra app registrations, service principals, federated credentials and app
+  role assignments used by the pilot.
+- Azure role assignments and custom role definitions for the pilot and backup
+  scopes.
+- HCP Terraform project, team, workspace and variable settings (names and flags;
+  never sensitive values).
+
+Terraform code is in Git and is not copied again.
+
+### Known gaps against ASD Essentials for cloud
+
+| Expectation | Position |
+| --- | --- |
+| Defined schedule, unchangeable storage | Storage deployed; scheduled copy not yet built |
+| Backups isolated with independent access control | Partly met: separate subscription, but the same Entra tenant and owner |
+| Restore tested against targets | Not done |
 
 ### Object layout and encryption
 
@@ -87,20 +120,33 @@ storage with sufficient retention. It sets no retention period.
 1. **HCP Terraform side:** Dedicated read-only Team API token scoped to project
    `azure-pilot` (`can-read-state-versions: true`, `can-queue-run: false`,
    `can-queue-apply: false`, `can-update: false`, `can-destroy: false`).
-2. **Azure side:** Entra Managed Identity (if run inside Azure Container Apps
-   Jobs / Automation) or Entra OIDC identity assigned **Storage Blob Data
-   Contributor** scoped strictly to the backup container, combined with a
-   version-level immutability policy so the backup identity cannot delete or
-   tamper with prior snapshots.
+2. **Azure side:** a managed identity that can only add new blobs in the backup
+   container (a custom role with the `blobs/add/action` data action, so no read,
+   overwrite or delete). Verify this live before relying on it. Version-level
+   immutability protects existing snapshots as a second control.
 3. **Zero public exposure:** Do not run state-export jobs in public GitHub
-   Actions workflows where logs or artifacts could be misconfigured. Prefer a
-   private Azure-hosted scheduled job (for example, an Azure Container Apps Job
-   on a daily cron) or a private runner with Key Vault secret injection.
+   Actions workflows where logs or artifacts could be misconfigured. Run a
+   scheduled Azure job that reads the HCP token from Azure Key Vault.
+
+### Scheduled job hosting (open decision)
+
+The storage account accepts no network connection today, so the job needs one.
+Figures are Australia East list prices in AUD, checked on 2026-12-22.
+
+| Option | Network access | Cost and trade-off |
+| --- | --- | --- |
+| Azure Functions (Flex Consumption), virtual network and service endpoints | Storage and Key Vault allow only the job's subnet | No endpoint charge. Python code with tests; needs its own host storage and a code deployment step |
+| Azure Functions with private endpoints (preferred by the Cloud Adoption Framework) | No public endpoint access | About 11 a month for each endpoint, plus DNS zones; two or more endpoints exceed the backup budget of 10 |
+| Logic Apps (Consumption) workflow | Storage allows one named workflow; Key Vault allows Microsoft's shared Logic Apps addresses | No code to host and near zero cost; harder to test, and no built-in checksum |
+
+Ruled out: Azure Container Apps jobs (a custom virtual network adds a billed
+load balancer and public IP) and Azure Automation cloud jobs (cannot reach
+firewalled storage).
 
 ## Verification and restore drill
 
-1. Verify a scheduled backup creates a new versioned blob for each workspace
-   (`governance`, `management`) and logs `StorageWrite` events in
+1. Verify a scheduled backup creates a new blob for each workspace in the
+   project and logs `StorageWrite` events in
    `log-lz-pilot-aue`.
 2. Confirm an attempt to delete or overwrite a protected snapshot blob is denied
    by the immutability policy.
