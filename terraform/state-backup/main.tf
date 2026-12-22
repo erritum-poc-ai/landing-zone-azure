@@ -207,6 +207,12 @@ locals {
     "StorageWrite",
     "StorageDelete",
   ]
+  # Azure returns each blob log and metric with this block, and lists the
+  # Capacity metric even when off. Matching it avoids false changes.
+  no_diagnostic_retention = {
+    days    = 0
+    enabled = false
+  }
   activity_log_categories = [
     "Administrative",
     "Security",
@@ -322,16 +328,23 @@ resource "azapi_resource" "blob_diagnostics" {
       workspaceId = var.log_analytics_workspace_id
       logs = [
         for category in local.blob_log_categories : {
-          category      = category
-          categoryGroup = null
-          enabled       = true
+          category        = category
+          categoryGroup   = null
+          enabled         = true
+          retentionPolicy = local.no_diagnostic_retention
         }
       ]
       metrics = [
         {
-          category = "Transaction"
-          enabled  = true
-        }
+          category        = "Transaction"
+          enabled         = true
+          retentionPolicy = local.no_diagnostic_retention
+        },
+        {
+          category        = "Capacity"
+          enabled         = false
+          retentionPolicy = local.no_diagnostic_retention
+        },
       ]
     }
   }
