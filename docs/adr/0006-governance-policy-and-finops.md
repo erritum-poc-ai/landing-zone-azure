@@ -1,6 +1,6 @@
 # ADR-0006: Governance policy scope, tagging standard, and FinOps
 
-**Status:** Proposed, not implemented or approved
+**Status:** Accepted (design direction only; no live changes authorized)
 **Date:** 2026-12-22
 
 ## Context
