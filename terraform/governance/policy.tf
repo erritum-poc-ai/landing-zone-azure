@@ -47,10 +47,10 @@ locals {
       }
     }
     "lz-audit-storage-public" = {
-      display_name     = "Pilot: audit storage accounts without explicit private settings"
+      display_name     = "Pilot: deny storage accounts without explicit private settings"
       mode             = "Indexed"
-      effect           = "audit"
-      enforcement_mode = "DoNotEnforce"
+      effect           = "deny"
+      enforcement_mode = "Default"
       rule = {
         allOf = [
           { field = "type", equals = "Microsoft.Storage/storageAccounts" },

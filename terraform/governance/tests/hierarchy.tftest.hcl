@@ -76,7 +76,7 @@ run "build_the_pilot_hierarchy" {
   }
 }
 
-run "pilot_policy_enforces_only_verified_rules" {
+run "pilot_policy_enforces_all_verified_rules" {
   command = plan
 
   assert {
@@ -86,25 +86,14 @@ run "pilot_policy_enforces_only_verified_rules" {
       alltrue([
         for key, definition in azapi_resource.pilot_audit_definition :
         definition.parent_id == azapi_resource.pilot.id &&
+        definition.body.properties.policyRule.then.effect == "deny" &&
         azapi_resource.pilot_audit_assignment[key].parent_id == azapi_resource.pilot.id &&
+        azapi_resource.pilot_audit_assignment[key].body.properties.enforcementMode == "Default" &&
         azapi_resource.pilot_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
         !can(azapi_resource.pilot_audit_assignment[key].body.identity)
       ])
     )
-    error_message = "Every pilot policy must remain paired with a Pilot-scoped assignment without a remediation identity."
-  }
-
-  assert {
-    condition = (
-      alltrue([
-        for key in ["lz-audit-location", "lz-audit-resource-tags", "lz-audit-rg-tags"] :
-        azapi_resource.pilot_audit_definition[key].body.properties.policyRule.then.effect == "deny" &&
-        azapi_resource.pilot_audit_assignment[key].body.properties.enforcementMode == "Default"
-      ]) &&
-      azapi_resource.pilot_audit_definition["lz-audit-storage-public"].body.properties.policyRule.then.effect == "audit" &&
-      azapi_resource.pilot_audit_assignment["lz-audit-storage-public"].body.properties.enforcementMode == "DoNotEnforce"
-    )
-    error_message = "Only the three verified pilot policies may enforce Deny/Default; storage privacy must remain Audit/DoNotEnforce until exercised."
+    error_message = "All four verified pilot policies must enforce Deny/Default with Pilot-scoped assignments and no remediation identity."
   }
 
   assert {

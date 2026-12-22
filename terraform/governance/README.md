@@ -4,8 +4,8 @@ This governance root manages the four Phase 1 management groups (`lz-root`,
 `lz-platform`, `lz-landing-zones`, `lz-pilot`) and places the approved pilot
 subscription under `lz-pilot`, as defined in the
 [pilot design](../../docs/pilot-foundation-design.md). It defines and assigns
-baseline Azure Policy at `lz-pilot` (promoting verified rules from Audit to
-Deny in place while leaving unexercised rules in Audit). It does not change
+baseline Azure Policy at `lz-pilot` (all four Phase 1 rules promoted in place
+from Audit to Deny after compliance verification). It does not change
 tenant hierarchy
 settings, register providers, or create regional resources. The Tenant Root
 Group is referenced as the parent of `lz-root`, not managed by Terraform.
@@ -64,11 +64,10 @@ of the initial bootstrap plan criteria above.
 - After compliance verification, promote only verified assignments in place to
   `deny` and `Default` enforcement (keeping resource keys and ARM names
   unchanged to preserve policy history and avoid requiring delete permissions).
-  Expected plan for the first Deny transition: `+0 ~6 -0` (three definition
-  updates and three assignment updates for location, resource tags, and
-  resource-group tags). Leave `lz-audit-storage-public` in `audit` /
-  `DoNotEnforce` until a storage account is deployed and exercised via
-  `workload-smoke`. Keep auto-apply off and leave approval to the owner.
+  Location, resource tags, and resource-group tags were promoted first
+  (`+0 ~6 -0`); after `workload-smoke` verified `lz-audit-storage-public`
+  compliant, promote it in place as well (expected `+0 ~2 -0`). Keep
+  auto-apply off and leave approval to the owner.
 - After apply, verify the assignments, note Azure Policy propagation delays
   (~15–30 minutes), and run negative enforcement tests during `workload-smoke`.
   Individual assignments can be reverted to `DoNotEnforce` in a reviewed PR
