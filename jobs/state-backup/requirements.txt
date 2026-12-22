@@ -1,0 +1,4 @@
+azure-functions==2.4.0
+# Pulled in by azure-functions. Pinned so scans and Dependabot can see them.
+werkzeug==3.1.9
+markupsafe==3.0.4

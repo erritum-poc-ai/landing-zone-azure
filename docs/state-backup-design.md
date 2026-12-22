@@ -1,6 +1,8 @@
 # Encrypted HCP Terraform state backup to Azure Blob Storage
 
-**Status:** Proposed (tracks [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)).
+**Status:** In progress (tracks [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)).
+The backup storage is deployed. The [job code](../jobs/state-backup/README.md) is
+written but not deployed.
 This document does not authorize provisioning, role assignments, or a Terraform apply.
 
 ## Context
@@ -21,8 +23,8 @@ deletion or SaaS unavailability.
   `australiaeast`.
 - Enforce least privilege: a read-only HCP Terraform Team API token (zero apply
   or state-write permissions) paired with an Entra OIDC or Managed Identity
-  principal that can only write new blob versions (no delete or overwrite of
-  existing snapshots).
+  principal that can only add new blobs (no delete or overwrite of existing
+  snapshots).
 - Keep all state contents, signed download URLs, and credentials strictly out of
   public GitHub repositories and GitHub Actions logs.
 - Define a repeatable, non-destructive dry-run restore verification procedure.
@@ -37,8 +39,10 @@ deletion or SaaS unavailability.
 
 ```mermaid
 flowchart LR
-  HCP["HCP Terraform (azure-pilot workspaces)"] -->|Read-only Team API token| Worker["Scheduled backup job (Azure)"]
-  Worker -->|Entra ID RBAC (no shared keys)| Blob["Azure Blob Storage (australiaeast, private, versioned, soft-delete, immutability)"]
+  HCP["HCP Terraform (azure-pilot workspaces)"] -->|Read-only team token| Job["Daily Azure Function (own virtual network)"]
+  Vault["Key Vault"] -->|HCP token| Job
+  Settings["Microsoft Graph and Azure Resource Manager"] -->|Read-only settings| Job
+  Job -->|Managed identity, add only| Blob["Backup storage (australiaeast, versioned, immutable)"]
   Blob -->|Diagnostic logs| LAW["Central Log Analytics (log-lz-pilot-aue)"]
 ```
 
@@ -50,7 +54,7 @@ flowchart LR
 | Region | `australiaeast` |
 | Resource group | `rg-lz-pilot-state-backup-aue` |
 | Redundancy | `Standard_LRS` for the pilot (`Standard_ZRS` supported) |
-| Network access | `publicNetworkAccess = "Disabled"` (private endpoint / trusted Azure service access) |
+| Network access | Deployed: `publicNetworkAccess = "Disabled"`. With the job: deny by default and allow only the job's subnet |
 | Authentication | `allowSharedKeyAccess = false` (Entra ID RBAC only; no storage account keys or SAS tokens) |
 | Transport security | `supportsHttpsTrafficOnly = true`, `minimumTlsVersion = "TLS1_2"` |
 | Data protection | Blob versioning enabled, container & blob soft delete (30 days), version-level time-based retention of 90 days, unlocked (see below) |
@@ -95,7 +99,11 @@ saves, without any secret or sensitive value:
 - Azure role assignments and custom role definitions for the pilot and backup
   scopes.
 - HCP Terraform project, team, workspace and variable settings (names and flags;
-  never sensitive values).
+  never variable values).
+
+HCP shows a team token only what its own team may see, so the team settings in
+the export can be incomplete. A token that sees every team can also change
+settings, so the job does not use one.
 
 Terraform code is in Git and is not copied again.
 
@@ -103,57 +111,68 @@ Terraform code is in Git and is not copied again.
 
 | Expectation | Position |
 | --- | --- |
-| Defined schedule, unchangeable storage | Storage deployed; scheduled copy not yet built |
+| Defined schedule, unchangeable storage | Storage deployed; scheduled copy written but not deployed |
 | Backups isolated with independent access control | Partly met: separate subscription, but the same Entra tenant and owner |
 | Restore tested against targets | Not done |
 
 ### Object layout and encryption
 
-- Blob path convention: `<project>/<workspace>/<YYYY>/<MM>/<DD>/<state-version-id>.tfstate.enc`
-- Encryption in transit: TLS 1.2+ to both HCP Terraform API and Azure Blob Storage.
-- Encryption at rest: Azure Storage Service Encryption (SSE) enabled by default,
-  with optional client-side envelope encryption (Azure Key Vault key wrap) before
-  upload if defense-in-depth beyond storage-layer SSE is required.
+- State: `<project>/<workspace>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate`,
+  stored exactly as HCP returns it.
+- Settings export: `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`.
+- Success record: `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`, written only when the
+  whole run succeeds.
+- Encryption in transit: TLS 1.2 or later.
+- Encryption at rest: Azure Storage service-side encryption. There is no extra
+  client-side encryption, because a restore would then also depend on keeping
+  that key.
 
 ### Identity and least privilege
 
-1. **HCP Terraform side:** Dedicated read-only Team API token scoped to project
-   `azure-pilot` (`can-read-state-versions: true`, `can-queue-run: false`,
-   `can-queue-apply: false`, `can-update: false`, `can-destroy: false`).
-2. **Azure side:** a managed identity that can only add new blobs in the backup
-   container (a custom role with the `blobs/add/action` data action, so no read,
-   overwrite or delete). Verify this live before relying on it. Version-level
-   immutability protects existing snapshots as a second control.
-3. **Zero public exposure:** Do not run state-export jobs in public GitHub
-   Actions workflows where logs or artifacts could be misconfigured. Run a
-   scheduled Azure job that reads the HCP token from Azure Key Vault.
+1. **HCP Terraform:** a token for a dedicated team with read access to the
+   `azure-pilot` project only. It cannot queue or apply runs or write state.
+2. **Azure:** one user-assigned managed identity for the job, with:
+   - add-only access to the backup container (a custom role with the
+     `blobs/add/action` data action, so no read, overwrite or delete). Verify
+     this live before relying on it. Immutability is the second control.
+   - read access to the token secret in Key Vault.
+   - data access to the function's own host storage, which the platform needs.
+     It holds no backups.
+   - read access to role assignments and definitions in the pilot and backup
+     subscriptions.
+3. **Microsoft Graph:** `Application.Read.All`, for the settings export. This
+   reads every app registration in the tenant and needs owner consent.
+4. **No GitHub Actions:** the job never runs in public workflows, and GitHub
+   holds no Azure credentials.
 
-### Scheduled job hosting (open decision)
+### Scheduled job hosting
 
-The storage account accepts no network connection today, so the job needs one.
-Figures are Australia East list prices in AUD, checked on 2026-12-22.
+The job is a Python Azure Function on the Flex Consumption plan, joined to its
+own virtual network. Storage and Key Vault allow only that subnet, through
+service endpoints.
 
-| Option | Network access | Cost and trade-off |
-| --- | --- | --- |
-| Azure Functions (Flex Consumption), virtual network and service endpoints | Storage and Key Vault allow only the job's subnet | No endpoint charge. Python code with tests; needs its own host storage and a code deployment step |
-| Azure Functions with private endpoints (preferred by the Cloud Adoption Framework) | No public endpoint access | About 11 a month for each endpoint, plus DNS zones; two or more endpoints exceed the backup budget of 10 |
-| Logic Apps (Consumption) workflow | Storage allows one named workflow; Key Vault allows Microsoft's shared Logic Apps addresses | No code to host and near zero cost; harder to test, and no built-in checksum |
+The Cloud Adoption Framework prefers private endpoints. Those cost about AUD 11 a
+month each (Australia East list price, checked 2026-12-22), and two or more
+exceed the backup budget of AUD 10. The accepted difference: storage and Key
+Vault keep a public address that refuses every other network.
 
-Ruled out: Azure Container Apps jobs (a custom virtual network adds a billed
-load balancer and public IP) and Azure Automation cloud jobs (cannot reach
-firewalled storage).
+Also ruled out: Logic Apps (harder to test, and Key Vault would have to allow
+Microsoft's shared addresses), Container Apps jobs (a custom virtual network adds
+a billed load balancer and public IP) and Azure Automation cloud jobs (cannot
+reach firewalled storage).
 
 ## Verification and restore drill
 
-1. Verify a scheduled backup creates a new blob for each workspace in the
-   project and logs `StorageWrite` events in
+1. Verify a scheduled run creates a new blob for each workspace in the project,
+   writes its success record and logs `StorageWrite` events in
    `log-lz-pilot-aue`.
-2. Confirm an attempt to delete or overwrite a protected snapshot blob is denied
-   by the immutability policy.
+2. Confirm that the job identity cannot read, overwrite or delete a blob, and
+   that immutability refuses deletion of a protected snapshot.
 3. Perform a non-destructive dry-run inspection: download one snapshot into an
-   ephemeral private environment, verify SHA-256 digest and Terraform state
-   serial/lineage metadata, and delete the local copy immediately without
-   pushing state or running `terraform apply`.
+   ephemeral private environment, verify the SHA-256 digest and Terraform state
+   serial and lineage, and delete the local copy immediately without pushing
+   state or running `terraform apply`. This needs temporary network and read
+   access, removed afterwards.
 
 ## Rollout sequence
 
@@ -163,5 +182,8 @@ firewalled storage).
    only, versioned, immutable) in a reviewed PR with mocked tests.
 3. Create the dedicated backup subscription (owner), grant the backup identities
    access to it, and apply the storage configuration after plan review.
-4. Deploy the scheduled backup job using the read-only HCP Team API token stored
-   in Azure Key Vault and run the first dry-run restore verification.
+4. Add the job code with tests (no deployment).
+5. Add the job infrastructure in a reviewed PR with mocked tests; the owner
+   applies it.
+6. Grant the job its access, store the HCP token in Key Vault, deploy the code
+   from `main`, then run the first backup and restore test.

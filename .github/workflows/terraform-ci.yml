@@ -1,4 +1,4 @@
-name: Terraform offline checks
+name: Terraform and job offline checks
 
 on:
   pull_request:
@@ -60,3 +60,30 @@ jobs:
               echo "::endgroup::"
             fi
           done
+
+  job-tests:
+    name: State backup job tests
+    # Pinned code and packages do not change between scheduled runs.
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Run unit tests
+        run: python -m unittest discover -s jobs/state-backup/tests -v
+
+      - name: Load the function entry point
+        working-directory: jobs/state-backup
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python -c 'import function_app'
