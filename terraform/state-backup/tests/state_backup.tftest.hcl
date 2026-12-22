@@ -7,6 +7,8 @@ variables {
   subscription_id            = "00000000-0000-0000-0000-000000000002"
   owner_tag                  = "platform-pilot"
   storage_account_name       = "stlzpstatebak0001"
+  budget_start_date          = "2026-12-01"
+  budget_alert_emails        = ["alerts@example.com"]
   log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
 }
 
@@ -96,6 +98,27 @@ run "build_immutable_private_backup_storage" {
     )
     error_message = "Backup blob diagnostics must route StorageRead/Write/Delete logs and Transaction metrics to central Log Analytics."
   }
+
+  assert {
+    condition = (
+      azapi_resource.activity_log_diagnostics.parent_id == "/subscriptions/${var.subscription_id}" &&
+      azapi_resource.activity_log_diagnostics.body.properties.workspaceId == var.log_analytics_workspace_id &&
+      [for log in azapi_resource.activity_log_diagnostics.body.properties.logs : log.category if log.enabled] == [
+        "Administrative", "Security", "ServiceHealth", "Alert", "Policy", "Autoscale",
+      ]
+    )
+    error_message = "Backup subscription Activity Log must be routed to central Log Analytics."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.monthly_budget.body.properties.amount == 10 &&
+      azapi_resource.monthly_budget.body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
+      length(azapi_resource.monthly_budget.body.properties.notifications) == 4 &&
+      azapi_resource.monthly_budget.body.properties.notifications.forecasted_100.thresholdType == "Forecasted"
+    )
+    error_message = "Backup subscription must have a 10-unit monthly budget with four notifications."
+  }
 }
 
 run "reject_disallowed_region" {
@@ -156,4 +179,24 @@ run "reject_shared_subscription" {
   }
 
   expect_failures = [var.subscription_id]
+}
+
+run "reject_invalid_budget_start_date" {
+  command = plan
+
+  variables {
+    budget_start_date = "2026-12-15"
+  }
+
+  expect_failures = [var.budget_start_date]
+}
+
+run "reject_empty_alert_emails" {
+  command = plan
+
+  variables {
+    budget_alert_emails = []
+  }
+
+  expect_failures = [var.budget_alert_emails]
 }

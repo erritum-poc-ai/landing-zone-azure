@@ -28,6 +28,10 @@ Implements Step 2 of the [state backup design](../../docs/state-backup-design.md
 - Blob diagnostic setting (`diag-state-backup-to-central-law`) routing
   `StorageRead`, `StorageWrite`, `StorageDelete` logs and `Transaction` metrics
   to the central Log Analytics workspace (`log-lz-pilot-aue`).
+- Activity Log diagnostic setting (`diag-activity-to-central-law`) for the
+  backup subscription, routing to the same workspace.
+- Monthly budget (`budget-lz-backup-monthly`, default 10) with alerts at 50%,
+  80% and 100% of actual spend and 100% of forecast. Alerts do not stop spend.
 
 ## Prerequisites for a live plan
 
@@ -37,10 +41,14 @@ Implements Step 2 of the [state backup design](../../docs/state-backup-design.md
   workspace (`auto-apply: false`, `speculative-enabled: false`,
   `terraform/state-backup/**` trigger) and least-privilege Entra OIDC identities.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,
-  and `log_analytics_workspace_id` in HCP Terraform only (never in Git).
+  `log_analytics_workspace_id`, `budget_start_date` and `budget_alert_emails`
+  in HCP Terraform only (never in Git).
   `subscription_id` is the backup subscription; the workspace ID stays in the
   pilot subscription.
-- Note: creating `diag-state-backup-to-central-law` requires temporary
+- The plan and apply identities get `Reader` on the backup subscription only.
+  The apply identity also gets a custom role limited to the resource writes
+  above.
+- Note: creating either diagnostic setting requires temporary
   `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on
   `log-lz-pilot-aue` (removed immediately after verification, matching the
   `workload-smoke` pattern).
