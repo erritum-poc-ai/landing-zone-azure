@@ -31,7 +31,7 @@ Framework (CAF) guidance.
   (never at Tenant Root Group), starting in Audit / `DoNotEnforce` mode and
   moving to Deny only after compliance verification.
 - Route subscription Activity Logs to a central Log Analytics workspace in
-  Australia East with 30-day retention and configure a non-blocking monthly
+  Australia East with 90-day retention and configure a non-blocking monthly
   Azure Consumption budget alert.
 - Prove policy enforcement and diagnostic delivery with a minimal, private-only
   Storage Account in Australia East.
@@ -40,8 +40,9 @@ Framework (CAF) guidance.
 
 ### Non-goals
 
-- Creating a second subscription or automating subscription vending (deferred
-  until Phase 1 is verified and billing requirements are confirmed).
+- Automating subscription vending. Phase 1 uses one pilot subscription; the
+  later [state backup](state-backup-design.md) uses a second, manually created
+  subscription.
 - Deploying Hub-Spoke or Virtual WAN networking, Azure Firewall, VPN/ExpressRoute
   gateways, or shared Private DNS Zones.
 - Enabling paid Microsoft Defender for Cloud plans or Microsoft Entra PIM
@@ -73,7 +74,7 @@ principals (see [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)).
 | Workspace | Working directory | Manages | Scope |
 | --- | --- | --- | --- |
 | `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, `lz-pilot`), pilot subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & `lz-pilot` |
-| `management` | `terraform/management` | Central Log Analytics workspace (`australiaeast`, 30-day retention), subscription Activity Log diagnostic setting, and monthly budget alert | Pilot subscription & `rg-lz-pilot-management-aue` |
+| `management` | `terraform/management` | Central Log Analytics workspace (`australiaeast`, 90-day retention), subscription Activity Log diagnostic setting, and monthly budget alert | Pilot subscription & `rg-lz-pilot-management-aue` |
 | `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to central Log Analytics | `rg-lz-pilot-workload-smoke-aue` only |
 
 Workspaces do not share Terraform state. Only non-secret resource IDs needed
@@ -170,8 +171,10 @@ Root Group) in two gated stages (see
 ## Observability and cost posture
 
 - **Central Log Analytics workspace:** Deployed in `australiaeast` using the
-  `PerGB2018` SKU with **30-day retention** (the minimum included retention
-  window) and a daily cap configured as a safety guardrail.
+  `PerGB2018` SKU with **90-day retention** and a daily cap configured as a
+  safety guardrail. The ASD Essentials set no retention period; 90 days is the
+  owner's choice. Analytics tables include 31 days, so billable tables incur a
+  small retention charge beyond that.
 - **Activity Logs:** Subscription Activity Log diagnostic setting sends
   Administrative, Security, ServiceHealth, Alert, Policy, and Autoscale events
   to the central workspace. Azure Activity Log ingestion into Log Analytics is

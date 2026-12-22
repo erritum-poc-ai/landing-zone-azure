@@ -7,7 +7,7 @@ variables {
   subscription_id            = "00000000-0000-0000-0000-000000000002"
   owner_tag                  = "platform-pilot"
   storage_account_name       = "stlzpstatebak0001"
-  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
 }
 
 override_resource {
@@ -56,6 +56,15 @@ run "build_immutable_private_backup_storage" {
       azapi_resource.backup_storage_account.body.properties.networkAcls.bypass == "None"
     )
     error_message = "Backup Storage Account must be private-only, Entra-only, HTTPS/TLS 1.2+, version-level immutable, and default-deny."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.immutabilityPeriodSinceCreationInDays == 90 &&
+      azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.state == "Unlocked" &&
+      azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.allowProtectedAppendWrites == false
+    )
+    error_message = "Backup blob versions must default to 90-day unlocked time-based retention with no protected appends."
   }
 
   assert {
@@ -127,4 +136,24 @@ run "reject_invalid_storage_account_name" {
   }
 
   expect_failures = [var.storage_account_name]
+}
+
+run "reject_short_immutability" {
+  command = plan
+
+  variables {
+    immutability_period_days = 30
+  }
+
+  expect_failures = [var.immutability_period_days]
+}
+
+run "reject_shared_subscription" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000003"
+  }
+
+  expect_failures = [var.subscription_id]
 }
