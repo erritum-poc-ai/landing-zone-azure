@@ -19,10 +19,9 @@ Backup storage (`main.tf`):
     that allow only the job's subnet, through a service endpoint
   - Shared-key access disabled (Entra ID RBAC only)
   - HTTPS-only and TLS 1.2+
-  - Version-level immutability with a default 90-day, **unlocked** time-based
-    retention policy, applied to each new blob version. An administrator can
-    still shorten or remove it until it is locked; locking is irreversible and
-    needs separate approval after a successful restore test.
+  - Version-level immutability with a default 90-day, **locked** time-based
+    retention policy, applied to each new blob version. Locking is irreversible;
+    owner approved locking after the 2026-12-22 restore drill passed.
   - `prevent_destroy = true`
 - Blob service protection: versioning enabled, 30-day blob soft delete, and
   30-day container soft delete (configurable 7–365 days).

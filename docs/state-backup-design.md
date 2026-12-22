@@ -58,7 +58,7 @@ flowchart LR
 | Network access | Deny by default; only the job's subnet is allowed |
 | Authentication | `allowSharedKeyAccess = false` (Entra ID RBAC only; no storage account keys or SAS tokens) |
 | Transport security | `supportsHttpsTrafficOnly = true`, `minimumTlsVersion = "TLS1_2"` |
-| Data protection | Blob versioning enabled, container & blob soft delete (30 days), version-level time-based retention of 90 days, unlocked (see below) |
+| Data protection | Blob versioning enabled, container & blob soft delete (30 days), version-level time-based retention of 90 days, locked (see below) |
 | Observability | Storage Blob diagnostic settings routed to `log-lz-pilot-aue` |
 
 ### Retention and isolation
@@ -70,9 +70,9 @@ immutable or equivalent controls, isolation from production with independent
 access control, restore testing against recovery objectives, and central log
 storage with sufficient retention. It sets no retention period.
 
-- **Immutability: 90 days (owner's choice), unlocked.** An administrator can
-  still shorten or remove the policy. Locking it cannot be undone, so it needs
-  separate approval after a successful restore test.
+- **Immutability: 90 days (owner's choice), locked.** Locking cannot be
+  undone and prevents shortening or removing the retention policy. Approved by
+  the owner after the 2026-12-22 restore drill passed.
 - **Isolation:** backups live in their own subscription with their own role
   assignments. It shares the Entra tenant with the pilot, so tenant-level
   administrators can still reach both.

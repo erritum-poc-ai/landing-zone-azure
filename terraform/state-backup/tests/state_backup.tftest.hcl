@@ -94,7 +94,7 @@ run "build_immutable_restricted_backup_storage" {
   assert {
     condition = (
       azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.immutabilityPeriodSinceCreationInDays == 90 &&
-      azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.state == "Unlocked" &&
+      azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.state == "Locked" &&
       azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.allowProtectedAppendWrites == false
     )
     error_message = "Backup blob versions must default to 90-day unlocked time-based retention with no protected appends."
