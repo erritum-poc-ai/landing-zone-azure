@@ -13,7 +13,8 @@ Terraform with phase-specific Entra ID OIDC identities.
 - [State backup design](docs/state-backup-design.md) and [restore runbook](docs/state-backup-runbook.md)
 - [Architecture decision records](docs/adr/)
 - [Automated testing and security checks](docs/security-testing.md)
-- Tracking issues: [landing-zone pilot (#1)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1) · [state backups (#7)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)
+- [Workload registry](registry/README.md) ([public catalogue](registry/catalogue.md)) and [app-repo marker example](examples/app-repo/landing-zone.example.json)
+- Tracking issues: [landing-zone pilot (#1)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1) · [state backups (#7)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7) · [org onboarding scaffold (#34)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/34)
 
 ## Terraform roots and jobs
 

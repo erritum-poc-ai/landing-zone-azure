@@ -1,0 +1,63 @@
+# ==============================================================================
+# erritum-poc-ai Azure Landing Zone Registry (Public-Safe View)
+# ==============================================================================
+# Cloud-agnostic schema v1.0 adapted for Azure (`australiaeast`).
+#
+# Rules:
+# - Public file: include ONLY approved public repositories and placeholder
+#   bindings (`REPLACE_ME_SUBSCRIPTION_ID` / `REPLACE_ME_SUBSCRIPTION_ALIAS`).
+#   Never commit private repository names, Entra tenant IDs, real subscription
+#   IDs, storage account names, emails, or Cloudflare identifiers here.
+# - Store private repositories and real live bindings in the approved private
+#   inventory (do not maintain two independently editable status sources for
+#   the same environment).
+# - `status: active` means the repository is tracked here, NOT that it is live
+#   or deployed in Azure. Live status is tracked via `onboarding_stage`.
+# - `prod` MUST have its own dedicated Azure subscription when real IDs are set.
+# - After editing, run:
+#     python3 registry/scripts/render_catalogue.py
+#   (verified automatically in CI with `--check`).
+#
+# Allowed onboarding_stage values:
+#   planned | registered | provisioned | validated | live | retired
+# ==============================================================================
+
+schema_version: "1.0"
+org: "erritum-poc-ai"
+
+repos:
+  - repo: "stock-compare"
+    status: "active"
+    cloud: "azure"
+    owner: "@erritum-poc-ai/platform"
+    cost_centre: "cc-stock-compare"
+    data_classification: "public"
+    primary_region: "australiaeast"
+    environments:
+      - name: "dev"
+        onboarding_stage: "planned"
+        subscription_alias: "REPLACE_ME_SUBSCRIPTION_ALIAS"
+        subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
+        resource_group: "rg-stock-compare-dev-aue"
+        workspace: "stock-compare-dev"
+
+  - repo: "abs-explorer"
+    status: "active"
+    cloud: "azure"
+    owner: "@erritum-poc-ai/platform"
+    cost_centre: "cc-abs-explorer"
+    data_classification: "public"
+    primary_region: "australiaeast"
+    environments:
+      - name: "staging"
+        onboarding_stage: "planned"
+        subscription_alias: "REPLACE_ME_SUBSCRIPTION_ALIAS"
+        subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
+        resource_group: "rg-abs-explorer-staging-aue"
+        workspace: "abs-explorer-staging"
+      - name: "prod"
+        onboarding_stage: "planned"
+        subscription_alias: "REPLACE_ME_SUBSCRIPTION_ALIAS"
+        subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
+        resource_group: "rg-abs-explorer-prod-aue"
+        workspace: "abs-explorer-prod"
