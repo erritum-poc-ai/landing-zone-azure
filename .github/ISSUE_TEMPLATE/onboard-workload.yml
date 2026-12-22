@@ -1,0 +1,87 @@
+name: Onboard workload to Azure landing zone
+description: Request a self-service Azure landing-zone onboarding scope for a public repository.
+title: "[Onboard] <repo-slug>"
+labels: ["onboarding"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for **public repositories only**.
+
+        **Never enter** private repository names, Entra tenant IDs, Azure subscription IDs, Cloudflare zone/account IDs, email addresses, tokens, or secrets in a public issue. Record private or `confidential`/`restricted` workloads in the private operations journal instead.
+
+        Opening this issue does not authorize provisioning, role assignments, or a Terraform apply. See `docs/self-service-onboarding.md` for the full flow.
+
+  - type: input
+    id: repo
+    attributes:
+      label: Repository slug (lowercase)
+      description: GitHub repo name under `erritum-poc-ai` (e.g., `stock-compare`). Must match `[a-z0-9][a-z0-9-]*`.
+      placeholder: example-app
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: environments
+    attributes:
+      label: Requested environments
+      description: "Isolation and placement are proposals and require a separate owner decision; no subscription is provisioned by this form."
+      options:
+        - label: dev
+        - label: staging
+        - label: prod
+        - label: sandbox
+
+  - type: input
+    id: cost_centre
+    attributes:
+      label: Cost centre tag
+      description: Non-sensitive cost-centre code applied to all Azure resources.
+      placeholder: cc-example-app
+    validations:
+      required: true
+
+  - type: dropdown
+    id: data_classification
+    attributes:
+      label: Data classification
+      description: "`confidential` and `restricted` workloads must use private intake instead of this public form."
+      options:
+        - public
+        - internal
+    validations:
+      required: true
+
+  - type: dropdown
+    id: archetype
+    attributes:
+      label: Proposed workload archetype
+      description: Identifies a workload pattern for review. RBAC profiles are not yet implemented or pre-approved.
+      options:
+        - spa-static
+        - api-container
+        - scheduled-job
+        - worker-with-db
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: integrations
+    attributes:
+      label: External integrations
+      description: Select any external SaaS or data providers this workload depends on.
+      options:
+        - label: cloudflare
+        - label: resend
+        - label: neon
+        - label: external-api
+        - label: github-app
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional non-sensitive notes
+      description: Known policy exceptions (e.g., global/non-Australia East services), outbound HTTPS FQDNs, or target pilot date. Do not include secrets, emails, or live IDs.
+      placeholder: Outbound HTTPS only to public data APIs. No database required.
+    validations:
+      required: false

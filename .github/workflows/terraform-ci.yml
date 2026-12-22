@@ -79,10 +79,11 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Validate registry and catalogue
+      - name: Validate registry and onboarding scripts
         run: |
           python registry/scripts/render_catalogue.py --check
           python -m unittest discover -s registry/scripts -v
+          python -m unittest discover -s scripts/tests -v
 
       - name: Run state backup unit tests
         run: python -m unittest discover -s jobs/state-backup/tests -v
