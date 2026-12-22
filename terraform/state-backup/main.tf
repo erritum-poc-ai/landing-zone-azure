@@ -173,7 +173,7 @@ variable "budget_start_date" {
 }
 
 variable "budget_alert_emails" {
-  description = "Recipient email addresses for monthly budget notifications. Set only in HCP Terraform."
+  description = "Recipient email addresses for budget and missing-backup alerts. Set only in HCP Terraform."
   type        = list(string)
   sensitive   = true
   nullable    = false
@@ -259,7 +259,7 @@ resource "azapi_resource" "backup_storage_account" {
       allowSharedKeyAccess         = false
       defaultToOAuthAuthentication = true
       minimumTlsVersion            = "TLS1_2"
-      publicNetworkAccess          = "Disabled"
+      publicNetworkAccess          = "Enabled"
       supportsHttpsTrafficOnly     = true
       immutableStorageWithVersioning = {
         enabled = true
@@ -269,9 +269,13 @@ resource "azapi_resource" "backup_storage_account" {
           state                                 = "Unlocked"
         }
       }
+      # Only the backup job's subnet can reach the backups.
       networkAcls = {
         bypass        = "None"
         defaultAction = "Deny"
+        virtualNetworkRules = [
+          { id = local.job_subnet_id },
+        ]
       }
     }
   }
@@ -404,7 +408,7 @@ output "backup_resource_group_name" {
 }
 
 output "backup_storage_account_id" {
-  description = "Resource ID of the immutable, private-only state backup Storage Account."
+  description = "Resource ID of the immutable, network-restricted state backup Storage Account."
   value       = azapi_resource.backup_storage_account.id
   sensitive   = true
 }

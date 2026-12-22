@@ -28,7 +28,37 @@ override_resource {
   }
 }
 
-run "build_immutable_private_backup_storage" {
+override_resource {
+  override_during = plan
+  target          = azapi_resource.backup_vnet
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Network/virtualNetworks/vnet-lz-backup-aue"
+  }
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.job_nsg
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Network/networkSecurityGroups/nsg-lz-backup-job-aue"
+  }
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.job_identity
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-lz-state-backup-job"
+    output = {
+      properties = {
+        clientId    = "00000000-0000-0000-0000-000000000004"
+        principalId = "00000000-0000-0000-0000-000000000005"
+      }
+    }
+  }
+}
+
+run "build_immutable_restricted_backup_storage" {
   command = plan
 
   assert {
@@ -50,14 +80,15 @@ run "build_immutable_private_backup_storage" {
       azapi_resource.backup_storage_account.body.properties.allowBlobPublicAccess == false &&
       azapi_resource.backup_storage_account.body.properties.allowSharedKeyAccess == false &&
       azapi_resource.backup_storage_account.body.properties.defaultToOAuthAuthentication == true &&
-      azapi_resource.backup_storage_account.body.properties.publicNetworkAccess == "Disabled" &&
+      azapi_resource.backup_storage_account.body.properties.publicNetworkAccess == "Enabled" &&
       azapi_resource.backup_storage_account.body.properties.supportsHttpsTrafficOnly == true &&
       azapi_resource.backup_storage_account.body.properties.minimumTlsVersion == "TLS1_2" &&
       azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.enabled == true &&
       azapi_resource.backup_storage_account.body.properties.networkAcls.defaultAction == "Deny" &&
-      azapi_resource.backup_storage_account.body.properties.networkAcls.bypass == "None"
+      azapi_resource.backup_storage_account.body.properties.networkAcls.bypass == "None" &&
+      [for rule in azapi_resource.backup_storage_account.body.properties.networkAcls.virtualNetworkRules : rule.id] == ["${azapi_resource.backup_vnet.id}/subnets/snet-backup-job"]
     )
-    error_message = "Backup Storage Account must be private-only, Entra-only, HTTPS/TLS 1.2+, version-level immutable, and default-deny."
+    error_message = "Backup Storage Account must be Entra-only, HTTPS/TLS 1.2+, version-level immutable, default-deny and open only to the job subnet."
   }
 
   assert {
@@ -118,6 +149,84 @@ run "build_immutable_private_backup_storage" {
       azapi_resource.monthly_budget.body.properties.notifications.forecasted_100.thresholdType == "Forecasted"
     )
     error_message = "Backup subscription must have a 10-unit monthly budget with four notifications."
+  }
+}
+
+run "build_locked_down_backup_job" {
+  command = plan
+
+  assert {
+    condition = (
+      azapi_resource.backup_vnet.body.properties.subnets[0].properties.delegations[0].properties.serviceName == "Microsoft.App/environments" &&
+      azapi_resource.backup_vnet.body.properties.subnets[0].properties.addressPrefix == "10.20.0.0/27" &&
+      [for endpoint in azapi_resource.backup_vnet.body.properties.subnets[0].properties.serviceEndpoints : endpoint.service] == ["Microsoft.KeyVault", "Microsoft.Storage"] &&
+      azapi_resource.backup_vnet.body.properties.subnets[0].properties.networkSecurityGroup.id == azapi_resource.job_nsg.id
+    )
+    error_message = "The job subnet must be a protected, delegated /27 with Storage and Key Vault service endpoints."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.key_vault.body.properties.enableRbacAuthorization == true &&
+      azapi_resource.key_vault.body.properties.enablePurgeProtection == true &&
+      azapi_resource.key_vault.body.properties.networkAcls.defaultAction == "Deny" &&
+      azapi_resource.key_vault.body.properties.networkAcls.bypass == "None" &&
+      length(azapi_resource.key_vault.body.properties.networkAcls.virtualNetworkRules) == 1
+    )
+    error_message = "The token vault must use RBAC and purge protection and allow only the job subnet."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.host_storage_account.body.properties.allowSharedKeyAccess == false &&
+      azapi_resource.host_storage_account.body.properties.allowBlobPublicAccess == false &&
+      azapi_resource.host_storage_account.body.properties.networkAcls.defaultAction == "Deny" &&
+      length(azapi_resource.host_storage_account.body.properties.networkAcls.virtualNetworkRules) == 1 &&
+      azapi_resource.host_storage_account.name != var.storage_account_name &&
+      can(regex("^stlzbkfn[0-9a-f]{10}$", azapi_resource.host_storage_account.name))
+    )
+    error_message = "Function host storage must be separate, keyless and open only to the job subnet."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.job_plan.body.sku.name == "FC1" &&
+      azapi_resource.backup_job.body.properties.httpsOnly == true &&
+      azapi_resource.backup_job.body.properties.virtualNetworkSubnetId == "${azapi_resource.backup_vnet.id}/subnets/snet-backup-job" &&
+      azapi_resource.backup_job.body.properties.functionAppConfig.runtime.name == "python" &&
+      azapi_resource.backup_job.body.properties.functionAppConfig.runtime.version == "3.13" &&
+      azapi_resource.backup_job.body.properties.functionAppConfig.scaleAndConcurrency.instanceMemoryMB == 512 &&
+      azapi_resource.backup_job.body.properties.functionAppConfig.scaleAndConcurrency.maximumInstanceCount == 1 &&
+      azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.authentication.type == "UserAssignedIdentity" &&
+      [for policy in azapi_update_resource.job_basic_auth_off : policy.body.properties.allow] == [false, false]
+    )
+    error_message = "The job must be a VNet-integrated Python 3.13 Flex Consumption app with identity-only deployment."
+  }
+
+  assert {
+    condition = (
+      toset([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.name]) == toset([
+        "AzureWebJobsStorage__accountName", "AzureWebJobsStorage__credential", "AzureWebJobsStorage__clientId",
+        "AZURE_CLIENT_ID", "BACKUP_BLOB_ENDPOINT", "BACKUP_CONTAINER", "HCP_TOKEN_SECRET_URI",
+        "HCP_ORGANIZATION", "HCP_PROJECT", "EXPORT_SUBSCRIPTION_IDS", "EXPORT_APP_NAME_PREFIX",
+      ]) &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_SUBSCRIPTION_IDS"]) == "00000000-0000-0000-0000-000000000003,00000000-0000-0000-0000-000000000002"
+    )
+    error_message = "The job must receive exactly its documented settings, including both subscriptions for the export."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.missing_backup_alert.body.properties.enabled == true &&
+      azapi_resource.missing_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
+      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "ago(26h)") &&
+      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/runs/") &&
+      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, var.storage_account_name) &&
+      azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].operator == "LessThan" &&
+      azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].threshold == 1 &&
+      length(azapi_resource.alert_action_group.body.properties.emailReceivers) == 1
+    )
+    error_message = "An email alert must fire when no successful run was recorded in 26 hours."
   }
 }
 
