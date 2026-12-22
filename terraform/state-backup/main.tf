@@ -266,7 +266,8 @@ resource "azapi_resource" "backup_storage_account" {
         immutabilityPolicy = {
           allowProtectedAppendWrites            = false
           immutabilityPeriodSinceCreationInDays = var.immutability_period_days
-          state                                 = "Unlocked"
+          # Locking is irreversible; approved after the 2026-12-22 restore drill passed.
+          state = "Locked"
         }
       }
       # Only the backup job's subnet can reach the backups.

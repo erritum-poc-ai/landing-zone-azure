@@ -18,7 +18,7 @@ targets (tracking [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issu
 | --- | --- |
 | RPO | 24 hours (daily overnight Sydney-time run) |
 | RTO | One working day |
-| Retention | 90 days (version-level immutability, **unlocked** until separately approved) |
+| Retention | 90 days (version-level immutability, **locked** after the 2026-12-22 restore drill) |
 
 ## Prerequisites
 
