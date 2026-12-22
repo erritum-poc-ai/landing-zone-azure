@@ -84,8 +84,11 @@ jobs:
           python registry/scripts/render_catalogue.py --check
           python -m unittest discover -s registry/scripts -v
 
-      - name: Run unit tests
+      - name: Run state backup unit tests
         run: python -m unittest discover -s jobs/state-backup/tests -v
+
+      - name: Run permission regression tests
+        run: python -m unittest discover -s tests/permissions -v
 
       - name: Load the function entry point
         working-directory: jobs/state-backup

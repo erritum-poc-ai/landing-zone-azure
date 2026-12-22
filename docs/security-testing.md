@@ -11,6 +11,7 @@ owner approves each exact plan in HCP Terraform.
 | --- | --- | --- |
 | Terraform format, validate, and TFLint | Formatting, provider schema and Terraform lint rules | Azure permissions or live behavior |
 | Mocked `terraform test` | Expected changes and negative cases for each Terraform root; run with synthetic inputs and mocked providers | Live policies, networking, or log delivery |
+| [Permission regression tests](permission-regressions.md) | Incident-derived scope and action checklist behavior using synthetic evidence | Actual effective Azure RBAC, federation, deny assignments, propagation, or apply success |
 | actionlint and zizmor | GitHub Actions syntax and static workflow security | Safety of every upstream action or runtime dependency |
 | Trivy IaC and dependency scan | High and critical IaC misconfigurations and known advisories for supported manifests | Complete advisory coverage for Terraform providers or GitHub Actions |
 | Gitleaks | Potential secrets in Git history; findings are not printed to public logs | Absence of all secrets or revocation of past exposures |
