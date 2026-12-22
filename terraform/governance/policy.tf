@@ -3,8 +3,10 @@ locals {
 
   pilot_audit_policies = {
     "lz-audit-location" = {
-      display_name = "Pilot: audit resources outside Australia East"
-      mode         = "All"
+      display_name     = "Pilot: deny resources outside Australia East"
+      mode             = "All"
+      effect           = "deny"
+      enforcement_mode = "Default"
       rule = {
         allOf = [
           { field = "location", exists = "true" },
@@ -21,8 +23,10 @@ locals {
       }
     }
     "lz-audit-resource-tags" = {
-      display_name = "Pilot: audit missing or empty resource tags"
-      mode         = "Indexed"
+      display_name     = "Pilot: deny missing or empty resource tags"
+      mode             = "Indexed"
+      effect           = "deny"
+      enforcement_mode = "Default"
       rule = {
         allOf = [
           { field = "type", notEquals = "Microsoft.Resources/subscriptions/resourceGroups" },
@@ -31,8 +35,10 @@ locals {
       }
     }
     "lz-audit-rg-tags" = {
-      display_name = "Pilot: audit missing or empty resource group tags"
-      mode         = "All"
+      display_name     = "Pilot: deny missing or empty resource group tags"
+      mode             = "All"
+      effect           = "deny"
+      enforcement_mode = "Default"
       rule = {
         allOf = [
           { field = "type", equals = "Microsoft.Resources/subscriptions/resourceGroups" },
@@ -41,8 +47,10 @@ locals {
       }
     }
     "lz-audit-storage-public" = {
-      display_name = "Pilot: audit storage accounts without explicit private settings"
-      mode         = "Indexed"
+      display_name     = "Pilot: audit storage accounts without explicit private settings"
+      mode             = "Indexed"
+      effect           = "audit"
+      enforcement_mode = "DoNotEnforce"
       rule = {
         allOf = [
           { field = "type", equals = "Microsoft.Storage/storageAccounts" },
@@ -78,7 +86,7 @@ resource "azapi_resource" "pilot_audit_definition" {
       mode        = each.value.mode
       policyRule = {
         if   = each.value.rule
-        then = { effect = "audit" }
+        then = { effect = each.value.effect }
       }
     }
   }
@@ -94,7 +102,7 @@ resource "azapi_resource" "pilot_audit_assignment" {
     properties = {
       displayName        = each.value.display_name
       policyDefinitionId = "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.pilot_audit_definition[each.key].name}"
-      enforcementMode    = "DoNotEnforce"
+      enforcementMode    = each.value.enforcement_mode
     }
   }
 }

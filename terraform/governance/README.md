@@ -4,7 +4,9 @@ This governance root manages the four Phase 1 management groups (`lz-root`,
 `lz-platform`, `lz-landing-zones`, `lz-pilot`) and places the approved pilot
 subscription under `lz-pilot`, as defined in the
 [pilot design](../../docs/pilot-foundation-design.md). It defines and assigns
-Audit-only Azure Policy at `lz-pilot`. It does not change tenant hierarchy
+baseline Azure Policy at `lz-pilot` (promoting verified rules from Audit to
+Deny in place while leaving unexercised rules in Audit). It does not change
+tenant hierarchy
 settings, register providers, or create regional resources. The Tenant Root
 Group is referenced as the parent of `lz-root`, not managed by Terraform.
 
@@ -39,31 +41,38 @@ For subscription placement, follow the separate
 rollout on the existing foundation, use the acceptance criteria below instead
 of the initial bootstrap plan criteria above.
 
-## Audit-only policy rollout
+## Policy rollout
 
 - Verify the subscription association is already managed by Terraform under
   `lz-pilot`. Inventory inherited policies, exemptions, and deny assignments.
   Verify `Microsoft.PolicyInsights` registration for the pilot subscription
   before rollout so compliance can be checked after apply.
-- The four custom definitions and assignments audit Australia East placement,
+- The four custom definitions and assignments cover Australia East placement,
   missing or empty resource and resource-group tags, and storage public access.
   The location rule skips resources without a location and permits `global`
-  only for Activity Log diagnostic settings and budgets. Storage is flagged if
-  blob public access is not explicitly false or public network access is not
-  explicitly disabled. These rules do not remediate resources.
+  only for Activity Log diagnostic settings and budgets. Storage is checked for
+  blob public access explicitly false and public network access explicitly
+  disabled. These rules do not remediate resources.
 - Verify the plan identity can read policies and that the apply identity has
   policy definition and assignment read/write at `lz-pilot` only, in addition
   to its existing governance rights. Do not restore Owner or grant policy
   write at Tenant Root Group to unblock an apply.
-- On first rollout, accept only four `lz-pilot` definition creates and four
-  matching assignment creates, with no hierarchy, subscription placement, or
-  inherited policy changes. Verify every rule has effect `audit` and every
-  assignment uses `DoNotEnforce` and has no remediation identity. Keep auto-apply
-  off and leave approval to the owner.
-- After apply, verify the assignments and check Azure Policy compliance for the
-  pilot subscription. Distinguish unavailable or pending evaluation from
-  compliance. Review findings and any justified exemptions before a separately
-  reviewed enforcement change.
+- On first Audit rollout, accept only four `lz-pilot` definition creates and
+  four matching assignment creates, with no hierarchy, subscription placement,
+  or inherited policy changes. Every initial rule uses effect `audit` and
+  `DoNotEnforce` with no remediation identity.
+- After compliance verification, promote only verified assignments in place to
+  `deny` and `Default` enforcement (keeping resource keys and ARM names
+  unchanged to preserve policy history and avoid requiring delete permissions).
+  Expected plan for the first Deny transition: `+0 ~6 -0` (three definition
+  updates and three assignment updates for location, resource tags, and
+  resource-group tags). Leave `lz-audit-storage-public` in `audit` /
+  `DoNotEnforce` until a storage account is deployed and exercised via
+  `workload-smoke`. Keep auto-apply off and leave approval to the owner.
+- After apply, verify the assignments, note Azure Policy propagation delays
+  (~15–30 minutes), and run negative enforcement tests during `workload-smoke`.
+  Individual assignments can be reverted to `DoNotEnforce` in a reviewed PR
+  without deleting definitions or losing compliance history.
 
 ## Local checks (no Azure credentials)
 
