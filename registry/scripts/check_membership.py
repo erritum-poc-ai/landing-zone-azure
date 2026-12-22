@@ -15,6 +15,7 @@ from typing import Any
 
 from render_catalogue import (
     ALLOWED_ENVS,
+    APPROVED_STAGES,
     DEFAULT_AZURE_REGION,
     load_registry,
     validate_registry,
@@ -62,10 +63,12 @@ def check(marker: Any, registry: dict[str, Any], repository: str) -> None:
     expected_envs = {
         e["name"]
         for e in matches[0]["environments"]
-        if e.get("onboarding_stage") != "retired"
+        if e.get("onboarding_stage") in APPROVED_STAGES
     }
+    if not expected_envs:
+        raise ValueError("No approved environments")
     if set(envs) != expected_envs:
-        raise ValueError("Marker and registry environment keys differ")
+        raise ValueError("Marker and approved registry environment keys differ")
 
 
 def main() -> int:
