@@ -1,0 +1,130 @@
+mock_provider "azapi" {
+  override_during = plan
+}
+
+variables {
+  tenant_id                  = "00000000-0000-0000-0000-000000000001"
+  subscription_id            = "00000000-0000-0000-0000-000000000002"
+  owner_tag                  = "platform-pilot"
+  storage_account_name       = "stlzpstatebak0001"
+  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.backup_rg
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue"
+  }
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.backup_storage_account
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Storage/storageAccounts/stlzpstatebak0001"
+  }
+}
+
+run "build_immutable_private_backup_storage" {
+  command = plan
+
+  assert {
+    condition = (
+      azapi_resource.backup_rg.name == "rg-lz-pilot-state-backup-aue" &&
+      azapi_resource.backup_rg.location == "australiaeast" &&
+      azapi_resource.backup_rg.tags["environment"] == "pilot" &&
+      azapi_resource.backup_rg.tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.backup_rg.tags["data-classification"] == "restricted"
+    )
+    error_message = "Backup resource group must be in australiaeast with required pilot tags and restricted classification."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.backup_storage_account.location == "australiaeast" &&
+      azapi_resource.backup_storage_account.body.kind == "StorageV2" &&
+      azapi_resource.backup_storage_account.body.sku.name == "Standard_LRS" &&
+      azapi_resource.backup_storage_account.body.properties.allowBlobPublicAccess == false &&
+      azapi_resource.backup_storage_account.body.properties.allowSharedKeyAccess == false &&
+      azapi_resource.backup_storage_account.body.properties.defaultToOAuthAuthentication == true &&
+      azapi_resource.backup_storage_account.body.properties.publicNetworkAccess == "Disabled" &&
+      azapi_resource.backup_storage_account.body.properties.supportsHttpsTrafficOnly == true &&
+      azapi_resource.backup_storage_account.body.properties.minimumTlsVersion == "TLS1_2" &&
+      azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.enabled == true &&
+      azapi_resource.backup_storage_account.body.properties.networkAcls.defaultAction == "Deny" &&
+      azapi_resource.backup_storage_account.body.properties.networkAcls.bypass == "None"
+    )
+    error_message = "Backup Storage Account must be private-only, Entra-only, HTTPS/TLS 1.2+, version-level immutable, and default-deny."
+  }
+
+  assert {
+    condition = (
+      azapi_update_resource.blob_service_protection.body.properties.isVersioningEnabled == true &&
+      azapi_update_resource.blob_service_protection.body.properties.deleteRetentionPolicy.enabled == true &&
+      azapi_update_resource.blob_service_protection.body.properties.deleteRetentionPolicy.days == 30 &&
+      azapi_update_resource.blob_service_protection.body.properties.containerDeleteRetentionPolicy.enabled == true &&
+      azapi_update_resource.blob_service_protection.body.properties.containerDeleteRetentionPolicy.days == 30
+    )
+    error_message = "Blob service must enable versioning and 30-day blob/container soft delete."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.backup_container.name == "tfstate-backups" &&
+      azapi_resource.backup_container.body.properties.publicAccess == "None" &&
+      azapi_resource.backup_container.body.properties.immutableStorageWithVersioning.enabled == true
+    )
+    error_message = "Backup container must disable public access and enable version-level immutability."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.blob_diagnostics.parent_id == "${azapi_resource.backup_storage_account.id}/blobServices/default" &&
+      azapi_resource.blob_diagnostics.body.properties.workspaceId == var.log_analytics_workspace_id &&
+      length(azapi_resource.blob_diagnostics.body.properties.logs) == 3 &&
+      length(azapi_resource.blob_diagnostics.body.properties.metrics) == 1
+    )
+    error_message = "Backup blob diagnostics must route StorageRead/Write/Delete logs and Transaction metrics to central Log Analytics."
+  }
+}
+
+run "reject_disallowed_region" {
+  command = plan
+
+  variables {
+    location = "eastus"
+  }
+
+  expect_failures = [var.location]
+}
+
+run "reject_unsupported_sku" {
+  command = plan
+
+  variables {
+    storage_sku_name = "Premium_LRS"
+  }
+
+  expect_failures = [var.storage_sku_name]
+}
+
+run "reject_short_soft_delete" {
+  command = plan
+
+  variables {
+    soft_delete_retention_days = 3
+  }
+
+  expect_failures = [var.soft_delete_retention_days]
+}
+
+run "reject_invalid_storage_account_name" {
+  command = plan
+
+  variables {
+    storage_account_name = "BAD-NAME"
+  }
+
+  expect_failures = [var.storage_account_name]
+}
