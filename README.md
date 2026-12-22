@@ -22,6 +22,7 @@ Terraform with phase-specific Entra ID OIDC identities.
 - [`terraform/governance/`](terraform/governance/): management group hierarchy (`lz-root` → `lz-platform`, `lz-landing-zones` → `lz-pilot`), subscription placements, and the 4 `lz-pilot` `Deny` policies.
 - [`terraform/management/`](terraform/management/): central Log Analytics workspace (`log-lz-pilot-aue`), Activity Log diagnostics, and monthly budget alert.
 - [`terraform/state-backup/`](terraform/state-backup/): isolated backup storage (locked 90-day immutability, default-deny subnet ACL, shared keys off), Key Vault, VNet, Flex Consumption Python 3.13 function app, and 26-hour missing-backup alert.
+- [`terraform/cloudflare-shared/`](terraform/cloudflare-shared/) and [`terraform/cloudflare-apps/`](terraform/cloudflare-apps/): inert Cloudflare provider v5 scaffolds for shared zone/DNS baselines and per-app DNS/Access (no live IDs committed).
 - [`jobs/state-backup/`](jobs/state-backup/): daily state backup and non-secret settings export job code.
 - [`terraform/workload-smoke/`](terraform/workload-smoke/): pilot workload verification root (verified and destroyed; identities retired).
 - [`terraform/pilot-smoke/`](terraform/pilot-smoke/): initial tag-only federation smoke test (retired).
