@@ -1,8 +1,9 @@
 # Encrypted HCP Terraform state backup to Azure Blob Storage
 
 **Status:** In progress (tracks [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)).
-The backup storage is deployed. The [job code](../jobs/state-backup/README.md) is
-written but not deployed.
+The backup storage is deployed. The [job code](../jobs/state-backup/README.md) and
+the [job infrastructure](../terraform/state-backup/README.md) are written but not
+deployed.
 This document does not authorize provisioning, role assignments, or a Terraform apply.
 
 ## Context
@@ -54,7 +55,7 @@ flowchart LR
 | Region | `australiaeast` |
 | Resource group | `rg-lz-pilot-state-backup-aue` |
 | Redundancy | `Standard_LRS` for the pilot (`Standard_ZRS` supported) |
-| Network access | Deployed: `publicNetworkAccess = "Disabled"`. With the job: deny by default and allow only the job's subnet |
+| Network access | Deny by default; only the job's subnet is allowed (deployed storage still has public network access disabled until the job infrastructure is applied) |
 | Authentication | `allowSharedKeyAccess = false` (Entra ID RBAC only; no storage account keys or SAS tokens) |
 | Transport security | `supportsHttpsTrafficOnly = true`, `minimumTlsVersion = "TLS1_2"` |
 | Data protection | Blob versioning enabled, container & blob soft delete (30 days), version-level time-based retention of 90 days, unlocked (see below) |
@@ -111,7 +112,7 @@ Terraform code is in Git and is not copied again.
 
 | Expectation | Position |
 | --- | --- |
-| Defined schedule, unchangeable storage | Storage deployed; scheduled copy written but not deployed |
+| Defined schedule, unchangeable storage | Storage deployed; job and its infrastructure written but not deployed |
 | Backups isolated with independent access control | Partly met: separate subscription, but the same Entra tenant and owner |
 | Restore tested against targets | Not done |
 
@@ -173,6 +174,9 @@ reach firewalled storage).
    serial and lineage, and delete the local copy immediately without pushing
    state or running `terraform apply`. This needs temporary network and read
    access, removed afterwards.
+
+An email alert fires when no success record has been written in 26 hours, so it
+covers both a failed run and a run that never started.
 
 ## Rollout sequence
 

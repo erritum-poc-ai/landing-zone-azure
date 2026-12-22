@@ -1,7 +1,10 @@
 # Encrypted HCP Terraform state backup (`state-backup`)
 
-Implements Step 2 of the [state backup design](../../docs/state-backup-design.md)
-(tracking [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)):
+Implements the backup storage and the daily job's infrastructure from the
+[state backup design](../../docs/state-backup-design.md) (tracking
+[#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)).
+
+Backup storage (`main.tf`):
 
 - A dedicated backup subscription, separate from the pilot subscription. The
   root refuses to plan if it shares a subscription with the central Log
@@ -9,11 +12,11 @@ Implements Step 2 of the [state backup design](../../docs/state-backup-design.md
 - Dedicated resource group `rg-lz-pilot-state-backup-aue` in `australiaeast`
   with all four required pilot tags (`data-classification = "restricted"` by
   default) and `prevent_destroy = true`.
-- Private-only Storage Account (`StorageV2`, `Standard_LRS` default or
+- Restricted Storage Account (`StorageV2`, `Standard_LRS` default or
   `Standard_ZRS`) with:
   - Public blob access disabled (`allowBlobPublicAccess = false`)
-  - Public network access disabled (`publicNetworkAccess = "Disabled"`)
   - Default-deny network ACLs (`bypass = "None"`, `defaultAction = "Deny"`)
+    that allow only the job's subnet, through a service endpoint
   - Shared-key access disabled (Entra ID RBAC only)
   - HTTPS-only and TLS 1.2+
   - Version-level immutability with a default 90-day, **unlocked** time-based
@@ -33,10 +36,31 @@ Implements Step 2 of the [state backup design](../../docs/state-backup-design.md
 - Monthly budget (`budget-lz-backup-monthly`, default 10) with alerts at 50%,
   80% and 100% of actual spend and 100% of forecast. Alerts do not stop spend.
 
+Backup job (`job.tf`):
+
+- Virtual network `vnet-lz-backup-aue` with one `/27` subnet delegated to Flex
+  Consumption, a network security group, and Storage and Key Vault service
+  endpoints.
+- User-assigned identity `id-lz-state-backup-job`.
+- Key Vault for the HCP team token: RBAC, purge protection, 90-day soft delete,
+  default deny with the job subnet only, audit logs to central Log Analytics.
+  Terraform never holds the token.
+- Separate keyless storage for the Functions platform (code package and timer
+  locks only), with the same network rule.
+- Flex Consumption plan and Python 3.13 function app (512 MB, at most one
+  instance, identity-only deployment, basic publishing credentials off,
+  `FunctionAppLogs` to central Log Analytics).
+- Email alert when no successful run was recorded under `runs/` in 26 hours. It
+  also fires before the first run, which proves that the email arrives.
+
+The job code is deployed separately from `jobs/state-backup/`.
+
 ## Prerequisites for a live plan
 
-- The owner creates the backup subscription. Register `Microsoft.Storage` and
-  `Microsoft.Insights` on it (the provider skips registration).
+- The owner creates the backup subscription. Register `Microsoft.Storage`,
+  `Microsoft.Insights`, `Microsoft.Network`, `Microsoft.ManagedIdentity`,
+  `Microsoft.KeyVault`, `Microsoft.Web` and `Microsoft.App` on it (the provider
+  skips registration).
 - Separate owner approval to create the `azure-pilot / state-backup` HCP
   workspace (`auto-apply: false`, `speculative-enabled: false`,
   `terraform/state-backup/**` trigger) and least-privilege Entra OIDC identities.
@@ -46,25 +70,49 @@ Implements Step 2 of the [state backup design](../../docs/state-backup-design.md
   `subscription_id` is the backup subscription; the workspace ID stays in the
   pilot subscription.
 - The plan and apply identities get `Reader` on the backup subscription only.
-  The apply identity also gets a custom role limited to the resource writes
-  above.
-- Note: creating either diagnostic setting requires temporary
-  `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on
-  `log-lz-pilot-aue` (removed immediately after verification, matching the
-  `workload-smoke` pattern).
+  The apply identity also gets a custom role limited to these writes:
+  - `Microsoft.Resources/subscriptions/resourceGroups/write`
+  - `Microsoft.Storage/storageAccounts/write`, `.../blobServices/write`,
+    `.../blobServices/containers/write`
+  - `Microsoft.Network/virtualNetworks/write`, `.../subnets/write`,
+    `.../subnets/join/action`, `.../subnets/joinViaServiceEndpoint/action`
+  - `Microsoft.Network/networkSecurityGroups/write`, `.../join/action`
+  - `Microsoft.ManagedIdentity/userAssignedIdentities/write`,
+    `.../assign/action`
+  - `Microsoft.KeyVault/vaults/write`
+  - `Microsoft.Web/serverfarms/write`, `.../join/action`,
+    `Microsoft.Web/sites/write`,
+    `.../basicPublishingCredentialsPolicies/write`
+  - `Microsoft.Insights/diagnosticSettings/write`, `actionGroups/write`,
+    `scheduledQueryRules/write`
+  - `Microsoft.Consumption/budgets/write`
+- Creating a diagnostic setting or the alert against `log-lz-pilot-aue` needs a
+  temporary grant on it (`workspaces/read` and `sharedKeys/action`), removed
+  straight after verification.
 
-## Next step after storage deployment (issue #7, Step 3)
+## Access granted after the apply
 
-Deploy a private scheduled backup worker (no public GitHub Actions logs or
-artifacts) using:
-- A dedicated read-only HCP Team API token (`can-read-state-versions: true`,
-  no apply/write permissions) stored in Azure Key Vault.
-- An Entra Managed Identity or OIDC identity granted **Storage Blob Data
-  Contributor** scoped strictly to `tfstate-backups`, relying on version-level
-  immutability to block deletes/overwrites of protected snapshots.
-- Non-destructive dry-run restore verification: download one snapshot into an
-  ephemeral private environment, check SHA-256 digest and Terraform state
-  `serial`/`lineage` metadata, and delete the local copy immediately.
+These are assigned by the owner's session, not by Terraform, so the apply
+identity never needs permission to grant access.
+
+| Identity | Access | Scope |
+| --- | --- | --- |
+| Job | `Storage Blob Data Owner` | Function host storage account |
+| Job | Custom role with only the `blobs/add/action` data action | `tfstate-backups` container |
+| Job | `Key Vault Secrets User` | Token vault |
+| Job | Custom role that reads role assignments and definitions | Pilot and backup subscriptions |
+| Job | Microsoft Graph `Application.Read.All` (owner consent) | Tenant |
+| Alert rule | `Log Analytics Reader` | `log-lz-pilot-aue` |
+
+## Accepted limits
+
+- Outbound traffic from the job subnet is not restricted. It must reach HCP
+  Terraform and Microsoft APIs by name, which a security group cannot filter.
+- The function app's deployment endpoint is reachable from the internet but
+  accepts only Entra sign-in. The app has no HTTP functions.
+- Microsoft's Flex Consumption docs say the subnet should not already have
+  service endpoints. Microsoft samples set them together, as here. If Azure
+  rejects that at apply, add the endpoints in a second change.
 
 ## Local checks (no Azure credentials)
 
