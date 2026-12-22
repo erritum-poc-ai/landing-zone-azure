@@ -33,7 +33,7 @@ class OnboardWorkloadTests(unittest.TestCase):
                 owner="@erritum-poc-ai/platform",
             )
             self.assertEqual(manifest["rbac_profile"], "lz-app-api-container")
-            self.assertEqual(manifest["environments"][0]["isolation_mode"], "shared-nonprod-rg")
+            self.assertEqual(manifest["environments"][0]["isolation_mode"], "proposed-shared-nonprod-rg")
             self.assertFalse(manifest["environments"][0]["auto_apply"])
 
             marker = json.loads((bundle_dir / ".landing-zone.json").read_text(encoding="utf-8"))
@@ -43,7 +43,7 @@ class OnboardWorkloadTests(unittest.TestCase):
             self.assertTrue((bundle_dir / "README-section.md").exists())
             self.assertTrue((bundle_dir / "hcp-onboarding-snippet.md").exists())
             for tf_name in ("versions.tf", "providers.tf", "variables.tf", "README.md"):
-                self.assertTrue((bundle_dir / "infra" / tf_name).exists())
+                self.assertTrue((bundle_dir / "infra" / "dev" / tf_name).exists())
 
             # Update a temp copy of the registry and verify marker check passes end-to-end.
             reg_copy = pathlib.Path(tmp) / "repos.yaml"
@@ -64,12 +64,13 @@ class OnboardWorkloadTests(unittest.TestCase):
             self.assertIn("sample-api", cat_copy.read_text(encoding="utf-8"))
 
     def test_isolation_mode_forces_dedicated_subscription_for_prod_and_sensitive(self) -> None:
-        self.assertEqual(isolation_mode("dev", "public"), "shared-nonprod-rg")
-        self.assertEqual(isolation_mode("dev", "internal"), "shared-nonprod-rg")
-        self.assertEqual(isolation_mode("sandbox", "public"), "shared-nonprod-rg")
-        self.assertEqual(isolation_mode("prod", "public"), "dedicated-subscription")
-        self.assertEqual(isolation_mode("dev", "confidential"), "dedicated-subscription")
-        self.assertEqual(isolation_mode("dev", "restricted"), "dedicated-subscription")
+        self.assertEqual(isolation_mode("dev", "public"), "proposed-shared-nonprod-rg")
+        self.assertEqual(isolation_mode("dev", "internal"), "proposed-shared-nonprod-rg")
+        self.assertEqual(isolation_mode("sandbox", "public"), "proposed-shared-nonprod-rg")
+        self.assertEqual(isolation_mode("staging", "public"), "undecided")
+        self.assertEqual(isolation_mode("prod", "public"), "proposed-dedicated-subscription")
+        self.assertEqual(isolation_mode("dev", "confidential"), "proposed-dedicated-subscription")
+        self.assertEqual(isolation_mode("dev", "restricted"), "proposed-dedicated-subscription")
 
     def test_public_mode_rejects_sensitive_classifications_and_identifiers(self) -> None:
         with self.assertRaises(ValueError):
@@ -136,7 +137,10 @@ class OnboardWorkloadTests(unittest.TestCase):
             self.assertTrue(any("SQLite WAL" in w for w in manifest["policy_watchouts"]))
             self.assertEqual(set(manifest["integration_guidance"]), {"cloudflare", "neon", "resend"})
             by_env = {e["name"]: e["isolation_mode"] for e in manifest["environments"]}
-            self.assertEqual(by_env, {"dev": "shared-nonprod-rg", "prod": "dedicated-subscription"})
+            self.assertEqual(by_env, {"dev": "proposed-shared-nonprod-rg", "prod": "proposed-dedicated-subscription"})
+            for env in ("dev", "prod"):
+                self.assertIn(f'name = "stateful-app-{env}"', (pathlib.Path(tmp) / "stateful-app" / "infra" / env / "versions.tf").read_text(encoding="utf-8"))
+                self.assertIn(f'default     = "{env}"', (pathlib.Path(tmp) / "stateful-app" / "infra" / env / "variables.tf").read_text(encoding="utf-8"))
 
         with tempfile.TemporaryDirectory() as tmp:
             _, spa_manifest = generate_bundle(
@@ -165,6 +169,51 @@ class OnboardWorkloadTests(unittest.TestCase):
                     cost_centre="cc-stock-compare",
                     data_classification="public",
                     owner="@erritum-poc-ai/platform",
+                )
+
+    def test_refuses_overwrite_and_owner_yaml_injection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            existing = pathlib.Path(tmp) / "sample-api" / "keep.txt"
+            existing.parent.mkdir(parents=True)
+            existing.write_text("keep", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                generate_bundle(
+                    pathlib.Path(tmp),
+                    repo="sample-api",
+                    envs=["dev"],
+                    cost_centre="cc-sample-api",
+                    data_classification="public",
+                    archetype="api-container",
+                    integrations=[],
+                    owner="@erritum-poc-ai/platform",
+                )
+            self.assertEqual(existing.read_text(encoding="utf-8"), "keep")
+            with self.assertRaises(ValueError):
+                generate_bundle(
+                    pathlib.Path(tmp),
+                    repo="sample-api-2",
+                    envs=["dev"],
+                    cost_centre="cc-sample-api",
+                    data_classification="public",
+                    archetype="api-container",
+                    integrations=[],
+                    owner='@erritum-poc-ai/platform"\n    status: "archived',
+                )
+            self.assertFalse((pathlib.Path(tmp) / "sample-api-2").exists())
+
+    def test_refuses_private_bundle_inside_public_repository(self) -> None:
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT) as tmp:
+            with self.assertRaises(ValueError):
+                generate_bundle(
+                    pathlib.Path(tmp),
+                    repo="private-sample",
+                    envs=["dev"],
+                    cost_centre="cc-private",
+                    data_classification="confidential",
+                    archetype="api-container",
+                    integrations=[],
+                    owner="@erritum-poc-ai/platform",
+                    public=False,
                 )
 
 

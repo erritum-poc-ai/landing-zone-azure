@@ -25,7 +25,7 @@ body:
     id: environments
     attributes:
       label: Requested environments
-      description: "`public`/`internal` `dev` and `sandbox` use a shared non-prod subscription with a dedicated resource group. `prod` always requires a dedicated subscription."
+      description: "Isolation and placement are proposals and require a separate owner decision; no subscription is provisioned by this form."
       options:
         - label: dev
         - label: staging
@@ -55,8 +55,8 @@ body:
   - type: dropdown
     id: archetype
     attributes:
-      label: Workload archetype (RBAC profile)
-      description: Selects a pre-approved, RG-scoped least-privilege RBAC profile (see `docs/self-service-onboarding.md`).
+      label: Proposed workload archetype
+      description: Identifies a workload pattern for review. RBAC profiles are not yet implemented or pre-approved.
       options:
         - spa-static
         - api-container

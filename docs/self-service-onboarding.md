@@ -1,144 +1,84 @@
 # Self-service workload onboarding
 
-How an application team in `erritum-poc-ai` gets an Azure landing-zone scope,
-Entra ID OIDC identities, an HCP Terraform workspace, and a starter `infra/`
-scaffold with minimal platform handoffs (tracking
-[#34](https://github.com/erritum-poc-ai/landing-zone-azure/issues/34), design in
-[ADR-0005](adr/0005-self-service-workload-onboarding.md)).
+**Status: proposed intake and offline scaffolding only.** This does not create
+Azure resource groups, subscriptions, identities, role assignments, HCP
+workspaces, backups, budgets, Cloudflare resources, or deployments. Workload
+archetypes and role-profile names are proposals, not implemented or
+pre-approved controls. Follow [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md):
+a reviewed PR is not apply approval; the owner must approve every exact live
+plan separately, and auto-apply and automatic speculative PR plans stay off.
 
-> **Public-repo rule:** Never put private repository names, Entra tenant IDs,
-> Azure subscription IDs, Cloudflare zone/account IDs, email allowlists, or
-> credentials in this repository or its public issues. Use the private
-> inventory and private operations journal for private workloads and live
-> bindings.
+This guide supports [issue #34](https://github.com/erritum-poc-ai/landing-zone-azure/issues/34)
+and the [proposed ADR-0005](adr/0005-self-service-workload-onboarding.md).
 
----
+## 1. Request and generate a candidate
 
-## Three-step self-service flow
+Use the **Onboard workload to Azure landing zone** GitHub issue form only for a
+confirmed public repository. Private repositories and confidential details
+require an approved private intake and inventory; do not put names, live IDs,
+email addresses or secrets in this public repository, issue, or CI output.
+The script does not verify repository visibility.
 
-### Step 1 — Submit intake & generate the onboarding bundle
+```sh
+python3 scripts/onboard_workload.py \
+  --repo example-app --envs dev \
+  --cost-centre cc-example-app --data-classification public \
+  --archetype api-container --integrations external-api \
+  --output-dir <fresh-temp-directory>
+```
 
-1. For **public** repositories, open an issue using the
-   **Onboard workload to Azure landing zone** form
-   (`.github/ISSUE_TEMPLATE/onboard-workload.yml`). For **private**
-   repositories, record the same fields in the private operations journal.
-2. Run the offline scaffolder to validate inputs, update `registry/repos.yaml`
-   (public repos only), re-render `registry/catalogue.md`, and generate the
-   starter files for your app repository:
+The generator refuses an existing destination and writes to
+`<fresh-temp-directory>/example-app/`. It produces a candidate marker, a README
+snippet, a manifest, a bootstrap checklist, and separate `infra/<env>/` starter
+roots. Each root has its own proposed HCP workspace and environment defaults;
+none deploys an application. Review all files before copying them. The manifest's
+isolation choice and RBAC profile are proposals, not provisioned guarantees.
 
-   ```sh
-   python3 scripts/onboard_workload.py \
-     --repo <repo-slug> \
-     --envs dev \
-     --cost-centre cc-<repo-slug> \
-     --data-classification public \
-     --archetype api-container \
-     --integrations external-api \
-     --update-registry \
-     --output-dir <temp-dir>
-   ```
+`--update-registry` optionally adds a planned public entry and re-renders the
+catalogue; it does not approve membership. It cannot update an existing repo.
+`--private` must be used for confidential/restricted workloads and cannot be
+combined with `--update-registry`. Generate private bundles only outside this
+public checkout in an approved private location. A failed operation may leave
+newly generated files; inspect the output and repository diff before retrying.
 
-   Use `--private` only in an authorized private session when generating a
-   bundle for a private repository or `confidential`/`restricted` workload
-   (never combine `--private` with `--update-registry` on this public repo).
+## 2. Platform assessment and owner-approved bootstrap
 
-   Generated bundle (`<temp-dir>/<repo-slug>/`):
-   - `.landing-zone.json` — membership marker for the app repo root.
-   - `README-section.md` — `## Azure landing zone` snippet for the app README.
-   - `workload-manifest.json` — sanitized onboarding contract (isolation mode,
-     RBAC archetype, Entra OIDC subject templates, external integration checklist,
-     policy watchouts).
-   - `hcp-onboarding-snippet.md` — owner/platform bootstrap checklist with
-     placeholders only (no live IDs).
-   - `infra/` — starter `azurerm` Terraform consumer (`versions.tf`,
-     `providers.tf`, `variables.tf`, `README.md`) with required tags and zero
-     static credentials.
+Before any live change, independently review:
 
-3. Open **one PR** in `landing-zone-azure` with the updated
-   `registry/repos.yaml` and `registry/catalogue.md` (offline CI validates
-   formatting, redaction, and tests automatically).
+1. **Scope and inherited guardrails.** Choose and approve the subscription,
+   management group and resource group; compare inherited policies, denies and
+   RBAC at the actual target. `lz-pilot` policy does not apply to a subscription
+   placed directly under its parent `lz-landing-zones`. Shared dev and dedicated
+   production/sensitive subscription patterns are proposals; staging is
+   undecided. Check billing, quotas, cost and rollback.
+2. **Identities, roles and HCP.** No archetype role profiles are available yet.
+   Define and test least-privilege access for the actual target and each phase,
+   including linked resources. Review OIDC subjects, HCP team access, state
+   backup enrollment, notifications and log delivery. The permission
+   regression checklist is not a live RBAC check. Record the plan privately,
+   follow applicable change procedures, and obtain approval for the exact
+   plan before every live apply.
+3. **Application deployment and integrations.** Cloudflare, Neon, Resend and
+   other SaaS may be retained or migrated only after an owner, data, cost,
+   recovery and secret-handling review. No central Cloudflare Terraform roots
+   or automatic integration provisioning are supplied here. If artifact
+   deployment through GitHub OIDC is proposed, separately verify the exact
+   environment's branch restrictions and approval rules: an environment OIDC
+   subject does **not** include a branch. This additional Azure trust path
+   needs its own reviewed decision.
 
-### Step 2 — One-time platform bootstrap (approved by owner)
+## 3. App-repository changes
 
-After the intake PR merges, the owner performs the single bootstrap pass (recorded
-in the private operations journal):
+After the platform design and scope are approved, copy the candidate marker
+and appropriate `infra/<env>/` roots into the app repository. Review generated
+workspace names, environment inputs and authentication before connecting a
+workspace. A local marker or a matching registry entry is not evidence of a
+provisioned or live workload. HCP workspace creation, app-team access, any
+trusted-branch speculative plans, artifact deployment and automatic operational
+coverage are future work, not supplied by this generator.
 
-1. **Scope:**
-   - `public`/`internal` `dev` (or `sandbox`) → creates resource group
-     `rg-<repo>-<env>-aue` inside the **shared non-production subscription**.
-   - `prod` or `confidential`/`restricted` → creates or assigns a **dedicated
-     Azure subscription** under `lz-landing-zones`.
-2. **Identity & workspace:** Creates separate Entra ID OIDC apps for
-   `run_phase:plan` (read-only) and `run_phase:apply` (archetype RBAC scoped to
-   the target RG/subscription), plus the HCP Terraform `<repo>-<env>` workspace
-   using **native GitHub VCS integration** scoped to `infra/` (no HCP API token
-   in app GitHub Actions secrets).
-3. **Scoped self-service access:** Grants the app team scoped HCP team access to
-   manage their `dev`/`staging` workspace. Keeps `auto-apply: false` on `prod`
-   and all `landing-zone-azure` workspaces.
-4. **Operational wiring:** Enrolls the workspace in `state-backup`, routes
-   diagnostics to `log-lz-pilot-aue`, attaches budget alerts, and records live
-   bindings in the private inventory.
-5. **External integrations (if declared):** Provisions Key Vault secret slots,
-   notes any required `cloudflare-shared` DNS/Access records, and records any
-   policy exemption with owner, rationale, and expiry date.
-
-### Step 3 — App team owns `infra/` and deploys without static keys
-
-1. Copy the generated `.landing-zone.json`, `README-section.md`, and `infra/`
-   into the application repository and open one PR there.
-2. Verify membership offline before merging:
-
-   ```sh
-   python3 registry/scripts/check_membership.py \
-     --marker /path/to/app/.landing-zone.json \
-     --registry registry/repos.yaml \
-     --repository erritum-poc-ai/<repo-slug>
-   ```
-
-3. Once HCP VCS runs are connected, PRs run speculative plans (trusted
-   branches only), and merges to `main` trigger saved plans in the app's own
-   workspace with Entra OIDC.
-4. Deploy application build artifacts from GitHub Actions using Entra OIDC
-   pinned to `repo:<org>/<repo>:environment:<env>`, reading target resource
-   names/URLs from Azure tags, App Configuration, or Key Vault rather than
-   manually copying Terraform outputs into GitHub variables.
-
----
-
-## Workload archetypes & pre-approved RBAC profiles
-
-| Archetype | Intended workloads | RG-scoped Azure write profile (apply identity) | Key policy & architecture watchouts |
-| --- | --- | --- | --- |
-| `spa-static` | Static web / SPA frontends | Static Web Apps or private Storage + Front Door/CDN, diagnostics | `lz-audit-location` blocks non-`australiaeast` resources; `lz-audit-storage-public` blocks public Storage static websites. |
-| `api-container` | Stateless HTTP APIs & web apps | Container Apps Environment/App, Log Analytics link, Key Vault read, Managed Identity | Use Key Vault + Managed Identity for API tokens; allowlist required outbound HTTPS FQDN:443 destinations. |
-| `scheduled-job` | Cron/timer ingestion or batch jobs | Functions (Flex Consumption) or Container Apps Jobs, Storage (private), Key Vault read, Monitor alerts | Keep Storage accounts private (`publicNetworkAccess = "Disabled"`); alert on missed runs. |
-| `worker-with-db` | Stateful workers/dashboards with DB | Container Apps (`serve`/`worker`), Key Vault, optional Azure DB for PostgreSQL Flexible Server, immutable backup Blob container | **SQLite WAL is unsafe on network shares (Azure Files).** Refactor to managed Postgres/Blob-leased state or single host with encrypted local disk backups. |
-
-All archetypes include `Reader` for `run_phase:plan`, enforce HTTPS-only /
-TLS 1.2+, and require the pilot tags (`owner`, `environment`, `cost-centre`,
-`data-classification`).
-
----
-
-## External integration checklist
-
-| Integration flag | Default landing-zone pattern |
-| --- | --- |
-| `cloudflare` | Keep DNS/WAF/Zero Trust Access in central Cloudflare Terraform (`cloudflare-shared` / `cloudflare-apps`); give app CI deploy-only Worker tokens (never DNS/Access write). |
-| `resend` | Keep Resend initially; store sender-restricted API key in Key Vault; manage SPF/DKIM/DMARC records in central Cloudflare Terraform; allowlist `api.resend.com:443`. |
-| `neon` | Keep Neon for v1/free tier; store DB URLs in Key Vault / protected GitHub Environments; migrate to Azure DB for PostgreSQL Flexible Server when VNet/Private Link or SLA requires it. |
-| `external-api` | Keep upstream SaaS/data APIs external behind adapter interfaces; store tokens in Key Vault via Managed Identity; allowlist outbound HTTPS FQDN:443 only. |
-| `github-app` | Keep GitHub App / OAuth keys in Key Vault with finite rotation cadence and metadata-only expiry alerts; evaluate Entra ID for human SSO on internal dashboards. |
-
----
-
-## What still requires manual owner approval
-
-Self-service removes routine friction, not governance:
-
-- Creating or assigning a **dedicated `prod` or sensitive subscription**.
-- Adding **Azure Policy exemptions** (for example, global/non-`australiaeast`
-  services such as Static Web Apps, Front Door, or ACS Email).
-- Applying changes to **`landing-zone-azure`** or **`prod` HCP workspaces**.
-- Importing or modifying **live Cloudflare DNS/Zero Trust Access** resources.
+Use the offline membership check with the appropriate authorized registry as
+explained in [registry/README.md](../registry/README.md). Before deployment,
+verify real policy inheritance, effective access, monitoring, budget and backup
+coverage, and separately approve each live plan. Do not grant broader roles just
+to make an apply succeed.

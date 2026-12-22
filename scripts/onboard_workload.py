@@ -51,6 +51,7 @@ GUID_RE = re.compile(
     re.IGNORECASE,
 )
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+OWNER_RE = re.compile(r"^@erritum-poc-ai/[a-z0-9][a-z0-9-]*$")
 
 PLATFORM = f"{EXPECTED_ORG}/landing-zone-azure"
 DEFAULT_OWNER = f"@{EXPECTED_ORG}/platform"
@@ -139,9 +140,12 @@ INTEGRATIONS: dict[str, str] = {
 
 
 def isolation_mode(env_name: str, data_classification: str) -> str:
+    # Proposal only: actual placement needs a separately reviewed decision.
     if env_name == "prod" or data_classification in {"confidential", "restricted"}:
-        return "dedicated-subscription"
-    return "shared-nonprod-rg"
+        return "proposed-dedicated-subscription"
+    if env_name in {"dev", "sandbox"}:
+        return "proposed-shared-nonprod-rg"
+    return "undecided"
 
 
 def _reject_sensitive(label: str, value: str) -> None:
@@ -169,6 +173,8 @@ def validate_inputs(
     _reject_sensitive("repo", repo)
     _reject_sensitive("cost_centre", cost_centre)
     _reject_sensitive("owner", owner)
+    if not OWNER_RE.fullmatch(owner):
+        raise ValueError("owner must be an erritum-poc-ai team handle")
     if not envs:
         raise ValueError("At least one environment is required")
     if len(envs) != len(set(envs)):
@@ -213,7 +219,7 @@ def build_manifest(
                 "isolation_mode": mode,
                 "resource_group": f"rg-{repo}-{env}-aue",
                 "hcp_workspace": ws,
-                "hcp_vcs_working_directory": "infra",
+                "hcp_vcs_working_directory": f"infra/{env}",
                 "auto_apply": False,
                 "subscription_alias": PUBLIC_ALIAS_PLACEHOLDER,
                 "subscription_id": PUBLIC_SUBSCRIPTION_PLACEHOLDER,
@@ -294,16 +300,19 @@ def _render_registry_entry(
     return "\n".join(lines) + "\n"
 
 
-def update_public_registry(
+def prepare_public_registry(
     registry_path: pathlib.Path,
-    catalogue_path: pathlib.Path,
     *,
     repo: str,
     envs: list[str],
     cost_centre: str,
     data_classification: str,
     owner: str,
-) -> None:
+) -> tuple[str, str]:
+    # Validate every interpolated scalar even when called outside the CLI.
+    validate_inputs(repo=repo, envs=envs, cost_centre=cost_centre,
+                    data_classification=data_classification, archetype="api-container",
+                    integrations=[], owner=owner, public=True)
     existing = load_registry(registry_path)
     if any(r["repo"] == repo for r in existing.get("repos", [])):
         raise ValueError(f"Repository {repo!r} already exists in {registry_path.name}")
@@ -325,8 +334,25 @@ def update_public_registry(
     if errors:
         raise ValueError("Updated registry failed validation: " + "; ".join(errors))
 
+    return updated_text, render_markdown(parsed)
+
+
+def update_public_registry(
+    registry_path: pathlib.Path,
+    catalogue_path: pathlib.Path,
+    *,
+    repo: str,
+    envs: list[str],
+    cost_centre: str,
+    data_classification: str,
+    owner: str,
+) -> None:
+    updated_text, catalogue = prepare_public_registry(
+        registry_path, repo=repo, envs=envs, cost_centre=cost_centre,
+        data_classification=data_classification, owner=owner,
+    )
     registry_path.write_text(updated_text, encoding="utf-8", newline="\n")
-    catalogue_path.write_text(render_markdown(parsed), encoding="utf-8", newline="\n")
+    catalogue_path.write_text(catalogue, encoding="utf-8", newline="\n")
 
 
 def load_registry_text(text: str) -> dict[str, Any]:
@@ -341,13 +367,13 @@ def _render_readme_section(manifest: dict[str, Any]) -> str:
         [
             "## Azure landing zone",
             "",
-            f"This repository is onboarded as `{manifest['repo']}` in the `erritum-poc-ai`",
-            f"Azure landing zone (`{manifest['primary_region']}`) using archetype",
-            f"`{manifest['archetype']}` (`{manifest['rbac_profile']}`).",
+            f"This repository is a proposed candidate `{manifest['repo']}` for the `erritum-poc-ai`",
+            f"Azure landing zone (`{manifest['primary_region']}`), with workload archetype",
+            f"`{manifest['archetype']}`. Membership and deployment must be verified separately.",
             "",
             f"- **Declared environments:** {env_list}",
             "- **Membership marker:** `.landing-zone.json`",
-            "- **Workload Terraform:** `infra/` (HCP Terraform native VCS + Entra ID OIDC; no HCP tokens in GitHub Actions secrets)",
+            "- **Proposed workload Terraform:** `infra/<env>/` (native HCP VCS and Entra OIDC require separate setup and review)",
             "- **Onboarding guide:** https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/self-service-onboarding.md",
             "- **Public catalogue:** https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/registry/catalogue.md",
             "",
@@ -394,8 +420,9 @@ def _render_hcp_snippet(manifest: dict[str, Any]) -> str:
             "",
             "- [ ] Enroll HCP workspace(s) in `state-backup` coverage.",
             "- [ ] Route diagnostic logs to `log-lz-pilot-aue` and verify budget alert coverage.",
-            "- [ ] Connect HCP workspace via native GitHub VCS scoped to `infra/` (zero HCP API tokens in app CI).",
-            "- [ ] Grant scoped app-team HCP access for non-prod approval (`prod` remains owner-gated).",
+            "- [ ] Separately review workspace creation, RBAC and native GitHub VCS scoped to `infra/<env>/`.",
+            "- [ ] Keep auto-apply and automatic speculative plans disabled; owner approves every exact apply plan.",
+            "- [ ] If GitHub OIDC artifact deployment is proposed, separately verify environment branch restrictions and approvals; environment subjects do not encode branches.",
             "- [ ] Record live bindings in the private inventory and update the private operations journal.",
         ]
     )
@@ -411,9 +438,9 @@ def _render_hcp_snippet(manifest: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _render_infra_files(manifest: dict[str, Any]) -> dict[str, str]:
-    default_env = manifest["environments"][0]["name"]
-    default_ws = manifest["environments"][0]["hcp_workspace"]
+def _render_infra_files(manifest: dict[str, Any], environment: dict[str, Any]) -> dict[str, str]:
+    default_env = environment["name"]
+    default_ws = environment["hcp_workspace"]
     versions_tf = f"""terraform {{
   required_version = ">= 1.17.0, < 2.0.0"
 
@@ -493,9 +520,9 @@ locals {{
 """
     infra_readme = f"""# `{manifest['repo']}` Azure infrastructure (`infra/`)
 
-Starter scaffold for archetype `{manifest['archetype']}` (`{manifest['rbac_profile']}`).
+Proposed starter scaffold for archetype `{manifest['archetype']}`; RBAC profile `{manifest['rbac_profile']}` is not implemented or approved.
 
-- Uses HCP Terraform native GitHub VCS integration and Entra ID OIDC (`run_phase:plan` / `run_phase:apply`).
+- HCP Terraform native GitHub VCS integration and Entra ID OIDC require separately reviewed setup (`run_phase:plan` / `run_phase:apply`).
 - Do **not** store HCP API tokens, tenant IDs, subscription IDs, or static Azure credentials in Git or GitHub Actions secrets.
 - Apply `local.required_tags` to every resource deployed into `var.resource_group_name`.
 - Keep all Storage accounts private (`allow_nested_items_to_be_public = false`, `public_network_access_enabled = false`, HTTPS-only, TLS 1.2+).
@@ -539,9 +566,15 @@ def generate_bundle(
         integrations=clean_integrations,
         owner=owner,
     )
+    if not public and output_dir.resolve().is_relative_to(REPO_ROOT.resolve()):
+        raise ValueError("Private bundles must be generated outside the public repository")
+    output_dir.mkdir(parents=True, exist_ok=True)
     bundle_dir = output_dir / repo
-    infra_dir = bundle_dir / "infra"
-    infra_dir.mkdir(parents=True, exist_ok=True)
+    # Never overwrite an existing destination, including symlinks or empty dirs.
+    try:
+        bundle_dir.mkdir(exist_ok=False)
+    except FileExistsError as exc:
+        raise ValueError("Bundle destination already exists; choose a fresh output directory") from exc
 
     (bundle_dir / ".landing-zone.json").write_text(
         json.dumps(build_marker(repo, envs), indent=2) + "\n",
@@ -563,8 +596,11 @@ def generate_bundle(
         encoding="utf-8",
         newline="\n",
     )
-    for filename, content in _render_infra_files(manifest).items():
-        (infra_dir / filename).write_text(content, encoding="utf-8", newline="\n")
+    for environment in manifest["environments"]:
+        infra_dir = bundle_dir / "infra" / environment["name"]
+        infra_dir.mkdir(parents=True, exist_ok=False)
+        for filename, content in _render_infra_files(manifest, environment).items():
+            (infra_dir / filename).write_text(content, encoding="utf-8", newline="\n")
 
     return bundle_dir, manifest
 
@@ -593,6 +629,14 @@ def main() -> int:
             raise ValueError("Refusing to combine --private with --update-registry on the public repository")
         envs = _parse_csv(args.envs)
         integrations = _parse_csv(args.integrations)
+        validate_inputs(repo=args.repo, envs=envs, cost_centre=args.cost_centre,
+                        data_classification=args.data_classification, archetype=args.archetype,
+                        integrations=integrations, owner=args.owner, public=not args.private)
+        if args.update_registry:
+            prepare_public_registry(
+                REGISTRY_PATH, repo=args.repo, envs=envs, cost_centre=args.cost_centre,
+                data_classification=args.data_classification, owner=args.owner,
+            )
         bundle_dir, manifest = generate_bundle(
             args.output_dir,
             repo=args.repo,
