@@ -1,18 +1,34 @@
 # Azure landing zone
 
-Design and infrastructure as code for a small Azure landing zone. The first
-pilot verifies HCP Terraform access in one non-production resource group.
+Design, infrastructure as code, and runbooks for the `erritum-poc-ai` Azure
+landing-zone pilot in Australia East (`australiaeast`), managed through HCP
+Terraform with phase-specific Entra ID OIDC identities.
 
-- [Pilot bootstrap design and runbook](docs/pilot-bootstrap.md)
+## Documentation and runbooks
+
 - [Pilot foundation design (Phase 1)](docs/pilot-foundation-design.md)
+- [Pilot bootstrap design and runbook](docs/pilot-bootstrap.md)
+- [Pilot subscription placement](docs/pilot-subscription-placement.md)
+- [Pilot operations runbook](docs/pilot-operations-runbook.md) (onboarding, offboarding, drift, rollback)
+- [State backup design](docs/state-backup-design.md) and [restore runbook](docs/state-backup-runbook.md)
 - [Architecture decision records](docs/adr/)
 - [Automated testing and security checks](docs/security-testing.md)
-- [Tag-only Terraform smoke test](terraform/pilot-smoke/)
-- [Pilot management group Terraform root](terraform/governance/)
-- [Landing zone design and pilot plan](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1)
+- Tracking issues: [landing-zone pilot (#1)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1) · [state backups (#7)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)
+
+## Terraform roots and jobs
+
+- [`terraform/governance/`](terraform/governance/): management group hierarchy (`lz-root` → `lz-platform`, `lz-landing-zones` → `lz-pilot`), subscription placements, and the 4 `lz-pilot` `Deny` policies.
+- [`terraform/management/`](terraform/management/): central Log Analytics workspace (`log-lz-pilot-aue`), Activity Log diagnostics, and monthly budget alert.
+- [`terraform/state-backup/`](terraform/state-backup/): isolated backup storage (locked 90-day immutability, default-deny subnet ACL, shared keys off), Key Vault, VNet, Flex Consumption Python 3.13 function app, and 26-hour missing-backup alert.
+- [`jobs/state-backup/`](jobs/state-backup/): daily state backup and non-secret settings export job code.
+- [`terraform/workload-smoke/`](terraform/workload-smoke/): pilot workload verification root (verified and destroyed; identities retired).
+- [`terraform/pilot-smoke/`](terraform/pilot-smoke/): initial tag-only federation smoke test (retired).
+
+## Guardrails
 
 This repository is not an apply approval. GitHub Actions runs source checks,
-mocked Terraform tests, and static security scans without Azure or HCP
-credentials. Scheduled failures open a generic issue for review. No GitHub
-workflow deploys to Azure. Do not publish tenant details, credentials,
-variable values, state, plan output, or operational inventory here.
+mocked Terraform tests, Python unit tests, and static security scans without
+Azure or HCP credentials. HCP `auto-apply` is disabled on every workspace, and
+scheduled failures open a generic issue for review. Do not publish tenant or
+subscription details, credentials, variable values, state contents, plan
+output, storage account names, or private operational inventory here.
