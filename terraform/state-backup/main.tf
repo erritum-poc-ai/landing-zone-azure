@@ -149,6 +149,44 @@ variable "log_analytics_workspace_id" {
   }
 }
 
+variable "budget_amount" {
+  description = "Monthly budget alert amount for the backup subscription, in its billing currency."
+  type        = number
+  default     = 10
+  nullable    = false
+
+  validation {
+    condition     = var.budget_amount > 0 && var.budget_amount <= 500
+    error_message = "budget_amount must be between 1 and 500."
+  }
+}
+
+variable "budget_start_date" {
+  description = "First day of the budget start month in YYYY-MM-01 format."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[0-9]{4}-(0[1-9]|1[0-2])-01$", var.budget_start_date))
+    error_message = "budget_start_date must be the first day of a month in YYYY-MM-01 format."
+  }
+}
+
+variable "budget_alert_emails" {
+  description = "Recipient email addresses for monthly budget notifications. Set only in HCP Terraform."
+  type        = list(string)
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition = (
+      length(var.budget_alert_emails) > 0 &&
+      alltrue([for email in var.budget_alert_emails : can(regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", email))])
+    )
+    error_message = "budget_alert_emails must contain at least one valid email address."
+  }
+}
+
 provider "azapi" {
   tenant_id                  = var.tenant_id
   subscription_id            = var.subscription_id
@@ -168,6 +206,20 @@ locals {
     "StorageRead",
     "StorageWrite",
     "StorageDelete",
+  ]
+  activity_log_categories = [
+    "Administrative",
+    "Security",
+    "ServiceHealth",
+    "Alert",
+    "Policy",
+    "Autoscale",
+  ]
+  # Azure returns every category. Listing the disabled ones (after the enabled
+  # ones, in Azure's order) keeps the plan free of false changes.
+  disabled_activity_log_categories = [
+    "Recommendation",
+    "ResourceHealth",
   ]
 }
 
@@ -270,8 +322,9 @@ resource "azapi_resource" "blob_diagnostics" {
       workspaceId = var.log_analytics_workspace_id
       logs = [
         for category in local.blob_log_categories : {
-          category = category
-          enabled  = true
+          category      = category
+          categoryGroup = null
+          enabled       = true
         }
       ]
       metrics = [
@@ -280,6 +333,54 @@ resource "azapi_resource" "blob_diagnostics" {
           enabled  = true
         }
       ]
+    }
+  }
+}
+
+resource "azapi_resource" "activity_log_diagnostics" {
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  name      = "diag-activity-to-central-law"
+  parent_id = local.subscription_scope
+  body = {
+    properties = {
+      workspaceId = var.log_analytics_workspace_id
+      logs = [
+        for category in concat(local.activity_log_categories, local.disabled_activity_log_categories) : {
+          category      = category
+          categoryGroup = null
+          enabled       = contains(local.activity_log_categories, category)
+        }
+      ]
+    }
+  }
+}
+
+resource "azapi_resource" "monthly_budget" {
+  type      = "Microsoft.Consumption/budgets@2023-11-01"
+  name      = "budget-lz-backup-monthly"
+  parent_id = local.subscription_scope
+  body = {
+    properties = {
+      category  = "Cost"
+      amount    = var.budget_amount
+      timeGrain = "Monthly"
+      timePeriod = {
+        startDate = "${var.budget_start_date}T00:00:00Z"
+      }
+      notifications = {
+        for name, rule in {
+          actual_50      = { threshold = 50, type = "Actual" }
+          actual_80      = { threshold = 80, type = "Actual" }
+          actual_100     = { threshold = 100, type = "Actual" }
+          forecasted_100 = { threshold = 100, type = "Forecasted" }
+          } : name => {
+          enabled       = true
+          operator      = "GreaterThanOrEqualTo"
+          threshold     = rule.threshold
+          thresholdType = rule.type
+          contactEmails = var.budget_alert_emails
+        }
+      }
     }
   }
 }
