@@ -46,10 +46,10 @@ run "build_management_baseline" {
       azapi_resource.log_analytics.name == "log-lz-pilot-aue" &&
       azapi_resource.log_analytics.location == "australiaeast" &&
       azapi_resource.log_analytics.body.properties.sku.name == "PerGB2018" &&
-      azapi_resource.log_analytics.body.properties.retentionInDays == 30 &&
+      azapi_resource.log_analytics.body.properties.retentionInDays == 90 &&
       azapi_resource.log_analytics.body.properties.workspaceCapping.dailyQuotaGb == 0.5
     )
-    error_message = "Log Analytics workspace must use PerGB2018, 30-day retention, and a 0.5 GB daily cap."
+    error_message = "Log Analytics workspace must use PerGB2018, 90-day retention, and a 0.5 GB daily cap."
   }
 
   assert {

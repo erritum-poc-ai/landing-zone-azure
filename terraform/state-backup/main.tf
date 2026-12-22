@@ -22,7 +22,7 @@ variable "tenant_id" {
 }
 
 variable "subscription_id" {
-  description = "Approved pilot subscription UUID. Set only in HCP Terraform."
+  description = "Dedicated backup subscription UUID, separate from the pilot subscription. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false
@@ -30,6 +30,14 @@ variable "subscription_id" {
   validation {
     condition     = can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.subscription_id))
     error_message = "subscription_id must be an Azure subscription UUID."
+  }
+
+  validation {
+    condition = !startswith(
+      lower(var.log_analytics_workspace_id),
+      lower("/subscriptions/${var.subscription_id}/")
+    )
+    error_message = "subscription_id must be a dedicated backup subscription, not the one holding the central Log Analytics workspace."
   }
 }
 
@@ -114,6 +122,18 @@ variable "soft_delete_retention_days" {
   }
 }
 
+variable "immutability_period_days" {
+  description = "Default time-based retention for each backup blob version. The policy stays unlocked; locking needs separate approval."
+  type        = number
+  default     = 90
+  nullable    = false
+
+  validation {
+    condition     = var.immutability_period_days >= 90 && var.immutability_period_days <= 365
+    error_message = "immutability_period_days must be between 90 and 365."
+  }
+}
+
 variable "log_analytics_workspace_id" {
   description = "Resource ID of the central pilot Log Analytics workspace. Set only in HCP Terraform."
   type        = string
@@ -185,6 +205,11 @@ resource "azapi_resource" "backup_storage_account" {
       supportsHttpsTrafficOnly     = true
       immutableStorageWithVersioning = {
         enabled = true
+        immutabilityPolicy = {
+          allowProtectedAppendWrites            = false
+          immutabilityPeriodSinceCreationInDays = var.immutability_period_days
+          state                                 = "Unlocked"
+        }
       }
       networkAcls = {
         bypass        = "None"

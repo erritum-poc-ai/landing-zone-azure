@@ -165,7 +165,7 @@ resource "azapi_resource" "log_analytics" {
       sku = {
         name = "PerGB2018"
       }
-      retentionInDays = 30
+      retentionInDays = 90
       workspaceCapping = {
         dailyQuotaGb = 0.5
       }

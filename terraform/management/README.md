@@ -5,7 +5,7 @@ This root implements the Phase 1 `management` layer defined in the
 
 - Resource group `rg-lz-pilot-management-aue` in `australiaeast` with required
   pilot tags (`owner`, `environment`, `cost-centre`, `data-classification`).
-- Central Log Analytics workspace `log-lz-pilot-aue` (`PerGB2018`, 30-day
+- Central Log Analytics workspace `log-lz-pilot-aue` (`PerGB2018`, 90-day
   retention, 0.5 GB daily safety cap).
 - Subscription Activity Log diagnostic setting routing Administrative, Security,
   ServiceHealth, Alert, Policy, and Autoscale logs to `log-lz-pilot-aue`.

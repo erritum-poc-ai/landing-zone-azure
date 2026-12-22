@@ -3,6 +3,9 @@
 Implements Step 2 of the [state backup design](../../docs/state-backup-design.md)
 (tracking [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)):
 
+- A dedicated backup subscription, separate from the pilot subscription. The
+  root refuses to plan if it shares a subscription with the central Log
+  Analytics workspace.
 - Dedicated resource group `rg-lz-pilot-state-backup-aue` in `australiaeast`
   with all four required pilot tags (`data-classification = "restricted"` by
   default) and `prevent_destroy = true`.
@@ -13,7 +16,10 @@ Implements Step 2 of the [state backup design](../../docs/state-backup-design.md
   - Default-deny network ACLs (`bypass = "None"`, `defaultAction = "Deny"`)
   - Shared-key access disabled (Entra ID RBAC only)
   - HTTPS-only and TLS 1.2+
-  - Version-level immutability enabled (`immutableStorageWithVersioning`)
+  - Version-level immutability with a default 90-day, **unlocked** time-based
+    retention policy, applied to each new blob version. An administrator can
+    still shorten or remove it until it is locked; locking is irreversible and
+    needs separate approval after a successful restore test.
   - `prevent_destroy = true`
 - Blob service protection: versioning enabled, 30-day blob soft delete, and
   30-day container soft delete (configurable 7–365 days).
@@ -25,11 +31,15 @@ Implements Step 2 of the [state backup design](../../docs/state-backup-design.md
 
 ## Prerequisites for a live plan
 
+- The owner creates the backup subscription. Register `Microsoft.Storage` and
+  `Microsoft.Insights` on it (the provider skips registration).
 - Separate owner approval to create the `azure-pilot / state-backup` HCP
   workspace (`auto-apply: false`, `speculative-enabled: false`,
   `terraform/state-backup/**` trigger) and least-privilege Entra OIDC identities.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,
   and `log_analytics_workspace_id` in HCP Terraform only (never in Git).
+  `subscription_id` is the backup subscription; the workspace ID stays in the
+  pilot subscription.
 - Note: creating `diag-state-backup-to-central-law` requires temporary
   `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on
   `log-lz-pilot-aue` (removed immediately after verification, matching the
