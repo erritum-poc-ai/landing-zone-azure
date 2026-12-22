@@ -8,6 +8,7 @@ procedures are linked rather than duplicated:
 - Management group placement: [pilot-subscription-placement.md](pilot-subscription-placement.md)
 - State backup recovery and restore drill: [state-backup-runbook.md](state-backup-runbook.md)
 - Foundation design and ADRs: [pilot-foundation-design.md](pilot-foundation-design.md), [adr/](adr/)
+- Incident-derived permission checks and their limits: [permission-regressions.md](permission-regressions.md)
 
 ## Subscription onboarding
 
