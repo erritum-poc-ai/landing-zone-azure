@@ -94,7 +94,7 @@ run "build_immutable_private_backup_storage" {
       azapi_resource.blob_diagnostics.parent_id == "${azapi_resource.backup_storage_account.id}/blobServices/default" &&
       azapi_resource.blob_diagnostics.body.properties.workspaceId == var.log_analytics_workspace_id &&
       length(azapi_resource.blob_diagnostics.body.properties.logs) == 3 &&
-      length(azapi_resource.blob_diagnostics.body.properties.metrics) == 1
+      [for metric in azapi_resource.blob_diagnostics.body.properties.metrics : metric.category if metric.enabled] == ["Transaction"]
     )
     error_message = "Backup blob diagnostics must route StorageRead/Write/Delete logs and Transaction metrics to central Log Analytics."
   }
