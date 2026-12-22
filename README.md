@@ -14,6 +14,7 @@ Terraform with phase-specific Entra ID OIDC identities.
 - [Architecture decision records](docs/adr/)
 - [Automated testing and security checks](docs/security-testing.md)
 - [Workload registry](registry/README.md) ([public catalogue](registry/catalogue.md)) and [app-repo marker example](examples/app-repo/landing-zone.example.json)
+- [Self-service workload onboarding](docs/self-service-onboarding.md) ([ADR-0005](docs/adr/0005-self-service-workload-onboarding.md)) and [onboarding scaffolder](scripts/onboard_workload.py)
 - Tracking issues: [landing-zone pilot (#1)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1) · [state backups (#7)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7) · [org onboarding scaffold (#34)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/34)
 
 ## Terraform roots and jobs

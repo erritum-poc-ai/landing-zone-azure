@@ -1,0 +1,172 @@
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+for p in (REPO_ROOT / "scripts", REPO_ROOT / "registry" / "scripts"):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from check_membership import check as check_membership  # noqa: E402
+from onboard_workload import (  # noqa: E402
+    generate_bundle,
+    isolation_mode,
+    update_public_registry,
+    validate_inputs,
+)
+from render_catalogue import load_registry, validate_registry  # noqa: E402
+
+
+class OnboardWorkloadTests(unittest.TestCase):
+    def test_generates_valid_dev_bundle_and_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle_dir, manifest = generate_bundle(
+                pathlib.Path(tmp),
+                repo="sample-api",
+                envs=["dev"],
+                cost_centre="cc-sample-api",
+                data_classification="public",
+                archetype="api-container",
+                integrations=["external-api"],
+                owner="@erritum-poc-ai/platform",
+            )
+            self.assertEqual(manifest["rbac_profile"], "lz-app-api-container")
+            self.assertEqual(manifest["environments"][0]["isolation_mode"], "shared-nonprod-rg")
+            self.assertFalse(manifest["environments"][0]["auto_apply"])
+
+            marker = json.loads((bundle_dir / ".landing-zone.json").read_text(encoding="utf-8"))
+            self.assertEqual(marker["workload"], "sample-api")
+            self.assertEqual(marker["environments"], ["dev"])
+
+            self.assertTrue((bundle_dir / "README-section.md").exists())
+            self.assertTrue((bundle_dir / "hcp-onboarding-snippet.md").exists())
+            for tf_name in ("versions.tf", "providers.tf", "variables.tf", "README.md"):
+                self.assertTrue((bundle_dir / "infra" / tf_name).exists())
+
+            # Update a temp copy of the registry and verify marker check passes end-to-end.
+            reg_copy = pathlib.Path(tmp) / "repos.yaml"
+            cat_copy = pathlib.Path(tmp) / "catalogue.md"
+            reg_copy.write_text((REPO_ROOT / "registry" / "repos.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+            update_public_registry(
+                reg_copy,
+                cat_copy,
+                repo="sample-api",
+                envs=["dev"],
+                cost_centre="cc-sample-api",
+                data_classification="public",
+                owner="@erritum-poc-ai/platform",
+            )
+            loaded = load_registry(reg_copy)
+            self.assertEqual(validate_registry(loaded, public=True), [])
+            check_membership(marker, loaded, "erritum-poc-ai/sample-api")
+            self.assertIn("sample-api", cat_copy.read_text(encoding="utf-8"))
+
+    def test_isolation_mode_forces_dedicated_subscription_for_prod_and_sensitive(self) -> None:
+        self.assertEqual(isolation_mode("dev", "public"), "shared-nonprod-rg")
+        self.assertEqual(isolation_mode("dev", "internal"), "shared-nonprod-rg")
+        self.assertEqual(isolation_mode("sandbox", "public"), "shared-nonprod-rg")
+        self.assertEqual(isolation_mode("prod", "public"), "dedicated-subscription")
+        self.assertEqual(isolation_mode("dev", "confidential"), "dedicated-subscription")
+        self.assertEqual(isolation_mode("dev", "restricted"), "dedicated-subscription")
+
+    def test_public_mode_rejects_sensitive_classifications_and_identifiers(self) -> None:
+        with self.assertRaises(ValueError):
+            validate_inputs(
+                repo="secret-app",
+                envs=["dev"],
+                cost_centre="cc-secret",
+                data_classification="confidential",
+                archetype="api-container",
+                integrations=[],
+                owner="@erritum-poc-ai/platform",
+                public=True,
+            )
+        # Private mode allows confidential workloads.
+        self.assertEqual(
+            validate_inputs(
+                repo="secret-app",
+                envs=["dev"],
+                cost_centre="cc-secret",
+                data_classification="confidential",
+                archetype="api-container",
+                integrations=[],
+                owner="@erritum-poc-ai/platform",
+                public=False,
+            ),
+            [],
+        )
+        # Emails and GUIDs are rejected even in private mode.
+        with self.assertRaises(ValueError):
+            validate_inputs(
+                repo="sample-app",
+                envs=["dev"],
+                cost_centre="cc-sample",
+                data_classification="public",
+                archetype="spa-static",
+                integrations=[],
+                owner="alice@example.com",
+                public=True,
+            )
+        with self.assertRaises(ValueError):
+            validate_inputs(
+                repo="sample-app",
+                envs=["dev"],
+                cost_centre="11111111-2222-3333-4444-555555555555",
+                data_classification="public",
+                archetype="spa-static",
+                integrations=[],
+                owner="@erritum-poc-ai/platform",
+                public=True,
+            )
+
+    def test_watchouts_and_integration_guidance_included(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, manifest = generate_bundle(
+                pathlib.Path(tmp),
+                repo="stateful-app",
+                envs=["dev", "prod"],
+                cost_centre="cc-stateful",
+                data_classification="internal",
+                archetype="worker-with-db",
+                integrations=["neon", "resend", "cloudflare"],
+                owner="@erritum-poc-ai/platform",
+            )
+            self.assertTrue(any("SQLite WAL" in w for w in manifest["policy_watchouts"]))
+            self.assertEqual(set(manifest["integration_guidance"]), {"cloudflare", "neon", "resend"})
+            by_env = {e["name"]: e["isolation_mode"] for e in manifest["environments"]}
+            self.assertEqual(by_env, {"dev": "shared-nonprod-rg", "prod": "dedicated-subscription"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _, spa_manifest = generate_bundle(
+                pathlib.Path(tmp),
+                repo="web-app",
+                envs=["staging"],
+                cost_centre="cc-web",
+                data_classification="public",
+                archetype="spa-static",
+                integrations=["cloudflare"],
+                owner="@erritum-poc-ai/platform",
+            )
+            self.assertTrue(any("lz-audit-location" in w for w in spa_manifest["policy_watchouts"]))
+
+    def test_duplicate_repo_in_registry_fails_safely(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            reg_copy = pathlib.Path(tmp) / "repos.yaml"
+            cat_copy = pathlib.Path(tmp) / "catalogue.md"
+            reg_copy.write_text((REPO_ROOT / "registry" / "repos.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                update_public_registry(
+                    reg_copy,
+                    cat_copy,
+                    repo="stock-compare",
+                    envs=["dev"],
+                    cost_centre="cc-stock-compare",
+                    data_classification="public",
+                    owner="@erritum-poc-ai/platform",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
