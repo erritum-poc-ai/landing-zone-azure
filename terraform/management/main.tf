@@ -139,6 +139,12 @@ locals {
     "Policy",
     "Autoscale",
   ]
+  # Azure returns every category. Listing the disabled ones (after the enabled
+  # ones, in Azure's order) keeps the plan free of false changes.
+  disabled_activity_log_categories = [
+    "Recommendation",
+    "ResourceHealth",
+  ]
 }
 
 resource "azapi_resource" "management_rg" {
@@ -187,9 +193,10 @@ resource "azapi_resource" "activity_log_diagnostics" {
     properties = {
       workspaceId = azapi_resource.log_analytics.id
       logs = [
-        for category in local.activity_log_categories : {
-          category = category
-          enabled  = true
+        for category in concat(local.activity_log_categories, local.disabled_activity_log_categories) : {
+          category      = category
+          categoryGroup = null
+          enabled       = contains(local.activity_log_categories, category)
         }
       ]
     }
@@ -206,7 +213,7 @@ resource "azapi_resource" "monthly_budget" {
       amount    = var.budget_amount
       timeGrain = "Monthly"
       timePeriod = {
-        startDate = var.budget_start_date
+        startDate = "${var.budget_start_date}T00:00:00Z"
       }
       notifications = {
         actual_50 = {
