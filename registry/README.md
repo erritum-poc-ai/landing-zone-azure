@@ -20,6 +20,11 @@ the Azure landing zone (`australiaeast`), following issue
    groups and resources so Azure Resource Graph can reconcile live resources
    against the authoritative inventory.
 
+Do **not** maintain two independently editable status or stage records for the
+same repository: if a private inventory stores live bindings for a public
+repository, keep status and `onboarding_stage` authoritative in one source and
+reconcile the other during onboarding and retirement reviews.
+
 ## Onboarding stages
 
 - `planned` — candidate workload identified; no Azure provisioning authorized.
@@ -46,5 +51,10 @@ python3 registry/scripts/check_membership.py \
 
 Pass `--private` to `render_catalogue.py` or `check_membership.py` only in an
 authorized private session when validating a private inventory with real
-subscription IDs. Private validation checks that every `prod` entry has its own
-dedicated subscription ID without printing the ID on failure.
+subscription IDs. Private validation checks that each `prod` subscription ID is
+not shared with any other environment (case-insensitively) without printing the
+ID on failure.
+
+`check_membership.py` checks **approved** environments (`registered`,
+`provisioned`, `validated`, or `live`). `planned` candidates and `retired`
+environments do not pass membership checks.

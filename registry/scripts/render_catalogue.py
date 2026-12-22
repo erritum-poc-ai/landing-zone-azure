@@ -44,6 +44,12 @@ GUID_RE = re.compile(
     r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
     re.IGNORECASE,
 )
+EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+OWNER_RE = re.compile(r"^@erritum-poc-ai/[a-z0-9][a-z0-9-]*$")
+TOP_KEYS = {"schema_version", "org", "repos"}
+REPO_KEYS = {"repo", "status", "cloud", "owner", "cost_centre", "data_classification", "primary_region", "environments"}
+ENV_KEYS = {"name", "onboarding_stage", "subscription_alias", "subscription_id", "resource_group", "workspace"}
+APPROVED_STAGES = {"registered", "provisioned", "validated", "live"}
 
 
 def _unquote(value: str) -> str:
@@ -65,11 +71,17 @@ def _split_kv(text: str, line_no: int) -> tuple[str, str]:
 
 def parse_registry_yaml(text: str) -> dict[str, Any]:
     """Deterministic stdlib parser for the registry/repos.yaml subset."""
-    data: dict[str, Any] = {"repos": []}
+    data: dict[str, Any] = {}
+    seen_top: set[str] = set()
     current_repo: dict[str, Any] | None = None
     current_env: dict[str, Any] | None = None
     in_repos = False
     in_envs = False
+
+    def put_unique(mapping: dict[str, Any], key: str, val: str, line_no: int) -> None:
+        if key in mapping:
+            raise ValueError(f"Line {line_no}: duplicate key {key!r}")
+        mapping[key] = val
 
     for line_no, raw_line in enumerate(text.splitlines(), start=1):
         if "\t" in raw_line:
@@ -85,7 +97,13 @@ def parse_registry_yaml(text: str) -> dict[str, Any]:
             current_repo = None
             current_env = None
             key, val = _split_kv(stripped, line_no)
+            if key in seen_top:
+                raise ValueError(f"Line {line_no}: duplicate key {key!r}")
+            seen_top.add(key)
             if key == "repos":
+                if val:
+                    raise ValueError(f"Line {line_no}: repos must be a block list")
+                data["repos"] = []
                 in_repos = True
             else:
                 in_repos = False
@@ -96,17 +114,22 @@ def parse_registry_yaml(text: str) -> dict[str, Any]:
             in_envs = False
             current_env = None
             key, val = _split_kv(stripped[2:], line_no)
-            current_repo = {key: val, "environments": []}
+            current_repo = {key: val}
             data["repos"].append(current_repo)
             continue
 
         if in_repos and current_repo is not None and indent == 4:
             key, val = _split_kv(stripped, line_no)
             if key == "environments":
+                if "environments" in current_repo:
+                    raise ValueError(f"Line {line_no}: duplicate key 'environments'")
+                if val:
+                    raise ValueError(f"Line {line_no}: environments must be a block list")
+                current_repo["environments"] = []
                 in_envs = True
             else:
                 in_envs = False
-                current_repo[key] = val
+                put_unique(current_repo, key, val, line_no)
             continue
 
         if in_envs and current_repo is not None and indent == 6 and stripped.startswith("- "):
@@ -117,11 +140,12 @@ def parse_registry_yaml(text: str) -> dict[str, Any]:
 
         if in_envs and current_env is not None and indent == 8:
             key, val = _split_kv(stripped, line_no)
-            current_env[key] = val
+            put_unique(current_env, key, val, line_no)
             continue
 
         raise ValueError(f"Line {line_no}: unexpected indentation or structure")
 
+    data.setdefault("repos", [])
     return data
 
 
@@ -129,9 +153,11 @@ def load_registry(path: pathlib.Path) -> dict[str, Any]:
     return parse_registry_yaml(path.read_text(encoding="utf-8"))
 
 
-def _check_no_guid(errors: list[str], label: str, value: Any) -> None:
+def _check_public_value(errors: list[str], label: str, value: Any) -> None:
     if isinstance(value, str) and GUID_RE.search(value):
         errors.append(f"{label}: GUID-like value is not allowed in the public registry")
+    if isinstance(value, str) and EMAIL_RE.search(value):
+        errors.append(f"{label}: email address is not allowed in the public registry")
 
 
 def validate_registry(
@@ -141,6 +167,8 @@ def validate_registry(
     selected_region: str | None = DEFAULT_AZURE_REGION,
 ) -> list[str]:
     errors: list[str] = []
+    if set(data) - TOP_KEYS:
+        errors.append("Unexpected top-level registry key(s)")
     if data.get("org") != EXPECTED_ORG:
         errors.append(f"Expected org '{EXPECTED_ORG}', got {data.get('org')!r}")
     if data.get("schema_version") != "1.0":
@@ -151,7 +179,7 @@ def validate_registry(
         return ["'repos' must be a list"]
 
     seen_repos: set[str] = set()
-    prod_subscriptions: dict[str, str] = {}
+    all_subscriptions: list[tuple[str, str, str]] = []
 
     for idx, repo in enumerate(repos):
         if not isinstance(repo, dict):
@@ -159,6 +187,8 @@ def validate_registry(
             continue
 
         name = str(repo.get("repo", f"<index {idx}>"))
+        if set(repo) - REPO_KEYS:
+            errors.append(f"{name}: unexpected field(s)")
         if not SLUG_RE.fullmatch(name):
             errors.append(f"{name}: invalid repo slug")
         if name in seen_repos:
@@ -177,7 +207,9 @@ def validate_registry(
             if not repo.get(req):
                 errors.append(f"{name}: missing required field '{req}'")
             elif public:
-                _check_no_guid(errors, f"{name}.{req}", repo.get(req))
+                _check_public_value(errors, f"{name}.{req}", repo.get(req))
+        if public and isinstance(repo.get("owner"), str) and not OWNER_RE.fullmatch(repo["owner"]):
+            errors.append(f"{name}.owner: use an erritum-poc-ai team handle in the public registry")
         if (
             selected_region
             and repo.get("cloud") == "azure"
@@ -198,6 +230,8 @@ def validate_registry(
                 continue
 
             env_name = env.get("name")
+            if set(env) - ENV_KEYS:
+                errors.append(f"{name}/{env_name}: unexpected field(s)")
             if env_name not in ALLOWED_ENVS:
                 errors.append(f"{name}: invalid environment {env_name!r}")
             if env_name in seen_envs:
@@ -213,7 +247,7 @@ def validate_registry(
                 if not val:
                     errors.append(f"{name}/{env_name}: missing required field '{req}'")
                 elif public:
-                    _check_no_guid(errors, f"{name}/{env_name}.{req}", val)
+                    _check_public_value(errors, f"{name}/{env_name}.{req}", val)
 
             if public:
                 if env.get("subscription_id") != PUBLIC_SUBSCRIPTION_PLACEHOLDER:
@@ -225,14 +259,20 @@ def validate_registry(
                         f"{name}/{env_name}: use {PUBLIC_ALIAS_PLACEHOLDER} in the public registry"
                     )
 
-            sub_id = str(env.get("subscription_id", ""))
-            if env_name == "prod" and sub_id and not sub_id.startswith("REPLACE_ME"):
-                if sub_id in prod_subscriptions:
-                    errors.append(
-                        f"{name}/prod shares a production subscription with {prod_subscriptions[sub_id]} "
-                        "(prod must always have its own dedicated subscription)"
-                    )
-                prod_subscriptions[sub_id] = f"{name}/prod"
+            sub_id = str(env.get("subscription_id", "")).strip().lower()
+            if sub_id and not sub_id.startswith("replace_me"):
+                all_subscriptions.append((sub_id, str(env_name), f"{name}/{env_name}"))
+
+    # Enforce dedicated production subscriptions against every other environment.
+    by_sub: dict[str, list[tuple[str, str]]] = {}
+    for sub_id, env_name, label in all_subscriptions:
+        by_sub.setdefault(sub_id, []).append((env_name, label))
+    for entries in by_sub.values():
+        if len(entries) > 1 and any(env_name == "prod" for env_name, _ in entries):
+            labels = ", ".join(label for _, label in entries)
+            errors.append(
+                f"Production subscription must be dedicated; shared by {labels}"
+            )
 
     return errors
 

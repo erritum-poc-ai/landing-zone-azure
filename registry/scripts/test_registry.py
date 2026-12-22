@@ -46,7 +46,7 @@ class RegistryTests(unittest.TestCase):
                     "environments": [
                         {
                             "name": "dev",
-                            "onboarding_stage": "planned",
+                            "onboarding_stage": "registered",
                             "subscription_alias": PUBLIC_ALIAS_PLACEHOLDER,
                             "subscription_id": PUBLIC_SUBSCRIPTION_PLACEHOLDER,
                             "resource_group": "rg-sample-app-dev-aue",
@@ -77,7 +77,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(validate_registry(self.registry, public=True), [])
         check(self.marker, self.registry, "erritum-poc-ai/sample-app")
 
-    def test_retired_environment_excluded_from_marker_match(self) -> None:
+    def test_retired_and_planned_environments_are_not_approved_membership(self) -> None:
         self.registry["repos"][0]["environments"].append(
             {
                 "name": "sandbox",
@@ -89,6 +89,9 @@ class RegistryTests(unittest.TestCase):
             }
         )
         check(self.marker, self.registry, "erritum-poc-ai/sample-app")
+        self.registry["repos"][0]["environments"][0]["onboarding_stage"] = "planned"
+        with self.assertRaises(ValueError):
+            check(self.marker, self.registry, "erritum-poc-ai/sample-app")
 
     def test_marker_rejects_mismatches_and_extra_fields(self) -> None:
         cases = [
@@ -125,13 +128,22 @@ class RegistryTests(unittest.TestCase):
         )
         self.registry["repos"][1]["repo"] = "second-app"
         self.registry["repos"][1]["environments"][0].update(
-            name="prod",
-            subscription_id=shared_prod_sub,
-            subscription_alias="app-b-prod",
+            name="dev",
+            subscription_id=shared_prod_sub.upper(),
+            subscription_alias="app-b-dev",
         )
         errors = validate_registry(self.registry, public=False)
-        self.assertTrue(any("dedicated subscription" in e for e in errors))
+        self.assertTrue(any("dedicated" in e for e in errors))
         self.assertFalse(any(shared_prod_sub in e for e in errors))
+
+    def test_public_registry_rejects_unknown_fields_and_email_owner(self) -> None:
+        self.registry["repos"][0]["owner"] = "operator@example.com"
+        self.registry["repos"][0]["environments"][0]["tenant_id"] = "11111111-2222-3333-4444-555555555555"
+        errors = validate_registry(self.registry, public=True)
+        self.assertTrue(any("team handle" in e for e in errors))
+        self.assertTrue(any("email address" in e for e in errors))
+        self.assertTrue(any("unexpected field" in e for e in errors))
+        self.assertFalse(any("operator@example.com" in e for e in errors))
 
     def test_region_stage_and_duplicate_validation(self) -> None:
         self.registry["repos"][0]["primary_region"] = "eastus"
@@ -148,6 +160,10 @@ class RegistryTests(unittest.TestCase):
             parse_registry_yaml("schema_version: \"1.0\"\n\torg: \"erritum-poc-ai\"\n")
         with self.assertRaises(ValueError):
             parse_registry_yaml("schema_version: \"1.0\"\n   bad_indent: \"x\"\n")
+        with self.assertRaises(ValueError):
+            parse_registry_yaml('schema_version: "1.0"\nrepos:\n  - repo: "a"\n    environments:\nrepos:\n')
+        with self.assertRaises(ValueError):
+            parse_registry_yaml('schema_version: "1.0"\nrepos:\n  - repo: "a"\n    environments:\n      - name: "dev"\n    environments:\n')
 
 
 if __name__ == "__main__":
