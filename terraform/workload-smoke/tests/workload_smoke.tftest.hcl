@@ -1,0 +1,102 @@
+mock_provider "azapi" {
+  override_during = plan
+}
+
+variables {
+  tenant_id                  = "00000000-0000-0000-0000-000000000001"
+  subscription_id            = "00000000-0000-0000-0000-000000000002"
+  owner_tag                  = "platform-pilot"
+  storage_account_name       = "stlzpilotsmoke001"
+  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.workload_rg
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-workload-smoke-aue"
+  }
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.storage_account
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-workload-smoke-aue/providers/Microsoft.Storage/storageAccounts/stlzpilotsmoke001"
+  }
+}
+
+run "build_private_storage_smoke" {
+  command = plan
+
+  assert {
+    condition = (
+      azapi_resource.workload_rg.name == "rg-lz-pilot-workload-smoke-aue" &&
+      azapi_resource.workload_rg.location == "australiaeast" &&
+      azapi_resource.workload_rg.tags["environment"] == "pilot" &&
+      azapi_resource.workload_rg.tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.workload_rg.tags["data-classification"] == "internal"
+    )
+    error_message = "Workload smoke resource group must be in australiaeast with required pilot tags."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.storage_account.location == "australiaeast" &&
+      azapi_resource.storage_account.body.kind == "StorageV2" &&
+      azapi_resource.storage_account.body.sku.name == "Standard_LRS" &&
+      azapi_resource.storage_account.body.properties.allowBlobPublicAccess == false &&
+      azapi_resource.storage_account.body.properties.allowSharedKeyAccess == false &&
+      azapi_resource.storage_account.body.properties.defaultToOAuthAuthentication == true &&
+      azapi_resource.storage_account.body.properties.publicNetworkAccess == "Disabled" &&
+      azapi_resource.storage_account.body.properties.supportsHttpsTrafficOnly == true &&
+      azapi_resource.storage_account.body.properties.minimumTlsVersion == "TLS1_2" &&
+      azapi_resource.storage_account.body.properties.networkAcls.defaultAction == "Deny" &&
+      azapi_resource.storage_account.body.properties.networkAcls.bypass == "None" &&
+      azapi_resource.storage_account.tags["environment"] == "pilot" &&
+      azapi_resource.storage_account.tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.storage_account.tags["data-classification"] == "internal"
+    )
+    error_message = "Smoke Storage Account must be private-only, Entra-only, HTTPS/TLS 1.2+, in australiaeast, with required pilot tags."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.blob_diagnostics.parent_id == "${azapi_resource.storage_account.id}/blobServices/default" &&
+      azapi_resource.blob_diagnostics.body.properties.workspaceId == var.log_analytics_workspace_id &&
+      length(azapi_resource.blob_diagnostics.body.properties.logs) == 3 &&
+      length(azapi_resource.blob_diagnostics.body.properties.metrics) == 1
+    )
+    error_message = "Blob diagnostic settings must send StorageRead/Write/Delete logs and Transaction metrics to central Log Analytics."
+  }
+}
+
+run "reject_disallowed_region" {
+  command = plan
+
+  variables {
+    location = "eastus"
+  }
+
+  expect_failures = [var.location]
+}
+
+run "reject_invalid_storage_account_name" {
+  command = plan
+
+  variables {
+    storage_account_name = "INVALID-NAME"
+  }
+
+  expect_failures = [var.storage_account_name]
+}
+
+run "reject_invalid_log_analytics_workspace_id" {
+  command = plan
+
+  variables {
+    log_analytics_workspace_id = "not-a-workspace-id"
+  }
+
+  expect_failures = [var.log_analytics_workspace_id]
+}

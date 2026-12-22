@@ -1,0 +1,197 @@
+terraform {
+  required_version = ">= 1.12, < 2.0"
+
+  required_providers {
+    azapi = {
+      source  = "Azure/azapi"
+      version = "2.14.0"
+    }
+  }
+}
+
+variable "tenant_id" {
+  description = "Approved Entra tenant UUID. Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.tenant_id))
+    error_message = "tenant_id must be a tenant UUID."
+  }
+}
+
+variable "subscription_id" {
+  description = "Approved pilot subscription UUID. Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.subscription_id))
+    error_message = "subscription_id must be an Azure subscription UUID."
+  }
+}
+
+variable "location" {
+  description = "Pilot Azure region."
+  type        = string
+  default     = "australiaeast"
+  nullable    = false
+
+  validation {
+    condition     = var.location == "australiaeast"
+    error_message = "Phase 1 pilot workload-smoke resources must be deployed in australiaeast."
+  }
+}
+
+variable "owner_tag" {
+  description = "Value for the required owner tag. Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.owner_tag)) > 0
+    error_message = "owner_tag must not be empty."
+  }
+}
+
+variable "environment_tag" {
+  description = "Value for the required environment tag."
+  type        = string
+  default     = "pilot"
+  nullable    = false
+}
+
+variable "cost_centre_tag" {
+  description = "Value for the required cost-centre tag."
+  type        = string
+  default     = "azure-pilot"
+  nullable    = false
+}
+
+variable "data_classification_tag" {
+  description = "Value for the required data-classification tag."
+  type        = string
+  default     = "internal"
+  nullable    = false
+}
+
+variable "storage_account_name" {
+  description = "Globally unique Storage Account name (3-24 lowercase letters/digits). Set only in HCP Terraform."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{3,24}$", var.storage_account_name))
+    error_message = "storage_account_name must be 3 to 24 lowercase letters or digits."
+  }
+}
+
+variable "log_analytics_workspace_id" {
+  description = "Resource ID of the central pilot Log Analytics workspace. Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition = can(regex(
+      "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
+      var.log_analytics_workspace_id
+    ))
+    error_message = "log_analytics_workspace_id must be a valid Log Analytics workspace ARM resource ID."
+  }
+}
+
+provider "azapi" {
+  tenant_id                  = var.tenant_id
+  subscription_id            = var.subscription_id
+  use_cli                    = false
+  skip_provider_registration = true
+}
+
+locals {
+  subscription_scope = "/subscriptions/${var.subscription_id}"
+  common_tags = {
+    owner               = var.owner_tag
+    environment         = var.environment_tag
+    cost-centre         = var.cost_centre_tag
+    data-classification = var.data_classification_tag
+  }
+  blob_log_categories = [
+    "StorageRead",
+    "StorageWrite",
+    "StorageDelete",
+  ]
+}
+
+resource "azapi_resource" "workload_rg" {
+  type      = "Microsoft.Resources/resourceGroups@2024-03-01"
+  name      = "rg-lz-pilot-workload-smoke-aue"
+  parent_id = local.subscription_scope
+  location  = var.location
+  tags      = local.common_tags
+  body      = {}
+}
+
+resource "azapi_resource" "storage_account" {
+  type      = "Microsoft.Storage/storageAccounts@2023-05-01"
+  name      = var.storage_account_name
+  parent_id = azapi_resource.workload_rg.id
+  location  = var.location
+  tags      = local.common_tags
+  body = {
+    kind = "StorageV2"
+    sku = {
+      name = "Standard_LRS"
+    }
+    properties = {
+      accessTier                   = "Hot"
+      allowBlobPublicAccess        = false
+      allowSharedKeyAccess         = false
+      defaultToOAuthAuthentication = true
+      minimumTlsVersion            = "TLS1_2"
+      publicNetworkAccess          = "Disabled"
+      supportsHttpsTrafficOnly     = true
+      networkAcls = {
+        bypass        = "None"
+        defaultAction = "Deny"
+      }
+    }
+  }
+}
+
+resource "azapi_resource" "blob_diagnostics" {
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  name      = "diag-blob-to-central-law"
+  parent_id = "${azapi_resource.storage_account.id}/blobServices/default"
+  body = {
+    properties = {
+      workspaceId = var.log_analytics_workspace_id
+      logs = [
+        for category in local.blob_log_categories : {
+          category = category
+          enabled  = true
+        }
+      ]
+      metrics = [
+        {
+          category = "Transaction"
+          enabled  = true
+        }
+      ]
+    }
+  }
+}
+
+output "workload_resource_group_name" {
+  description = "Name of the pilot workload-smoke resource group."
+  value       = azapi_resource.workload_rg.name
+}
+
+output "storage_account_id" {
+  description = "Resource ID of the private-only smoke Storage Account."
+  value       = azapi_resource.storage_account.id
+  sensitive   = true
+}
