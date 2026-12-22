@@ -171,7 +171,7 @@ run "build_locked_down_backup_job" {
       azapi_resource.key_vault.body.properties.enablePurgeProtection == true &&
       azapi_resource.key_vault.body.properties.networkAcls.defaultAction == "Deny" &&
       azapi_resource.key_vault.body.properties.networkAcls.bypass == "None" &&
-      length(azapi_resource.key_vault.body.properties.networkAcls.virtualNetworkRules) == 1
+      [for rule in azapi_resource.key_vault.body.properties.networkAcls.virtualNetworkRules : rule.id] == [lower("${azapi_resource.backup_vnet.id}/subnets/snet-backup-job")]
     )
     error_message = "The token vault must use RBAC and purge protection and allow only the job subnet."
   }
@@ -213,6 +213,14 @@ run "build_locked_down_backup_job" {
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_SUBSCRIPTION_IDS"]) == "00000000-0000-0000-0000-000000000003,00000000-0000-0000-0000-000000000002"
     )
     error_message = "The job must receive exactly its documented settings, including both subscriptions for the export."
+  }
+
+  assert {
+    condition = (
+      length(azapi_resource.job_diagnostics.body.properties.logs) == 4 &&
+      [for log in azapi_resource.job_diagnostics.body.properties.logs : log.category if log.enabled] == ["FunctionAppLogs"]
+    )
+    error_message = "Only the function's own logs go to central Log Analytics."
   }
 
   assert {
