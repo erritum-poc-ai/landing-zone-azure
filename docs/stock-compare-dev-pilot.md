@@ -1,7 +1,39 @@
 # Pilot plan: `stock-compare` (`dev`) on Azure landing zone
 
-**Status:** Planned (no live Azure, Entra, HCP, or Cloudflare changes authorized).
+**Status:** Deployed to `dev` on 2026-12-23. The sections after *Manual platform
+steps* record the original plan; where they differ, the deployed design is in the
+app repository's `infra/dev/`. In particular, the web app sits behind Microsoft
+sign-in and the API has no public ingress.
 Tracking [#34](https://github.com/erritum-poc-ai/landing-zone-azure/issues/34).
+
+## Manual platform steps
+
+A platform owner does these outside the workload's Terraform, so that its apply
+identity needs no role-assignment or directory rights. Record each change in the
+private operations journal.
+
+1. **Apply identity:** a custom role on `rg-stock-compare-dev-aue` covering
+   Container Apps and environments, user-assigned identities and Key Vault vault
+   management. No `Contributor`, role assignment or secret data access.
+2. **Plan identity:** `Reader` on the group, plus a custom role with only
+   `Microsoft.App/containerApps/listSecrets/action` (needed to refresh state).
+3. **First environment build or rebuild only:** temporarily grant the apply
+   identity `workspaces/read` and `sharedKeys/action` on `log-lz-pilot-aue`, then
+   remove it.
+4. **Key Vault:** assign `Key Vault Secrets User` on the vault to the app's
+   managed identity. Grant a person `Key Vault Secrets Officer` only while
+   writing a secret.
+5. **Sign-in app:** single tenant, no client secret, ID-token issuance on,
+   redirect URI `/.auth/login/aad/callback` on the web host, assignment required,
+   named users assigned, consent for `openid profile email`. Enable
+   authentication on the web app before it can reach the API.
+
+## Known gaps, accepted for this owner-only dev pilot
+
+- API outbound traffic is not restricted to the two data providers; doing so
+  needs a virtual network and a paid egress filter.
+- The Tiingo request budget is counted in memory, so a restart resets it. The
+  provider still enforces its own limits.
 
 ## Accepted pilot decisions (2026-12-22)
 
