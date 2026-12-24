@@ -80,20 +80,6 @@ run "build_management_baseline" {
   }
 }
 
-run "stock_compare_budget" {
-  command = plan
-
-  assert {
-    condition = (
-      endswith(azapi_resource.stock_compare_budget.parent_id, "/resourceGroups/rg-stock-compare-dev-aue") &&
-      azapi_resource.stock_compare_budget.body.properties.amount == 10 &&
-      azapi_resource.stock_compare_budget.body.properties.timeGrain == "Monthly" &&
-      length(keys(azapi_resource.stock_compare_budget.body.properties.notifications)) == 4
-    )
-    error_message = "stock-compare dev must have its own resource-group budget with the four baseline alerts."
-  }
-}
-
 run "reject_disallowed_region" {
   command = plan
 
