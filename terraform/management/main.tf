@@ -78,6 +78,27 @@ variable "data_classification_tag" {
   nullable    = false
 }
 
+variable "org_tag" {
+  description = "Value for the ADR-0006 org tag."
+  type        = string
+  default     = "erritum-poc-ai"
+  nullable    = false
+}
+
+variable "repo_tag" {
+  description = "Value for the ADR-0006 repo tag."
+  type        = string
+  default     = "landing-zone-azure"
+  nullable    = false
+}
+
+variable "managed_by_tag" {
+  description = "Value for the ADR-0006 managed-by tag."
+  type        = string
+  default     = "terraform"
+  nullable    = false
+}
+
 variable "budget_amount" {
   description = "Monthly Azure Consumption budget alert amount in the subscription's billing currency."
   type        = number
@@ -142,6 +163,9 @@ locals {
     environment         = var.environment_tag
     cost-centre         = var.cost_centre_tag
     data-classification = var.data_classification_tag
+    org                 = var.org_tag
+    repo                = var.repo_tag
+    managed-by          = var.managed_by_tag
   }
   activity_log_categories = [
     "Administrative",

@@ -67,9 +67,12 @@ run "build_immutable_restricted_backup_storage" {
       azapi_resource.backup_rg.location == "australiaeast" &&
       azapi_resource.backup_rg.tags["environment"] == "pilot" &&
       azapi_resource.backup_rg.tags["cost-centre"] == "azure-pilot" &&
-      azapi_resource.backup_rg.tags["data-classification"] == "restricted"
+      azapi_resource.backup_rg.tags["data-classification"] == "restricted" &&
+      azapi_resource.backup_rg.tags["org"] == "erritum-poc-ai" &&
+      azapi_resource.backup_rg.tags["repo"] == "landing-zone-azure" &&
+      azapi_resource.backup_rg.tags["managed-by"] == "terraform"
     )
-    error_message = "Backup resource group must be in australiaeast with required pilot tags and restricted classification."
+    error_message = "Backup resource group must be in australiaeast with all 7 ADR-0006 tags and restricted classification."
   }
 
   assert {

@@ -36,9 +36,12 @@ run "build_management_baseline" {
       azapi_resource.management_rg.location == "australiaeast" &&
       azapi_resource.management_rg.tags["environment"] == "pilot" &&
       azapi_resource.management_rg.tags["cost-centre"] == "azure-pilot" &&
-      azapi_resource.management_rg.tags["data-classification"] == "internal"
+      azapi_resource.management_rg.tags["data-classification"] == "internal" &&
+      azapi_resource.management_rg.tags["org"] == "erritum-poc-ai" &&
+      azapi_resource.management_rg.tags["repo"] == "landing-zone-azure" &&
+      azapi_resource.management_rg.tags["managed-by"] == "terraform"
     )
-    error_message = "Management resource group must be in australiaeast with required pilot tags."
+    error_message = "Management resource group must be in australiaeast with all 7 ADR-0006 tags."
   }
 
   assert {
