@@ -111,18 +111,6 @@ variable "budget_amount" {
   }
 }
 
-variable "stock_compare_budget_amount" {
-  description = "Monthly alert amount for the stock-compare dev resource group, in the billing currency."
-  type        = number
-  default     = 10
-  nullable    = false
-
-  validation {
-    condition     = var.stock_compare_budget_amount > 0 && var.stock_compare_budget_amount <= 500
-    error_message = "stock_compare_budget_amount must be between 1 and 500."
-  }
-}
-
 variable "budget_start_date" {
   description = "First day of the budget start month in YYYY-MM-01 format."
   type        = string
@@ -281,25 +269,6 @@ resource "azapi_resource" "monthly_budget" {
           contactEmails = var.budget_alert_emails
         }
       }
-    }
-  }
-}
-
-# Workload budget inside the shared pilot subscription (ADR-0006). Scoped to the
-# resource group so untagged charges count. Alerts only; it does not stop spend.
-resource "azapi_resource" "stock_compare_budget" {
-  type      = "Microsoft.Consumption/budgets@2023-11-01"
-  name      = "budget-stock-compare-dev-monthly"
-  parent_id = "${local.subscription_scope}/resourceGroups/rg-stock-compare-dev-aue"
-  body = {
-    properties = {
-      category  = "Cost"
-      amount    = var.stock_compare_budget_amount
-      timeGrain = "Monthly"
-      timePeriod = {
-        startDate = "${var.budget_start_date}T00:00:00Z"
-      }
-      notifications = azapi_resource.monthly_budget.body.properties.notifications
     }
   }
 }

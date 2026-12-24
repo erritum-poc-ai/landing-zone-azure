@@ -11,9 +11,6 @@ This root implements the Phase 1 `management` layer defined in the
   ServiceHealth, Alert, Policy, and Autoscale logs to `log-lz-pilot-aue`.
 - Monthly Azure Consumption budget (`budget-lz-pilot-monthly`) with actual
   50%/80%/100% and forecasted 100% email notifications.
-- A second budget (`budget-stock-compare-dev-monthly`, alert only) scoped to
-  `rg-stock-compare-dev-aue`, with the same thresholds and recipients. The
-  resource group must exist first.
 
 ## Prerequisites for a live plan
 
