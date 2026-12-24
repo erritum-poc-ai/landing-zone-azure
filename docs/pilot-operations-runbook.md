@@ -46,6 +46,47 @@ procedures are linked rather than duplicated:
    of its management group via a reviewed `terraform/governance/` PR and update
    the private operations journal.
 
+## Retire the entire pilot
+
+Use this procedure when retiring the platform as well as its workloads. A
+subscription offboarding procedure alone does not cover shared backup and audit
+dependencies. Keep the private operations journal current; this runbook does
+not authorize an apply, data deletion, or subscription cancellation.
+
+1. **Inventory and scope.** Reconcile live Azure resources, management-group
+   placements, policy and RBAC assignments, HCP workspace state and VCS links,
+   scheduled jobs, monitoring, and retained data. A retired registry entry or
+   an absent workspace does not prove that live resources were removed. Record
+   ownership and shared dependencies before proposing a teardown.
+2. **Preserve workloads that are not Azure-hosted.** Do not delete their live
+   resources, HCP workspaces, or current state as part of Azure retirement. If
+   their HCP project is also being retired, move the existing workspace before
+   retiring the old project; verify state continuity, VCS triggers, team access,
+   backup coverage, and that auto-apply is still off. Do not re-import resources.
+3. **Cut over the independent state backup.** Keep the Azure job, storage, its
+   identity, and central Log Analytics and alerting in service until the
+   replacement has captured all retained workspaces, including non-Azure ones.
+   Verify encrypted and independently access-controlled retention, writer
+   isolation, daily coverage, failure/missed-run notifications, and a
+   non-destructive restore within the recovery targets. Run both backups until
+   these checks pass. Export the final Azure state and required audit evidence
+   before dismantling the associated identities or log sinks.
+4. **Retire in dependency order.** Offboard Azure-only workloads and smoke
+   resources first. After backup cutover, stop the old backup writer and retire
+   its compute and alerting only when no longer needed. Preserve access to
+   retained logs and immutable backups. Review changes to management groups,
+   policy inheritance, role assignments, and Entra trust before removing them;
+   preserve whatever the retained archive still needs. Use a separate reviewed
+   PR and exact, owner-confirmed HCP plan for each live change. Never apply a
+   blanket destroy to a shared root.
+5. **Close out only after verification.** Confirm which backup versions are
+   still protected and when they can be removed. Do not shorten the locked
+   90-day retention or cancel the subscription holding the archive during that
+   period. Verify application reachability, replacement backup coverage, access
+   cleanup, and remaining charges. Retire Azure-only HCP workspaces and archive
+   Git only after preserving the required recovery evidence. Subscription
+   cancellation is a separate owner decision.
+
 ## Drift detection and remediation
 
 1. **Git and static checks:** Scheduled CI validates formatting, mocked
