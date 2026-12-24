@@ -20,6 +20,6 @@
 
 | Repo | Env | Onboarding stage | Subscription Alias | Subscription ID | Resource Group | HCP Workspace |
 | --- | --- | --- | --- | --- | --- | --- |
-| `stock-compare` | `dev` | `validated` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-stock-compare-dev-aue` | `stock-compare-dev` |
+| `stock-compare` | `dev` | `live` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-stock-compare-dev-aue` | `stock-compare-dev` |
 | `abs-explorer` | `staging` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-staging-aue` | `abs-explorer-staging` |
 | `abs-explorer` | `prod` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-prod-aue` | `abs-explorer-prod` |

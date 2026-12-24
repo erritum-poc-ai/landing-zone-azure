@@ -35,7 +35,7 @@ repos:
     primary_region: "australiaeast"
     environments:
       - name: "dev"
-        onboarding_stage: "validated"
+        onboarding_stage: "live"
         subscription_alias: "REPLACE_ME_SUBSCRIPTION_ALIAS"
         subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
         resource_group: "rg-stock-compare-dev-aue"
