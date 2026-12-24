@@ -66,12 +66,17 @@ run "build_the_pilot_hierarchy" {
     condition = (
       azapi_resource.pilot.name == "lz-pilot" &&
       azapi_resource.pilot.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id &&
+      toset(keys(azapi_resource.workload_group)) == toset(["lz-nonprod", "lz-prod"]) &&
       alltrue([
-        for group in concat([azapi_resource.intermediate_root, azapi_resource.pilot], values(azapi_resource.branch)) :
+        for wg in values(azapi_resource.workload_group) :
+        wg.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id
+      ]) &&
+      alltrue([
+        for group in concat([azapi_resource.intermediate_root, azapi_resource.pilot], values(azapi_resource.branch), values(azapi_resource.workload_group)) :
         group.parent_id == "/" && group.type == "Microsoft.Management/managementGroups@2023-04-01"
       ])
     )
-    error_message = "Pilot must be under Landing Zones, and each group must use the tenant-scoped management group API."
+    error_message = "Pilot, lz-nonprod, and lz-prod must be under Landing Zones, and each group must use the tenant-scoped management group API."
   }
 
   assert {
@@ -115,6 +120,23 @@ run "pilot_policy_enforces_all_verified_rules" {
       local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[1].notEquals == "Disabled"
     )
     error_message = "Pilot policy rules must preserve the approved region, narrow global exceptions, required tags, and both storage public access checks."
+  }
+  assert {
+    condition = (
+      length(azapi_resource.pilot_extended_audit_definition) == 2 &&
+      length(azapi_resource.pilot_extended_audit_assignment) == 2 &&
+      toset(local.extended_tags) == toset(["org", "repo", "managed-by"]) &&
+      alltrue([
+        for key, definition in azapi_resource.pilot_extended_audit_definition :
+        definition.parent_id == azapi_resource.pilot.id &&
+        definition.body.properties.policyRule.then.effect == "audit" &&
+        azapi_resource.pilot_extended_audit_assignment[key].parent_id == azapi_resource.pilot.id &&
+        azapi_resource.pilot_extended_audit_assignment[key].body.properties.enforcementMode == "Default" &&
+        azapi_resource.pilot_extended_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
+        !can(azapi_resource.pilot_extended_audit_assignment[key].body.identity)
+      ])
+    )
+    error_message = "ADR-0006 extended tag policies must stay in Audit/Default mode scoped to Pilot with no remediation identity."
   }
 }
 

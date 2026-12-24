@@ -1,5 +1,7 @@
 locals {
   required_pilot_tags = ["owner", "environment", "cost-centre", "data-classification"]
+  # ADR-0006 extended tags rolled out in Audit mode before promoting to Deny.
+  extended_tags = ["org", "repo", "managed-by"]
 
   pilot_audit_policies = {
     "lz-audit-location" = {
@@ -71,6 +73,42 @@ locals {
       { field = "tags['${tag}']", equals = "" },
     ]
   }]
+
+  missing_extended_tags = [for tag in local.extended_tags : {
+    anyOf = [
+      { field = "tags['${tag}']", exists = "false" },
+      { field = "tags['${tag}']", equals = "" },
+    ]
+  }]
+
+  # ADR-0006 audit-first rollout for org, repo, and managed-by tags. Keep in
+  # audit mode until existing resources are tagged and compliance is verified.
+  pilot_extended_audit_policies = {
+    "lz-audit-extended-resource-tags" = {
+      display_name     = "Pilot: audit missing or empty extended resource tags"
+      mode             = "Indexed"
+      effect           = "audit"
+      enforcement_mode = "Default"
+      rule = {
+        allOf = [
+          { field = "type", notEquals = "Microsoft.Resources/subscriptions/resourceGroups" },
+          { anyOf = local.missing_extended_tags },
+        ]
+      }
+    }
+    "lz-audit-extended-rg-tags" = {
+      display_name     = "Pilot: audit missing or empty extended resource group tags"
+      mode             = "All"
+      effect           = "audit"
+      enforcement_mode = "Default"
+      rule = {
+        allOf = [
+          { field = "type", equals = "Microsoft.Resources/subscriptions/resourceGroups" },
+          { anyOf = local.missing_extended_tags },
+        ]
+      }
+    }
+  }
 }
 
 resource "azapi_resource" "pilot_audit_definition" {
@@ -102,6 +140,40 @@ resource "azapi_resource" "pilot_audit_assignment" {
     properties = {
       displayName        = each.value.display_name
       policyDefinitionId = "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.pilot_audit_definition[each.key].name}"
+      enforcementMode    = each.value.enforcement_mode
+    }
+  }
+}
+
+resource "azapi_resource" "pilot_extended_audit_definition" {
+  for_each = local.pilot_extended_audit_policies
+
+  type      = "Microsoft.Authorization/policyDefinitions@2023-04-01"
+  name      = each.key
+  parent_id = azapi_resource.pilot.id
+  body = {
+    properties = {
+      displayName = each.value.display_name
+      policyType  = "Custom"
+      mode        = each.value.mode
+      policyRule = {
+        if   = each.value.rule
+        then = { effect = each.value.effect }
+      }
+    }
+  }
+}
+
+resource "azapi_resource" "pilot_extended_audit_assignment" {
+  for_each = local.pilot_extended_audit_policies
+
+  type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
+  name      = each.key
+  parent_id = azapi_resource.pilot.id
+  body = {
+    properties = {
+      displayName        = each.value.display_name
+      policyDefinitionId = "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.pilot_extended_audit_definition[each.key].name}"
       enforcementMode    = each.value.enforcement_mode
     }
   }
