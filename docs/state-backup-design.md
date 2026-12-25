@@ -1,9 +1,9 @@
 # Encrypted HCP Terraform state backup to Azure Blob Storage
 
-**Status:** In progress (tracks [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)).
-The backup storage and the [job infrastructure](../terraform/state-backup/README.md)
-are deployed. The [job code](../jobs/state-backup/README.md) is not deployed, so
-no backup runs yet.
+**Status:** The pilot backup was deployed and an initial restore drill was
+completed in December 2026 (see [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)).
+Use the [operations runbook](pilot-operations-runbook.md) to check current job
+and alert health; the deployment and drill do not prove a recent backup.
 This document does not authorize provisioning, role assignments, or a Terraform apply.
 
 ## Context
@@ -112,9 +112,9 @@ Terraform code is in Git and is not copied again.
 
 | Expectation | Position |
 | --- | --- |
-| Defined schedule, unchangeable storage | Storage and job infrastructure deployed; no scheduled copy until the code is deployed |
+| Defined schedule, unchangeable storage | Daily job and locked storage deployed; check the latest success record and alert health |
 | Backups isolated with independent access control | Partly met: separate subscription, but the same Entra tenant and owner |
-| Restore tested against targets | Not done |
+| Restore tested against targets | Initial drill completed in December 2026; repeat quarterly and after major changes |
 
 ### Object layout and encryption
 
