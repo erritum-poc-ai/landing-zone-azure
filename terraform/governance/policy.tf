@@ -17,7 +17,7 @@ locals {
             not = {
               allOf = [
                 { field = "location", equals = "global" },
-                { field = "type", in = ["Microsoft.Insights/diagnosticSettings", "Microsoft.Consumption/budgets"] },
+                { field = "type", in = ["Microsoft.Insights/diagnosticSettings", "Microsoft.Insights/actionGroups", "Microsoft.Consumption/budgets"] },
               ]
             }
           },
