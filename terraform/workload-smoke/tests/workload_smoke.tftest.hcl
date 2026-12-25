@@ -31,6 +31,7 @@ run "build_private_storage_smoke" {
 
   assert {
     condition = (
+      azapi_resource.workload_rg.type == "Microsoft.Resources/resourceGroups@2025-04-01" &&
       azapi_resource.workload_rg.name == "rg-lz-pilot-workload-smoke-aue" &&
       azapi_resource.workload_rg.location == "australiaeast" &&
       azapi_resource.workload_rg.tags["environment"] == "pilot" &&
