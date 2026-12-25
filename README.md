@@ -1,8 +1,12 @@
 # Azure landing zone
 
 Design, infrastructure as code, and runbooks for the `erritum-poc-ai` Azure
-landing-zone pilot in Australia East (`australiaeast`), managed through HCP
-Terraform with phase-specific Entra ID OIDC identities.
+landing zone in Australia East (`australiaeast`), managed through HCP Terraform
+with phase-specific Entra ID OIDC identities. The platform is retained
+long-term (retirement is not active); existing internal identifiers from the
+initial pilot (such as the `azure-pilot` HCP project, `app-azure-pilot-` Entra
+app prefix, `lz-pilot` management group, and `log-lz-pilot-aue` workspace)
+remain in place to avoid unnecessary OIDC, backup, and resource disruption.
 
 ## Documentation and runbooks
 

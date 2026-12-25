@@ -1,8 +1,12 @@
 # Azure pilot operations runbook
 
-Concise day-two procedures for the Azure landing-zone pilot (tracking
-[#1](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1)). Existing
-procedures are linked rather than duplicated:
+Concise day-two procedures for the `erritum-poc-ai` Azure landing zone
+(originally bootstrapped as a pilot; tracking
+[#1](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1)). As of
+2026-12-25, the landing zone is retained long-term and is **not** scheduled for
+retirement; `azure-pilot` stays in use as the internal HCP project name, Entra
+app prefix, and backup path. Existing procedures are linked rather than
+duplicated:
 
 - Initial workspace and Entra OIDC setup: [pilot-bootstrap.md](pilot-bootstrap.md)
 - Management group placement: [pilot-subscription-placement.md](pilot-subscription-placement.md)
@@ -48,7 +52,12 @@ procedures are linked rather than duplicated:
 
 ## Retire the entire pilot
 
-Use this procedure when retiring the platform as well as its workloads. A
+**Status (2026-12-25): Inactive / contingency reference only.** Platform
+retirement was cancelled so the Azure landing zone can be kept long-term. Do not
+execute this procedure unless the owner explicitly decides to retire the
+platform again.
+
+Use this procedure if retiring the platform as well as its workloads. A
 subscription offboarding procedure alone does not cover shared backup and audit
 dependencies. Keep the private operations journal current; this runbook does
 not authorize an apply, data deletion, or subscription cancellation.
