@@ -12,7 +12,7 @@ variables {
 
 override_resource {
   override_during = plan
-  target          = azapi_resource.workload_rg
+  target          = azapi_resource.workload_rg[0]
   values = {
     id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-workload-smoke-aue"
   }
@@ -20,53 +20,72 @@ override_resource {
 
 override_resource {
   override_during = plan
-  target          = azapi_resource.storage_account
+  target          = azapi_resource.storage_account[0]
   values = {
     id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-workload-smoke-aue/providers/Microsoft.Storage/storageAccounts/stlzpilotsmoke001"
+  }
+}
+
+run "disabled_by_default" {
+  command = plan
+
+  assert {
+    condition = (
+      length(azapi_resource.workload_rg) == 0 &&
+      length(azapi_resource.storage_account) == 0 &&
+      length(azapi_resource.blob_diagnostics) == 0 &&
+      output.workload_resource_group_name == null &&
+      output.storage_account_id == null
+    )
+    error_message = "The smoke workload must remain disabled unless explicitly enabled."
   }
 }
 
 run "build_private_storage_smoke" {
   command = plan
 
+  variables {
+    enable_workload_smoke = true
+  }
+
   assert {
     condition = (
-      azapi_resource.workload_rg.type == "Microsoft.Resources/resourceGroups@2025-04-01" &&
-      azapi_resource.workload_rg.name == "rg-lz-pilot-workload-smoke-aue" &&
-      azapi_resource.workload_rg.location == "australiaeast" &&
-      azapi_resource.workload_rg.tags["environment"] == "pilot" &&
-      azapi_resource.workload_rg.tags["cost-centre"] == "azure-pilot" &&
-      azapi_resource.workload_rg.tags["data-classification"] == "internal"
+      azapi_resource.workload_rg[0].type == "Microsoft.Resources/resourceGroups@2025-04-01" &&
+      azapi_resource.workload_rg[0].name == "rg-lz-pilot-workload-smoke-aue" &&
+      azapi_resource.workload_rg[0].location == "australiaeast" &&
+      azapi_resource.workload_rg[0].tags["environment"] == "pilot" &&
+      azapi_resource.workload_rg[0].tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.workload_rg[0].tags["data-classification"] == "internal"
     )
     error_message = "Workload smoke resource group must be in australiaeast with required pilot tags."
   }
 
   assert {
     condition = (
-      azapi_resource.storage_account.location == "australiaeast" &&
-      azapi_resource.storage_account.body.kind == "StorageV2" &&
-      azapi_resource.storage_account.body.sku.name == "Standard_LRS" &&
-      azapi_resource.storage_account.body.properties.allowBlobPublicAccess == false &&
-      azapi_resource.storage_account.body.properties.allowSharedKeyAccess == false &&
-      azapi_resource.storage_account.body.properties.defaultToOAuthAuthentication == true &&
-      azapi_resource.storage_account.body.properties.publicNetworkAccess == "Disabled" &&
-      azapi_resource.storage_account.body.properties.supportsHttpsTrafficOnly == true &&
-      azapi_resource.storage_account.body.properties.minimumTlsVersion == "TLS1_2" &&
-      azapi_resource.storage_account.body.properties.networkAcls.defaultAction == "Deny" &&
-      azapi_resource.storage_account.body.properties.networkAcls.bypass == "None" &&
-      azapi_resource.storage_account.tags["environment"] == "pilot" &&
-      azapi_resource.storage_account.tags["cost-centre"] == "azure-pilot" &&
-      azapi_resource.storage_account.tags["data-classification"] == "internal"
+      azapi_resource.storage_account[0].location == "australiaeast" &&
+      azapi_resource.storage_account[0].body.kind == "StorageV2" &&
+      azapi_resource.storage_account[0].body.sku.name == "Standard_LRS" &&
+      azapi_resource.storage_account[0].body.properties.allowBlobPublicAccess == false &&
+      azapi_resource.storage_account[0].body.properties.allowSharedKeyAccess == false &&
+      azapi_resource.storage_account[0].body.properties.defaultToOAuthAuthentication == true &&
+      azapi_resource.storage_account[0].body.properties.publicNetworkAccess == "Disabled" &&
+      azapi_resource.storage_account[0].body.properties.supportsHttpsTrafficOnly == true &&
+      azapi_resource.storage_account[0].body.properties.minimumTlsVersion == "TLS1_2" &&
+      azapi_resource.storage_account[0].body.properties.networkAcls.defaultAction == "Deny" &&
+      azapi_resource.storage_account[0].body.properties.networkAcls.bypass == "None" &&
+      azapi_resource.storage_account[0].tags["environment"] == "pilot" &&
+      azapi_resource.storage_account[0].tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.storage_account[0].tags["data-classification"] == "internal"
     )
     error_message = "Smoke Storage Account must be private-only, Entra-only, HTTPS/TLS 1.2+, in australiaeast, with required pilot tags."
   }
 
   assert {
     condition = (
-      azapi_resource.blob_diagnostics.parent_id == "${azapi_resource.storage_account.id}/blobServices/default" &&
-      azapi_resource.blob_diagnostics.body.properties.workspaceId == var.log_analytics_workspace_id &&
-      length(azapi_resource.blob_diagnostics.body.properties.logs) == 3 &&
-      length(azapi_resource.blob_diagnostics.body.properties.metrics) == 1
+      azapi_resource.blob_diagnostics[0].parent_id == "${azapi_resource.storage_account[0].id}/blobServices/default" &&
+      azapi_resource.blob_diagnostics[0].body.properties.workspaceId == var.log_analytics_workspace_id &&
+      length(azapi_resource.blob_diagnostics[0].body.properties.logs) == 3 &&
+      length(azapi_resource.blob_diagnostics[0].body.properties.metrics) == 1
     )
     error_message = "Blob diagnostic settings must send StorageRead/Write/Delete logs and Transaction metrics to central Log Analytics."
   }

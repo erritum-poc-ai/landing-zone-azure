@@ -33,6 +33,13 @@ variable "subscription_id" {
   }
 }
 
+variable "enable_workload_smoke" {
+  description = "Opt in to the temporary workload smoke resources after reviewing their plan."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "location" {
   description = "Pilot Azure region."
   type        = string
@@ -126,7 +133,24 @@ locals {
   ]
 }
 
+moved {
+  from = azapi_resource.workload_rg
+  to   = azapi_resource.workload_rg[0]
+}
+
+moved {
+  from = azapi_resource.storage_account
+  to   = azapi_resource.storage_account[0]
+}
+
+moved {
+  from = azapi_resource.blob_diagnostics
+  to   = azapi_resource.blob_diagnostics[0]
+}
+
 resource "azapi_resource" "workload_rg" {
+  count = var.enable_workload_smoke ? 1 : 0
+
   # Newer API versions require an AzAPI provider schema update.
   type      = "Microsoft.Resources/resourceGroups@2025-04-01"
   name      = "rg-lz-pilot-workload-smoke-aue"
@@ -134,12 +158,17 @@ resource "azapi_resource" "workload_rg" {
   location  = var.location
   tags      = local.common_tags
   body      = {}
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azapi_resource" "storage_account" {
+  count     = var.enable_workload_smoke ? 1 : 0
   type      = "Microsoft.Storage/storageAccounts@2023-05-01"
   name      = var.storage_account_name
-  parent_id = azapi_resource.workload_rg.id
+  parent_id = azapi_resource.workload_rg[0].id
   location  = var.location
   tags      = local.common_tags
   body = {
@@ -161,12 +190,17 @@ resource "azapi_resource" "storage_account" {
       }
     }
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azapi_resource" "blob_diagnostics" {
+  count     = var.enable_workload_smoke ? 1 : 0
   type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
   name      = "diag-blob-to-central-law"
-  parent_id = "${azapi_resource.storage_account.id}/blobServices/default"
+  parent_id = "${azapi_resource.storage_account[0].id}/blobServices/default"
   body = {
     properties = {
       workspaceId = var.log_analytics_workspace_id
@@ -184,15 +218,19 @@ resource "azapi_resource" "blob_diagnostics" {
       ]
     }
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 output "workload_resource_group_name" {
-  description = "Name of the pilot workload-smoke resource group."
-  value       = azapi_resource.workload_rg.name
+  description = "Name of the pilot workload-smoke resource group, or null when disabled."
+  value       = one(azapi_resource.workload_rg[*].name)
 }
 
 output "storage_account_id" {
-  description = "Resource ID of the private-only smoke Storage Account."
-  value       = azapi_resource.storage_account.id
+  description = "Resource ID of the private-only smoke Storage Account, or null when disabled."
+  value       = one(azapi_resource.storage_account[*].id)
   sensitive   = true
 }
