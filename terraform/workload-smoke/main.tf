@@ -127,7 +127,8 @@ locals {
 }
 
 resource "azapi_resource" "workload_rg" {
-  type      = "Microsoft.Resources/resourceGroups@2024-03-01"
+  # Newer API versions require an AzAPI provider schema update.
+  type      = "Microsoft.Resources/resourceGroups@2025-04-01"
   name      = "rg-lz-pilot-workload-smoke-aue"
   parent_id = local.subscription_scope
   location  = var.location
