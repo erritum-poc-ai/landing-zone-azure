@@ -112,7 +112,7 @@ variable "budget_amount" {
 }
 
 variable "pucca_budget_amount" {
-  description = "Monthly alert amount for the pucca-avatar-studio dev resource group, in the billing currency."
+  description = "Monthly alert amount for the pucca-avatar-studio dev resource group (used when workload_budgets is null)."
   type        = number
   default     = 10
   nullable    = false
@@ -120,6 +120,37 @@ variable "pucca_budget_amount" {
   validation {
     condition     = var.pucca_budget_amount > 0 && var.pucca_budget_amount <= 500
     error_message = "pucca_budget_amount must be between 1 and 500."
+  }
+}
+
+variable "workload_budgets" {
+  description = "Optional map of per-workload monthly alert-only budgets in the shared subscription, keyed by slug. When null, keeps pucca-avatar-studio-dev."
+  type = map(object({
+    resource_group_name = string
+    amount              = number
+  }))
+  default = null
+
+  validation {
+    condition = var.workload_budgets == null || alltrue([
+      for key, budget in coalesce(var.workload_budgets, {}) :
+      can(regex("^[a-z0-9][a-z0-9-]*$", key)) &&
+      length(trimspace(budget.resource_group_name)) > 0 &&
+      budget.amount > 0 && budget.amount <= 500
+    ])
+    error_message = "Each workload budget needs a lowercase slug key, a non-empty resource_group_name, and an amount between 1 and 500."
+  }
+}
+
+variable "law_daily_cap_alert_gb" {
+  description = "24-hour billable ingestion threshold (GB) that triggers a warning before hitting the 0.5 GB Log Analytics daily cap."
+  type        = number
+  default     = 0.4
+  nullable    = false
+
+  validation {
+    condition     = var.law_daily_cap_alert_gb > 0 && var.law_daily_cap_alert_gb < 0.5
+    error_message = "law_daily_cap_alert_gb must be greater than 0 and below the 0.5 GB daily cap."
   }
 }
 
@@ -181,6 +212,18 @@ locals {
     "Recommendation",
     "ResourceHealth",
   ]
+  workload_budgets = var.workload_budgets != null ? var.workload_budgets : {
+    pucca-avatar-studio-dev = {
+      resource_group_name = "rg-pucca-avatar-studio-dev-aue"
+      amount              = var.pucca_budget_amount
+    }
+  }
+  law_daily_cap_query = <<-KQL
+    Usage
+    | where TimeGenerated > ago(24h)
+    | where IsBillable == true
+    | summarize BillableGB = sum(Quantity) / 1024.0
+  KQL
 }
 
 resource "azapi_resource" "management_rg" {
@@ -285,21 +328,96 @@ resource "azapi_resource" "monthly_budget" {
   }
 }
 
-# Workload budget inside the shared pilot subscription (ADR-0006). Scoped to the
-# resource group so untagged charges count. Alerts only; it does not stop spend.
-resource "azapi_resource" "pucca_budget" {
+# Preserve existing state address when migrating pucca_budget to workload_budget.
+moved {
+  from = azapi_resource.pucca_budget
+  to   = azapi_resource.workload_budget["pucca-avatar-studio-dev"]
+}
+
+# Workload budgets inside the shared subscription (ADR-0006). Scoped to each
+# resource group so untagged charges count. Alerts only; they do not stop spend.
+resource "azapi_resource" "workload_budget" {
+  for_each = local.workload_budgets
+
   type      = "Microsoft.Consumption/budgets@2023-11-01"
-  name      = "budget-pucca-avatar-studio-dev-monthly"
-  parent_id = "${local.subscription_scope}/resourceGroups/rg-pucca-avatar-studio-dev-aue"
+  name      = "budget-${each.key}-monthly"
+  parent_id = "${local.subscription_scope}/resourceGroups/${each.value.resource_group_name}"
   body = {
     properties = {
       category  = "Cost"
-      amount    = var.pucca_budget_amount
+      amount    = each.value.amount
       timeGrain = "Monthly"
       timePeriod = {
         startDate = "${var.budget_start_date}T00:00:00Z"
       }
       notifications = azapi_resource.monthly_budget.body.properties.notifications
+    }
+  }
+}
+
+resource "azapi_resource" "management_alert_action_group" {
+  type      = "Microsoft.Insights/actionGroups@2023-01-01"
+  name      = "ag-lz-management"
+  parent_id = azapi_resource.management_rg.id
+  location  = "Global"
+  tags      = local.common_tags
+  body = {
+    properties = {
+      enabled        = true
+      groupShortName = "lzmgmt"
+      emailReceivers = [
+        for index, email in var.budget_alert_emails : {
+          name                 = "owner-${index + 1}"
+          emailAddress         = email
+          useCommonAlertSchema = true
+        }
+      ]
+    }
+  }
+}
+
+# Warn before the 0.5 GB daily cap silently drops logs (including StorageBlobLogs
+# used by the missing-backup alert). Grant Log Analytics Reader post-apply.
+resource "azapi_resource" "law_daily_cap_alert" {
+  type      = "Microsoft.Insights/scheduledQueryRules@2023-12-01"
+  name      = "alert-lz-law-daily-cap"
+  parent_id = azapi_resource.management_rg.id
+  location  = var.location
+  tags      = local.common_tags
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  body = {
+    properties = {
+      displayName         = "Log Analytics approaching daily cap"
+      description         = "Billable ingestion in the last 24 hours reached the warning threshold below the 0.5 GB daily cap."
+      severity            = 2
+      enabled             = true
+      scopes              = [azapi_resource.log_analytics.id]
+      evaluationFrequency = "PT1H"
+      windowSize          = "P1D"
+      skipQueryValidation = true
+      autoMitigate        = true
+      criteria = {
+        allOf = [
+          {
+            query               = local.law_daily_cap_query
+            timeAggregation     = "Maximum"
+            metricMeasureColumn = "BillableGB"
+            operator            = "GreaterThanOrEqual"
+            threshold           = var.law_daily_cap_alert_gb
+            failingPeriods = {
+              numberOfEvaluationPeriods = 1
+              minFailingPeriodsToAlert  = 1
+            }
+          }
+        ]
+      }
+      actions = {
+        actionGroups = [azapi_resource.management_alert_action_group.id]
+      }
     }
   }
 }

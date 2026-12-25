@@ -6,8 +6,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Every five minutes, staggered from the Terraform workflow.
-    - cron: '4-59/5 * * * *'
+    # Daily overnight Sydney time (16:47 UTC), staggered from the Terraform workflow.
+    - cron: '47 16 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}

@@ -248,6 +248,9 @@ def build_manifest(
             "environment": "<env>",
             "cost-centre": cost_centre,
             "data-classification": data_classification,
+            "org": EXPECTED_ORG,
+            "repo": repo,
+            "managed-by": "terraform",
         },
         "azure_services": arch["azure_services"],
         "integrations": integrations,
@@ -509,12 +512,33 @@ variable "data_classification" {{
   default     = "{manifest['data_classification']}"
 }}
 
+variable "org_tag" {{
+  description = "ADR-0006 org tag value."
+  type        = string
+  default     = "{EXPECTED_ORG}"
+}}
+
+variable "repo_tag" {{
+  description = "ADR-0006 repo tag value."
+  type        = string
+  default     = "{manifest['repo']}"
+}}
+
+variable "managed_by_tag" {{
+  description = "ADR-0006 managed-by tag value."
+  type        = string
+  default     = "terraform"
+}}
+
 locals {{
   required_tags = {{
     owner               = var.owner_tag
     environment         = var.environment
     cost-centre         = var.cost_centre
     data-classification = var.data_classification
+    org                 = var.org_tag
+    repo                = var.repo_tag
+    managed-by          = var.managed_by_tag
   }}
 }}
 """

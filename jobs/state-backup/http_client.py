@@ -8,6 +8,8 @@ import urllib.request
 
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+HARD_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 
 
 class HttpError(Exception):
@@ -32,7 +34,7 @@ def send_once(method, url, headers, body):
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with _OPENER.open(request, timeout=60) as response:
-            return response.status, dict(response.headers), response.read()
+            return response.status, dict(response.headers), response.read(HARD_MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers), b""
     except (urllib.error.URLError, TimeoutError):
@@ -44,11 +46,12 @@ class Client:
         self._send = send
         self._sleep = sleep
 
-    def request(self, method, url, headers=None, body=None, allowed_hosts=None):
+    def request(self, method, url, headers=None, body=None, allowed_hosts=None, max_bytes=MAX_RESPONSE_BYTES):
         """Return the body of a successful response.
 
         Follows redirects for GET, and drops the Authorization header as soon
-        as the host changes. `allowed_hosts` limits every hop.
+        as the host changes. `allowed_hosts` limits every hop. `max_bytes` caps
+        response memory usage.
         """
         headers = dict(headers or {})
         for _ in range(5):
@@ -67,6 +70,8 @@ class Client:
                 continue
             if not 200 <= status < 300:
                 raise HttpError(method, url, status)
+            if len(data) > max_bytes:
+                raise HttpError(method, url, "response too large")
             return data
         raise HttpError(method, url, "too many redirects")
 

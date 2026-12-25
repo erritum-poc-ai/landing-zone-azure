@@ -2,6 +2,30 @@
 # alert for a missing backup. Role assignments are made outside Terraform so the
 # apply identity never needs permission to grant access.
 
+variable "hcp_projects" {
+  description = "HCP Terraform project names backed up by the daily job (comma-joined into HCP_PROJECT)."
+  type        = list(string)
+  default     = ["azure-pilot"]
+  nullable    = false
+
+  validation {
+    condition     = length(var.hcp_projects) > 0 && alltrue([for p in var.hcp_projects : length(trimspace(p)) > 0])
+    error_message = "hcp_projects must contain at least one non-empty project name."
+  }
+}
+
+variable "export_app_name_prefixes" {
+  description = "Entra app registration displayName prefixes included in the daily settings export."
+  type        = list(string)
+  default     = ["app-azure-pilot-"]
+  nullable    = false
+
+  validation {
+    condition     = length(var.export_app_name_prefixes) > 0 && alltrue([for p in var.export_app_name_prefixes : length(trimspace(p)) > 0])
+    error_message = "export_app_name_prefixes must contain at least one non-empty prefix."
+  }
+}
+
 locals {
   # Globally unique names, derived so no extra private variables are needed.
   name_suffix       = substr(sha256(lower(var.subscription_id)), 0, 10)
@@ -24,9 +48,9 @@ locals {
     BACKUP_CONTAINER                 = azapi_resource.backup_container.name
     HCP_TOKEN_SECRET_URI             = "https://${local.key_vault_name}.vault.azure.net/secrets/${local.token_secret_name}"
     HCP_ORGANIZATION                 = "erritum-poc-ai"
-    HCP_PROJECT                      = "azure-pilot"
+    HCP_PROJECT                      = join(",", var.hcp_projects)
     EXPORT_SUBSCRIPTION_IDS          = "${local.pilot_subscription_id},${var.subscription_id}"
-    EXPORT_APP_NAME_PREFIX           = "app-azure-pilot-"
+    EXPORT_APP_NAME_PREFIX           = join(",", var.export_app_name_prefixes)
   }
 
   # A successful run writes one file under runs/. Fewer than one in 26 hours

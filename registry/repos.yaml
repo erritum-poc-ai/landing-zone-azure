@@ -61,3 +61,18 @@ repos:
         subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
         resource_group: "rg-abs-explorer-prod-aue"
         workspace: "abs-explorer-prod"
+
+  - repo: "pucca-avatar-studio"
+    status: "active"
+    cloud: "azure"
+    owner: "@erritum-poc-ai/platform"
+    cost_centre: "cc-pucca-avatar-studio"
+    data_classification: "public"
+    primary_region: "australiaeast"
+    environments:
+      - name: "dev"
+        onboarding_stage: "provisioned"
+        subscription_alias: "REPLACE_ME_SUBSCRIPTION_ALIAS"
+        subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
+        resource_group: "rg-pucca-avatar-studio-dev-aue"
+        workspace: "pucca-avatar-studio-dev"

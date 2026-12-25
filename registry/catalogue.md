@@ -4,7 +4,7 @@
 
 - **Organisation:** `erritum-poc-ai`
 - **Schema Version:** `1.0`
-- **Tracked Public Repositories:** `2`
+- **Tracked Public Repositories:** `3`
 
 > `status: active` denotes a tracked entry, not a live Azure deployment. See `Onboarding stage` below.
 > Private repositories and real subscription/tenant bindings are stored in the private inventory.
@@ -15,6 +15,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `stock-compare` | **active** | `azure` | `@erritum-poc-ai/platform` | `cc-stock-compare` | `public` | `australiaeast` | `dev` |
 | `abs-explorer` | **active** | `azure` | `@erritum-poc-ai/platform` | `cc-abs-explorer` | `public` | `australiaeast` | `staging`, `prod` |
+| `pucca-avatar-studio` | **active** | `azure` | `@erritum-poc-ai/platform` | `cc-pucca-avatar-studio` | `public` | `australiaeast` | `dev` |
 
 ## Environment & Workspace Map
 
@@ -23,3 +24,4 @@
 | `stock-compare` | `dev` | `retired` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-stock-compare-dev-aue` | `stock-compare-dev` |
 | `abs-explorer` | `staging` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-staging-aue` | `abs-explorer-staging` |
 | `abs-explorer` | `prod` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-prod-aue` | `abs-explorer-prod` |
+| `pucca-avatar-studio` | `dev` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-pucca-avatar-studio-dev-aue` | `pucca-avatar-studio-dev` |

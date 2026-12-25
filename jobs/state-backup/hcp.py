@@ -39,4 +39,10 @@ class Hcp:
         return list(self.pages(f"/organizations/{self.organization}/workspaces?{query}"))
 
     def download(self, url):
-        return self._client.request("GET", url, self._headers, allowed_hosts=DOWNLOAD_HOSTS)
+        return self._client.request(
+            "GET",
+            url,
+            self._headers,
+            allowed_hosts=DOWNLOAD_HOSTS,
+            max_bytes=64 * 1024 * 1024,
+        )

@@ -141,6 +141,24 @@ run "pilot_policy_enforces_all_verified_rules" {
     )
     error_message = "ADR-0006 extended tag policies must stay in Audit/Default mode scoped to Pilot with no remediation identity."
   }
+
+  assert {
+    condition = (
+      length(azapi_resource.landing_zones_audit_definition) == 6 &&
+      length(azapi_resource.landing_zones_audit_assignment) == 6 &&
+      alltrue([
+        for key, definition in azapi_resource.landing_zones_audit_definition :
+        definition.parent_id == azapi_resource.branch["lz-landing-zones"].id &&
+        definition.body.properties.policyRule.then.effect == "audit" &&
+        azapi_resource.landing_zones_audit_assignment[key].parent_id == azapi_resource.branch["lz-landing-zones"].id &&
+        length(azapi_resource.landing_zones_audit_assignment[key].name) <= 24 &&
+        azapi_resource.landing_zones_audit_assignment[key].body.properties.enforcementMode == "Default" &&
+        azapi_resource.landing_zones_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.branch["lz-landing-zones"].id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
+        !can(azapi_resource.landing_zones_audit_assignment[key].body.identity)
+      ])
+    )
+    error_message = "Shared baseline policies at lz-landing-zones must stay in Audit/Default mode with assignment names <= 24 chars and no remediation identity."
+  }
 }
 
 run "reject_invalid_tenant_id" {
