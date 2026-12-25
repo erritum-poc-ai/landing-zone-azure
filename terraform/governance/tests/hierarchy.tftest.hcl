@@ -116,6 +116,8 @@ run "pilot_policy_enforces_all_verified_rules" {
       local.pilot_audit_policies["lz-audit-rg-tags"].mode == "All" &&
       local.pilot_audit_policies["lz-audit-location"].rule.allOf[1].notEquals == "australiaeast" &&
       toset(local.pilot_audit_policies["lz-audit-location"].rule.allOf[2].not.allOf[1].in) == toset(["Microsoft.Insights/diagnosticSettings", "Microsoft.Consumption/budgets"]) &&
+      local.pilot_audit_policies["lz-audit-location"].rule.allOf[3].not.allOf[0].equals == "Microsoft.Web/staticSites" &&
+      local.pilot_audit_policies["lz-audit-location"].rule.allOf[3].not.allOf[1].equals == "eastasia" &&
       local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[0].notEquals == false &&
       local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[1].notEquals == "Disabled"
     )

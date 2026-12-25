@@ -82,7 +82,8 @@ outside `australiaeast`:
   allowlist in `lz-audit-location` (and require Australia data residency where
   the resource supports it), starting in `Audit` mode. Candidate types to
   evaluate only when needed by a workload:
-  - `Microsoft.Web/staticSites` (Azure Static Web Apps control plane)
+  - `Microsoft.Web/staticSites` (Azure Static Web Apps control plane; uses a
+    supported region such as `eastasia`, not `australiaeast` or `global`)
   - `Microsoft.Cdn/profiles` (Azure Front Door, `global`)
   - `Microsoft.Communication/emailServices` (ACS Email, `global` ARM location
     with Australia data location)
