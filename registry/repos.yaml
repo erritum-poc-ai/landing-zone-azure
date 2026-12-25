@@ -75,4 +75,4 @@ repos:
         subscription_alias: "REPLACE_ME_SUBSCRIPTION_ALIAS"
         subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
         resource_group: "rg-pucca-avatar-studio-dev-aue"
-        workspace: "pucca-avatar-studio-dev"
+        workspace: "pucca-avatar-studio"
