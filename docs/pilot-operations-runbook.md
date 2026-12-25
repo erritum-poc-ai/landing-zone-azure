@@ -87,6 +87,33 @@ not authorize an apply, data deletion, or subscription cancellation.
    Git only after preserving the required recovery evidence. Subscription
    cancellation is a separate owner decision.
 
+## Read-only HCP run triage
+
+Use `scripts/hcp_run_triage.py` with an existing read-only HCP token file to
+check one workspace without queuing or modifying runs:
+
+```console
+python scripts/hcp_run_triage.py --organization <org> --workspace <workspace> --token-file <private-token-file>
+```
+
+The script reports the lock, auto-apply setting, current run status, and, when
+available, the plan's add/change/destroy summary. It never prints workspace,
+run or plan identifiers, tokens, state, raw plans, or signed URLs. Exit code
+`0` means no lock, enabled auto-apply, or errored/overridden current run was
+observed; `1` signals one of those conditions; and `2` means the check could not
+complete reliably. Even a `0` is **not** evidence that a plan is safe, that a
+backup succeeded, or that all HCP runs are visible. Counts for a discarded or
+applied run describe that historical run, not a new plan. Review the exact
+full plan privately before any owner-confirmed apply.
+
+The check uses only GET requests and a locally supplied token. It does not
+install a schedule or place credentials in GitHub Actions. If integrating it
+into monitoring, use an approved private runner and least-privilege read-only
+token, treat unknowns as alerts, and handle stale or missing checks. Do not
+use this script to auto-confirm or automatically discard runs. Pending HCP runs
+can hold a workspace lock and interfere with state backups; investigate and
+resolve them before the backup window through the approved process.
+
 ## Drift detection and remediation
 
 1. **Git and static checks:** Scheduled CI validates formatting, mocked
