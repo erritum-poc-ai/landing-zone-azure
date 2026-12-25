@@ -21,6 +21,14 @@ locals {
               ]
             }
           },
+          {
+            not = {
+              allOf = [
+                { field = "type", equals = "Microsoft.Web/staticSites" },
+                { field = "location", equals = "eastasia" },
+              ]
+            }
+          },
         ]
       }
     }
