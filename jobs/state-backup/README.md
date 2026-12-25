@@ -4,8 +4,9 @@ A daily Azure Function that copies HCP Terraform state into the backup storage
 account. The design is in
 [docs/state-backup-design.md](../../docs/state-backup-design.md).
 
-**This code is not deployed yet.** Its infrastructure and access are added in
-later steps.
+The job was deployed as part of the pilot. Deployment history is not evidence
+of a recent successful run: check the current success record and alert health
+using the [operations runbook](../../docs/pilot-operations-runbook.md).
 
 ## What one run does
 
