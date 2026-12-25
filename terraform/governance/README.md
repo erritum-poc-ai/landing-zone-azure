@@ -56,7 +56,8 @@ of the initial bootstrap plan criteria above.
 - The four custom definitions and assignments cover Australia East placement,
   missing or empty resource and resource-group tags, and storage public access.
   The location rule skips resources without a location, permits `global`
-  only for Activity Log diagnostic settings and budgets, and permits
+  only for Activity Log diagnostic settings, Monitor action groups, and budgets,
+  and permits
   `Microsoft.Web/staticSites` only in `eastasia` (Static Web Apps does not
   support `australiaeast` or `global` as its ARM control-plane location).
   Storage is checked for
