@@ -133,6 +133,7 @@ run "pilot_policy_enforces_all_verified_rules" {
         definition.parent_id == azapi_resource.pilot.id &&
         definition.body.properties.policyRule.then.effect == "audit" &&
         azapi_resource.pilot_extended_audit_assignment[key].parent_id == azapi_resource.pilot.id &&
+        length(azapi_resource.pilot_extended_audit_assignment[key].name) <= 24 &&
         azapi_resource.pilot_extended_audit_assignment[key].body.properties.enforcementMode == "Default" &&
         azapi_resource.pilot_extended_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
         !can(azapi_resource.pilot_extended_audit_assignment[key].body.identity)

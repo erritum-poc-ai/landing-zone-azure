@@ -94,6 +94,7 @@ locals {
   pilot_extended_audit_policies = {
     "lz-audit-extended-resource-tags" = {
       display_name     = "Pilot: audit missing or empty extended resource tags"
+      assignment_name  = "lz-audit-ext-res-tags"
       mode             = "Indexed"
       effect           = "audit"
       enforcement_mode = "Default"
@@ -106,6 +107,7 @@ locals {
     }
     "lz-audit-extended-rg-tags" = {
       display_name     = "Pilot: audit missing or empty extended resource group tags"
+      assignment_name  = "lz-audit-ext-rg-tags"
       mode             = "All"
       effect           = "audit"
       enforcement_mode = "Default"
@@ -176,7 +178,7 @@ resource "azapi_resource" "pilot_extended_audit_assignment" {
   for_each = local.pilot_extended_audit_policies
 
   type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
-  name      = each.key
+  name      = each.value.assignment_name
   parent_id = azapi_resource.pilot.id
   body = {
     properties = {
