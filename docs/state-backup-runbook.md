@@ -46,7 +46,7 @@ restore, grant yourself the minimum temporary read access:
    (A `runs/` file is written **only** when every workspace state copy and
    every settings export section succeeded.)
 2. For each entry in `workspaces`:
-   - Download the blob at `path`.
+   - Download the blob at `blob`.
    - Parse it as JSON.
    - Verify the computed SHA-256 matches `sha256`.
    - Verify `serial` and `lineage` match the JSON fields in the state file.
@@ -87,8 +87,11 @@ Always perform cleanup in a `finally` step (even if verification fails):
 5. Update the private operations-journal record with the UTC times, checksum
    verification outcome, and cleanup confirmation.
 
-## 5. Immutability lock (separate approval)
+## 5. Immutability lock (already locked)
 
-Locking the 90-day time-based immutability policy on the backup storage account
-is **irreversible**. Keep it unlocked until a restore drill has passed and the
-owner gives separate, explicit approval to lock it.
+The 90-day time-based immutability policy on the backup storage account was
+**locked** after the 2026-12-22 restore drill passed (see
+`terraform/state-backup/main.tf`). Locking is **irreversible**: the retention
+period cannot be shortened or removed until protected versions expire. For any
+new backup storage account or container, keep the policy unlocked until a
+restore drill has passed and the owner gives separate, explicit approval.

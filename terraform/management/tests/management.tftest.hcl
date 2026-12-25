@@ -80,18 +80,66 @@ run "build_management_baseline" {
   }
 }
 
-run "pucca_budget" {
+run "workload_budgets_and_law_cap_alert" {
   command = plan
 
   assert {
     condition = (
-      endswith(azapi_resource.pucca_budget.parent_id, "/resourceGroups/rg-pucca-avatar-studio-dev-aue") &&
-      azapi_resource.pucca_budget.body.properties.amount == 10 &&
-      azapi_resource.pucca_budget.body.properties.timeGrain == "Monthly" &&
-      length(keys(azapi_resource.pucca_budget.body.properties.notifications)) == 4
+      endswith(azapi_resource.workload_budget["pucca-avatar-studio-dev"].parent_id, "/resourceGroups/rg-pucca-avatar-studio-dev-aue") &&
+      azapi_resource.workload_budget["pucca-avatar-studio-dev"].body.properties.amount == 10 &&
+      azapi_resource.workload_budget["pucca-avatar-studio-dev"].body.properties.timeGrain == "Monthly" &&
+      length(keys(azapi_resource.workload_budget["pucca-avatar-studio-dev"].body.properties.notifications)) == 4
     )
-    error_message = "pucca-avatar-studio dev must have its own resource-group budget with the four baseline alerts."
+    error_message = "Default workload_budgets must preserve pucca-avatar-studio-dev with its resource-group budget and four baseline alerts."
   }
+
+  assert {
+    condition = (
+      azapi_resource.law_daily_cap_alert.body.properties.enabled == true &&
+      azapi_resource.law_daily_cap_alert.body.properties.scopes == [azapi_resource.log_analytics.id] &&
+      strcontains(azapi_resource.law_daily_cap_alert.body.properties.criteria.allOf[0].query, "Usage") &&
+      azapi_resource.law_daily_cap_alert.body.properties.criteria.allOf[0].operator == "GreaterThanOrEqual" &&
+      azapi_resource.law_daily_cap_alert.body.properties.criteria.allOf[0].threshold == 0.4 &&
+      length(azapi_resource.management_alert_action_group.body.properties.emailReceivers) == 1
+    )
+    error_message = "Daily cap alert must warn at 0.4 GB (80% of the 0.5 GB cap) via the management action group."
+  }
+}
+
+run "custom_workload_budgets_override" {
+  command = plan
+
+  variables {
+    workload_budgets = {
+      app-a-dev = {
+        resource_group_name = "rg-app-a-dev-aue"
+        amount              = 15
+      }
+      app-b-dev = {
+        resource_group_name = "rg-app-b-dev-aue"
+        amount              = 25
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      length(azapi_resource.workload_budget) == 2 &&
+      azapi_resource.workload_budget["app-a-dev"].body.properties.amount == 15 &&
+      azapi_resource.workload_budget["app-b-dev"].body.properties.amount == 25
+    )
+    error_message = "Overriding workload_budgets must create one budget per map entry."
+  }
+}
+
+run "reject_invalid_law_cap_threshold" {
+  command = plan
+
+  variables {
+    law_daily_cap_alert_gb = 0.5
+  }
+
+  expect_failures = [var.law_daily_cap_alert_gb]
 }
 
 run "reject_disallowed_region" {

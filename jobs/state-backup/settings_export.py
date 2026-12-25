@@ -30,8 +30,9 @@ def pick(source, fields):
     return {field: source.get(field) for field in fields}
 
 
-def export_entra(client, identity, name_prefix):
+def export_entra(client, identity, name_prefixes):
     headers = identity.bearer("https://graph.microsoft.com")
+    prefixes = [name_prefixes] if isinstance(name_prefixes, str) else list(name_prefixes)
 
     def items(path):
         url = f"{GRAPH}{path}"
@@ -44,33 +45,38 @@ def export_entra(client, identity, name_prefix):
         return urllib.parse.urlencode({f"${key}": value for key, value in parameters.items()})
 
     applications = []
-    matching = query(
-        filter=f"startswith(displayName,'{name_prefix}')",
-        select="id,appId,displayName,signInAudience,requiredResourceAccess",
-    )
-    for application in items(f"/applications?{matching}"):
-        entry = pick(application, ("appId", "displayName", "signInAudience", "requiredResourceAccess"))
-        entry["federatedCredentials"] = [
-            pick(item, ("name", "issuer", "subject", "audiences"))
-            for item in items(f"/applications/{application['id']}/federatedIdentityCredentials")
-        ]
-        principals = query(
-            filter=f"appId eq '{application['appId']}'",
-            select="id,displayName,accountEnabled",
+    seen_app_ids = set()
+    for name_prefix in prefixes:
+        matching = query(
+            filter=f"startswith(displayName,'{name_prefix}')",
+            select="id,appId,displayName,signInAudience,requiredResourceAccess",
         )
-        entry["servicePrincipals"] = [
-            {
-                **pick(principal, ("id", "displayName", "accountEnabled")),
-                "appRoleAssignments": [
-                    pick(item, ("appRoleId", "resourceId", "resourceDisplayName"))
-                    for item in items(f"/servicePrincipals/{principal['id']}/appRoleAssignments")
-                ],
-            }
-            for principal in items(f"/servicePrincipals?{principals}")
-        ]
-        applications.append(entry)
+        for application in items(f"/applications?{matching}"):
+            if application["appId"] in seen_app_ids:
+                continue
+            seen_app_ids.add(application["appId"])
+            entry = pick(application, ("appId", "displayName", "signInAudience", "requiredResourceAccess"))
+            entry["federatedCredentials"] = [
+                pick(item, ("name", "issuer", "subject", "audiences"))
+                for item in items(f"/applications/{application['id']}/federatedIdentityCredentials")
+            ]
+            principals = query(
+                filter=f"appId eq '{application['appId']}'",
+                select="id,displayName,accountEnabled",
+            )
+            entry["servicePrincipals"] = [
+                {
+                    **pick(principal, ("id", "displayName", "accountEnabled")),
+                    "appRoleAssignments": [
+                        pick(item, ("appRoleId", "resourceId", "resourceDisplayName"))
+                        for item in items(f"/servicePrincipals/{principal['id']}/appRoleAssignments")
+                    ],
+                }
+                for principal in items(f"/servicePrincipals?{principals}")
+            ]
+            applications.append(entry)
     if not applications:
-        raise RuntimeError("no app registrations matched the pilot name prefix")
+        raise RuntimeError("no app registrations matched the configured name prefixes")
     return applications
 
 
@@ -108,6 +114,13 @@ def export_rbac(client, identity, subscription_ids):
             }
         )
     return result
+
+
+def export_hcp_projects(hcp, projects):
+    """Export one project in the original shape, or a list under `projects`."""
+    if len(projects) == 1:
+        return export_hcp(hcp, projects[0])
+    return {"projects": [export_hcp(hcp, project) for project in projects]}
 
 
 def export_hcp(hcp, project):

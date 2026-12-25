@@ -14,6 +14,22 @@ def stamp(now):
     return now.strftime("%Y/%m/%d"), now.strftime("%H%M%SZ")
 
 
+def back_up_projects(hcp, writer, projects, now):
+    """Back up every workspace across one or more HCP projects."""
+    if len(projects) == 1:
+        return back_up_state(hcp, writer, projects[0], now)
+    results, failures = [], []
+    for project in projects:
+        try:
+            project_results, project_failures = back_up_state(hcp, writer, project, now)
+            results.extend(project_results)
+            failures.extend(project_failures)
+        except Exception as error:  # noqa: BLE001 - continue with remaining projects
+            log.error("Backup failed for project %s: %s", project, describe(error))
+            failures.append(f"project:{project}")
+    return results, failures
+
+
 def back_up_state(hcp, writer, project, now):
     """Back up every workspace. One failure does not stop the others."""
     date, time = stamp(now)

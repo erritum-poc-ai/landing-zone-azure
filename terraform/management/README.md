@@ -11,9 +11,13 @@ This root implements the Phase 1 `management` layer defined in the
   ServiceHealth, Alert, Policy, and Autoscale logs to `log-lz-pilot-aue`.
 - Monthly Azure Consumption budget (`budget-lz-pilot-monthly`) with actual
   50%/80%/100% and forecasted 100% email notifications.
-- A second budget (`budget-pucca-avatar-studio-dev-monthly`, alert only) scoped
-  to `rg-pucca-avatar-studio-dev-aue`, with the same thresholds and recipients.
-  The resource group must exist first.
+- Per-workload alert-only budgets via `var.workload_budgets` (defaults to
+  `pucca-avatar-studio-dev` scoped to `rg-pucca-avatar-studio-dev-aue` with a
+  `moved` block preserving state continuity). Target resource groups must exist
+  first.
+- Action group `ag-lz-management` and scheduled query alert
+  `alert-lz-law-daily-cap` warning at 0.4 GB (80% of the 0.5 GB daily cap)
+  before capped ingestion can silently drop diagnostic logs.
 
 ## Prerequisites for a live plan
 
@@ -21,7 +25,11 @@ This root implements the Phase 1 `management` layer defined in the
   subscription (`Microsoft.Consumption` and `Microsoft.Resources` are already
   registered).
 - Create dedicated Entra OIDC plan and apply identities for
-  `azure-pilot/management` with least-privilege RBAC.
+  `azure-pilot/management` with least-privilege RBAC (for the new daily-cap
+  alert, the apply identity needs `Microsoft.Insights/actionGroups/write` and
+  `Microsoft.Insights/scheduledQueryRules/write` on `rg-lz-pilot-management-aue`,
+  and after apply assign `Log Analytics Reader` on `log-lz-pilot-aue` to the
+  alert rule's system-assigned identity).
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `budget_amount`,
   `budget_start_date`, and `budget_alert_emails` in HCP Terraform only (never in
   Git). Keep `auto-apply: false` and `speculative-enabled: false`.

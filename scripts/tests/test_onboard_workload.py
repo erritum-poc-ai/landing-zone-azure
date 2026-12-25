@@ -35,6 +35,12 @@ class OnboardWorkloadTests(unittest.TestCase):
             self.assertEqual(manifest["rbac_profile"], "lz-app-api-container")
             self.assertEqual(manifest["environments"][0]["isolation_mode"], "proposed-shared-nonprod-rg")
             self.assertFalse(manifest["environments"][0]["auto_apply"])
+            self.assertEqual(
+                set(manifest["required_tags"]),
+                {"owner", "environment", "cost-centre", "data-classification", "org", "repo", "managed-by"},
+            )
+            self.assertEqual(manifest["required_tags"]["repo"], "sample-api")
+            self.assertEqual(manifest["required_tags"]["managed-by"], "terraform")
 
             marker = json.loads((bundle_dir / ".landing-zone.json").read_text(encoding="utf-8"))
             self.assertEqual(marker["workload"], "sample-api")
@@ -143,7 +149,10 @@ class OnboardWorkloadTests(unittest.TestCase):
             self.assertEqual(by_env, {"dev": "proposed-shared-nonprod-rg", "prod": "proposed-dedicated-subscription"})
             for env in ("dev", "prod"):
                 self.assertIn(f'name = "stateful-app-{env}"', (pathlib.Path(tmp) / "stateful-app" / "infra" / env / "versions.tf").read_text(encoding="utf-8"))
-                self.assertIn(f'default     = "{env}"', (pathlib.Path(tmp) / "stateful-app" / "infra" / env / "variables.tf").read_text(encoding="utf-8"))
+                variables_tf = (pathlib.Path(tmp) / "stateful-app" / "infra" / env / "variables.tf").read_text(encoding="utf-8")
+                self.assertIn(f'default     = "{env}"', variables_tf)
+                for key in ("org                 = var.org_tag", "repo                = var.repo_tag", "managed-by          = var.managed_by_tag"):
+                    self.assertIn(key, variables_tf)
 
         with tempfile.TemporaryDirectory() as tmp:
             _, spa_manifest = generate_bundle(

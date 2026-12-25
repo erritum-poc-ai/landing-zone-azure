@@ -1,12 +1,18 @@
 # Pilot governance: management group hierarchy and subscription placement
 
-This governance root manages the four Phase 1 management groups (`lz-root`,
-`lz-platform`, `lz-landing-zones`, `lz-pilot`) and places the approved pilot
-subscription under `lz-pilot`, as defined in the
-[pilot design](../../docs/pilot-foundation-design.md). It defines and assigns
-baseline Azure Policy at `lz-pilot` (all four Phase 1 rules promoted in place
-from Audit to Deny after compliance verification). It does not change
-tenant hierarchy
+This governance root manages the six management groups (`lz-root`,
+`lz-platform`, `lz-landing-zones`, `lz-pilot`, `lz-nonprod`, `lz-prod`) and
+places the approved pilot subscription under `lz-pilot`, as defined in the
+[pilot design](../../docs/pilot-foundation-design.md) and
+[ADR-0006](../../docs/adr/0006-governance-policy-and-finops.md). It defines and
+assigns baseline Azure Policy at `lz-pilot` (all four Phase 1 rules promoted in
+place from Audit to Deny after compliance verification, plus two extended-tag
+Audit rules) and mirrors all six rules in Audit mode at `lz-landing-zones` so
+`lz-nonprod` and `lz-prod` inherit guardrails before any new subscriptions are
+placed under them. Applying the `lz-landing-zones` definitions and assignments
+requires policy definition/assignment write on `lz-landing-zones` for the
+apply identity (keep plan read-only and never grant policy write at Tenant Root
+Group). It does not change tenant hierarchy
 settings, register providers, or create regional resources. The Tenant Root
 Group is referenced as the parent of `lz-root`, not managed by Terraform.
 

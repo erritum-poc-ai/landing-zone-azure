@@ -188,3 +188,81 @@ resource "azapi_resource" "pilot_extended_audit_assignment" {
     }
   }
 }
+
+# Shared Audit-first baseline policies at lz-landing-zones so lz-nonprod and
+# lz-prod inherit guardrails immediately without disturbing lz-pilot's existing
+# Deny assignments (ADR-0003 / ADR-0006). Every assignment name is <= 24 chars.
+locals {
+  landing_zones_audit_policies = {
+    "lz-land-location" = {
+      display_name    = "Landing zones: audit resources outside Australia East"
+      assignment_name = "lz-land-location"
+      mode            = local.pilot_audit_policies["lz-audit-location"].mode
+      rule            = local.pilot_audit_policies["lz-audit-location"].rule
+    }
+    "lz-land-resource-tags" = {
+      display_name    = "Landing zones: audit missing or empty resource tags"
+      assignment_name = "lz-land-res-tags"
+      mode            = local.pilot_audit_policies["lz-audit-resource-tags"].mode
+      rule            = local.pilot_audit_policies["lz-audit-resource-tags"].rule
+    }
+    "lz-land-rg-tags" = {
+      display_name    = "Landing zones: audit missing or empty resource group tags"
+      assignment_name = "lz-land-rg-tags"
+      mode            = local.pilot_audit_policies["lz-audit-rg-tags"].mode
+      rule            = local.pilot_audit_policies["lz-audit-rg-tags"].rule
+    }
+    "lz-land-storage-public" = {
+      display_name    = "Landing zones: audit storage accounts without explicit private settings"
+      assignment_name = "lz-land-storage-pub"
+      mode            = local.pilot_audit_policies["lz-audit-storage-public"].mode
+      rule            = local.pilot_audit_policies["lz-audit-storage-public"].rule
+    }
+    "lz-land-ext-resource-tags" = {
+      display_name    = "Landing zones: audit missing or empty extended resource tags"
+      assignment_name = "lz-land-ext-res-tags"
+      mode            = local.pilot_extended_audit_policies["lz-audit-extended-resource-tags"].mode
+      rule            = local.pilot_extended_audit_policies["lz-audit-extended-resource-tags"].rule
+    }
+    "lz-land-ext-rg-tags" = {
+      display_name    = "Landing zones: audit missing or empty extended resource group tags"
+      assignment_name = "lz-land-ext-rg-tags"
+      mode            = local.pilot_extended_audit_policies["lz-audit-extended-rg-tags"].mode
+      rule            = local.pilot_extended_audit_policies["lz-audit-extended-rg-tags"].rule
+    }
+  }
+}
+
+resource "azapi_resource" "landing_zones_audit_definition" {
+  for_each = local.landing_zones_audit_policies
+
+  type      = "Microsoft.Authorization/policyDefinitions@2023-04-01"
+  name      = each.key
+  parent_id = azapi_resource.branch["lz-landing-zones"].id
+  body = {
+    properties = {
+      displayName = each.value.display_name
+      policyType  = "Custom"
+      mode        = each.value.mode
+      policyRule = {
+        if   = each.value.rule
+        then = { effect = "audit" }
+      }
+    }
+  }
+}
+
+resource "azapi_resource" "landing_zones_audit_assignment" {
+  for_each = local.landing_zones_audit_policies
+
+  type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
+  name      = each.value.assignment_name
+  parent_id = azapi_resource.branch["lz-landing-zones"].id
+  body = {
+    properties = {
+      displayName        = each.value.display_name
+      policyDefinitionId = "${azapi_resource.branch["lz-landing-zones"].id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.landing_zones_audit_definition[each.key].name}"
+      enforcementMode    = "Default"
+    }
+  }
+}

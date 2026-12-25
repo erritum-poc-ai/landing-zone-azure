@@ -100,7 +100,7 @@ run "build_immutable_restricted_backup_storage" {
       azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.state == "Locked" &&
       azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.immutabilityPolicy.allowProtectedAppendWrites == false
     )
-    error_message = "Backup blob versions must default to 90-day unlocked time-based retention with no protected appends."
+    error_message = "Backup blob versions must use 90-day locked time-based retention with no protected appends."
   }
 
   assert {
@@ -319,4 +319,31 @@ run "reject_empty_alert_emails" {
   }
 
   expect_failures = [var.budget_alert_emails]
+}
+
+run "support_multiple_hcp_projects_and_prefixes" {
+  command = plan
+
+  variables {
+    hcp_projects             = ["azure-pilot", "lz-workloads"]
+    export_app_name_prefixes = ["app-azure-pilot-", "app-lz-"]
+  }
+
+  assert {
+    condition = (
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "HCP_PROJECT"]) == "azure-pilot,lz-workloads" &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_APP_NAME_PREFIX"]) == "app-azure-pilot-,app-lz-"
+    )
+    error_message = "Multiple HCP projects and Entra prefixes must join into comma-separated job app settings."
+  }
+}
+
+run "reject_empty_hcp_projects" {
+  command = plan
+
+  variables {
+    hcp_projects = []
+  }
+
+  expect_failures = [var.hcp_projects]
 }

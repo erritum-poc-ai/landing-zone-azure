@@ -208,6 +208,75 @@ class ClientTest(unittest.TestCase):
         client = Client(send=lambda *args: answers.pop(0), sleep=lambda seconds: None)
         self.assertEqual(client.request("GET", "https://app.terraform.io/x"), b"ok")
 
+    def test_refuses_oversized_responses(self):
+        client = Client(send=lambda *args: (200, {}, b"123456"), sleep=lambda seconds: None)
+        with self.assertRaises(HttpError) as caught:
+            client.request("GET", "https://app.terraform.io/x", max_bytes=5)
+        self.assertEqual(str(caught.exception), "GET app.terraform.io returned response too large")
+
+
+class MultiProjectAndPartialFailureTest(unittest.TestCase):
+    def test_backs_up_multiple_projects_and_deduplicates_entra_prefixes(self):
+        cloud = FakeCloud()
+        orig_hcp = cloud._hcp
+        orig_graph = cloud._graph
+
+        def multi_hcp(path):
+            if path == "/api/v2/organizations/org/projects":
+                return reply(
+                    {
+                        "data": [
+                            {"id": "prj-1", "attributes": {"name": "azure-pilot"}},
+                            {"id": "prj-2", "attributes": {"name": "lz-workloads"}},
+                        ]
+                    }
+                )
+            return orig_hcp(path)
+
+        def multi_graph(path):
+            if path == "/v1.0/applications":
+                return reply(
+                    {
+                        "value": [
+                            {"id": "o1", "appId": "a1", "displayName": "app-azure-pilot-x"},
+                            {"id": "o2", "appId": "a2", "displayName": "app-lz-y"},
+                        ]
+                    }
+                )
+            return orig_graph(path)
+
+        cloud._hcp = multi_hcp
+        cloud._graph = multi_graph
+        env = {
+            **ENVIRONMENT,
+            "HCP_PROJECT": "azure-pilot,lz-workloads",
+            "EXPORT_APP_NAME_PREFIX": "app-azure-pilot-,app-lz-",
+        }
+        job.run(env, NOW, Client(send=cloud.send, sleep=lambda seconds: None))
+        self.assertEqual(len(cloud.paths("azure-pilot/")), 2)
+        self.assertEqual(len(cloud.paths("lz-workloads/")), 2)
+        self.assertEqual(len(cloud.paths("state-runs/")), 1)
+        self.assertEqual(len(cloud.paths("runs/")), 1)
+        _, body = cloud.blobs[cloud.paths("settings/")[0]]
+        settings = json.loads(body.decode())
+        self.assertEqual([p["project"] for p in settings["hcp"]["projects"]], ["azure-pilot", "lz-workloads"])
+        self.assertEqual([a["appId"] for a in settings["entra"]], ["a1", "a2"])
+
+    def test_settings_failure_writes_state_runs_but_not_runs(self):
+        cloud = FakeCloud()
+        orig_graph = cloud._graph
+
+        def failing_graph(path):
+            if path == "/v1.0/applications":
+                return 403, {}, b""
+            return orig_graph(path)
+
+        cloud._graph = failing_graph
+        with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(RuntimeError, "settings:entra"):
+            cloud.run()
+        self.assertEqual(len(cloud.paths("state-runs/")), 1)
+        self.assertEqual(cloud.paths("runs/"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

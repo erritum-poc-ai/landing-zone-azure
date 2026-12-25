@@ -144,7 +144,7 @@ variable "soft_delete_retention_days" {
 }
 
 variable "immutability_period_days" {
-  description = "Default time-based retention for each backup blob version. The policy stays unlocked; locking needs separate approval."
+  description = "Default time-based retention for each backup blob version. The policy is locked (irreversible; approved after the 2026-12-22 restore drill)."
   type        = number
   default     = 90
   nullable    = false
