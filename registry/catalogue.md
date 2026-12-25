@@ -21,7 +21,7 @@
 
 | Repo | Env | Onboarding stage | Subscription Alias | Subscription ID | Resource Group | HCP Workspace |
 | --- | --- | --- | --- | --- | --- | --- |
-| `stock-compare` | `dev` | `retired` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-stock-compare-dev-aue` | `stock-compare-dev` |
+| `stock-compare` | `dev` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-stock-compare-dev-aue` | `stock-compare-dev` |
 | `abs-explorer` | `staging` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-staging-aue` | `abs-explorer-staging` |
 | `abs-explorer` | `prod` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-prod-aue` | `abs-explorer-prod` |
 | `pucca-avatar-studio` | `dev` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-pucca-avatar-studio-dev-aue` | `pucca-avatar-studio` |
