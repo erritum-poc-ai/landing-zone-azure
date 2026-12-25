@@ -14,9 +14,17 @@ in the [pilot design](../../docs/pilot-foundation-design.md):
   `StorageWrite`, `StorageDelete` logs and `Transaction` metrics to the central
   Log Analytics workspace (`log-lz-pilot-aue`).
 
-`prevent_destroy` is intentionally omitted on this temporary smoke root so the
-offboarding test can cleanly remove it via a reviewed destroy plan without
-affecting `governance` or `management`.
+The smoke workload is **disabled by default** (`enable_workload_smoke = false`).
+Opt in only for a specifically approved test. Resource addresses use `[0]`;
+`moved` blocks preserve the prior unindexed addresses if state still contains
+them. `prevent_destroy` is enabled so accidentally disabling an active test
+cannot silently remove its resources. This protects resources only while their
+resource blocks and lifecycle rules remain in the configuration.
+
+After a test, retire it through a separate reviewed change that deliberately
+removes the protection, followed by an exact owner-reviewed and confirmed
+cleanup plan. Do not remove the resource blocks or protection as a shortcut.
+Never apply a plan that proposes unexpected deletes or replacements.
 
 ## Prerequisites for a live plan
 
@@ -31,6 +39,9 @@ affecting `governance` or `management`.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,
   and `log_analytics_workspace_id` in HCP Terraform only (never in Git). Keep
   `auto-apply: false` and `speculative-enabled: false`.
+- Set `enable_workload_smoke = true` only for an approved test, and review the
+  exact HCP plan before the owner confirms any apply. The default creates no
+  smoke resources.
 
 ## Acceptance checks
 
