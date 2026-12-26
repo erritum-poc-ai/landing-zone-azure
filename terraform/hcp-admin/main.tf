@@ -58,7 +58,8 @@ variable "projects" {
 variable "teams" {
   description = "Map of HCP Terraform teams keyed by team name."
   type = map(object({
-    visibility = optional(string, "secret")
+    visibility                    = optional(string, "secret")
+    allow_member_token_management = optional(bool, false)
   }))
   default  = {}
   nullable = false
@@ -85,6 +86,8 @@ variable "workspaces" {
     file_triggers_enabled = optional(bool, true)
     working_directory     = optional(string, "")
     trigger_prefixes      = optional(list(string), [])
+    trigger_patterns      = optional(list(string), [])
+    force_delete          = optional(bool, null)
     vcs_repo = optional(object({
       identifier = string
       branch     = optional(string, "main")
@@ -101,9 +104,10 @@ variable "workspaces" {
       can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", w.terraform_version)) &&
       contains(["remote", "local", "agent"], w.execution_mode) &&
       w.auto_apply == false &&
+      (length(w.trigger_prefixes) == 0 || length(w.trigger_patterns) == 0) &&
       (w.vcs_repo == null || can(regex("^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", w.vcs_repo.identifier)))
     ])
-    error_message = "Each workspace needs a valid name, a declared project_key, pinned X.Y.Z terraform_version, valid execution_mode, auto_apply = false, and valid owner/repo vcs_repo.identifier when VCS-connected."
+    error_message = "Each workspace needs a valid name, a declared project_key, pinned X.Y.Z terraform_version, valid execution_mode, auto_apply = false, at most one of trigger_prefixes or trigger_patterns, and valid owner/repo vcs_repo.identifier when VCS-connected."
   }
 }
 
@@ -167,9 +171,10 @@ resource "tfe_project" "managed" {
 resource "tfe_team" "managed" {
   for_each = var.teams
 
-  organization = var.organization
-  name         = each.key
-  visibility   = each.value.visibility
+  organization                  = var.organization
+  name                          = each.key
+  visibility                    = each.value.visibility
+  allow_member_token_management = each.value.allow_member_token_management
 
   lifecycle {
     prevent_destroy = true
@@ -188,14 +193,17 @@ resource "tfe_workspace" "managed" {
   queue_all_runs        = each.value.queue_all_runs
   file_triggers_enabled = each.value.file_triggers_enabled
   working_directory     = each.value.working_directory
-  trigger_prefixes      = each.value.trigger_prefixes
+  trigger_prefixes      = length(each.value.trigger_prefixes) > 0 ? each.value.trigger_prefixes : null
+  trigger_patterns      = length(each.value.trigger_patterns) > 0 ? each.value.trigger_patterns : null
+  force_delete          = each.value.force_delete
 
   dynamic "vcs_repo" {
     for_each = each.value.vcs_repo == null ? [] : [each.value.vcs_repo]
     content {
-      identifier                 = vcs_repo.value.identifier
-      branch                     = vcs_repo.value.branch
-      github_app_installation_id = var.github_app_installation_id
+      identifier = vcs_repo.value.identifier
+      branch     = vcs_repo.value.branch
+      # Keep variable sensitive in HCP while avoiding sensitivity-only diffs on import.
+      github_app_installation_id = nonsensitive(var.github_app_installation_id)
     }
   }
 

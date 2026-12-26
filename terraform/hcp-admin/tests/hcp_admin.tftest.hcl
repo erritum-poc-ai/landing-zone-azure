@@ -158,3 +158,22 @@ run "reject_secret_named_non_sensitive_variable" {
 
   expect_failures = [var.non_sensitive_variables]
 }
+
+run "reject_both_trigger_prefixes_and_patterns" {
+  command = plan
+
+  variables {
+    projects = {
+      platform-pilot = {}
+    }
+    workspaces = {
+      both-triggers = {
+        project_key      = "platform-pilot"
+        trigger_prefixes = ["infra/dev"]
+        trigger_patterns = ["infra/dev/**"]
+      }
+    }
+  }
+
+  expect_failures = [var.workspaces]
+}
