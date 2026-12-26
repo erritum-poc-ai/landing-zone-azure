@@ -20,6 +20,7 @@ Current live inventory (all Terraform `1.17.3`, `execution_mode = remote`,
 | `pucca-avatar-studio` | `infra/dev` | `pucca-avatar-studio` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = []` |
 | `stock-compare-dev` | `infra/dev` | `stock-compare` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/dev]` |
 | `abs-explorer-staging` | `infra/staging` | `abs-explorer` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/staging]` |
+| `abs-explorer-prod` | `infra/prod` | `abs-explorer` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/prod]` |
 
 ## Private-input template (apply in HCP, never commit)
 
@@ -83,6 +84,12 @@ Set these as sensitive HCP workspace variables in the `hcp-admin` workspace
     project_key       = "azure-pilot"
     working_directory = "infra/staging"
     trigger_prefixes  = ["infra/staging"]
+    vcs_repo = { identifier = "erritum-poc-ai/abs-explorer", branch = "main" }
+  }
+  abs-explorer-prod = {
+    project_key       = "azure-pilot"
+    working_directory = "infra/prod"
+    trigger_prefixes  = ["infra/prod"]
     vcs_repo = { identifier = "erritum-poc-ai/abs-explorer", branch = "main" }
   }
 }
