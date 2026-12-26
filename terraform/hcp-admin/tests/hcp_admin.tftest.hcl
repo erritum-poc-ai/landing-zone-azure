@@ -177,3 +177,91 @@ run "reject_both_trigger_prefixes_and_patterns" {
 
   expect_failures = [var.workspaces]
 }
+
+run "wires_variable_driven_import_blocks" {
+  command = plan
+
+  variables {
+    organization               = "example-org"
+    github_app_installation_id = "ghain-Example123456"
+    projects = {
+      platform-pilot = {}
+    }
+    teams = {
+      backup-readonly = {
+        visibility                    = "secret"
+        allow_member_token_management = false
+      }
+    }
+    workspaces = {
+      example-ws = {
+        project_key       = "platform-pilot"
+        working_directory = "terraform/example"
+        trigger_patterns  = ["terraform/example/**"]
+      }
+    }
+    team_project_access = {
+      backup-read = {
+        team_key    = "backup-readonly"
+        project_key = "platform-pilot"
+        access      = "read"
+      }
+    }
+    import_project_ids = {
+      platform-pilot = "prj-Example123456"
+    }
+    import_team_ids = {
+      backup-readonly = "team-Example123456"
+    }
+    import_team_project_access_ids = {
+      backup-read = "tprj-Example123456"
+    }
+    import_workspace_ids = {
+      example-ws = "ws-Example123456"
+    }
+  }
+
+  override_resource {
+    target = tfe_project.managed["platform-pilot"]
+  }
+
+  override_resource {
+    target = tfe_team.managed["backup-readonly"]
+  }
+
+  override_resource {
+    target = tfe_team_project_access.managed["backup-read"]
+  }
+
+  override_resource {
+    target = tfe_workspace.managed["example-ws"]
+  }
+
+  override_resource {
+    target = tfe_workspace_settings.managed["example-ws"]
+  }
+
+  assert {
+    condition = (
+      length(output.project_keys) == 1 &&
+      length(output.team_keys) == 1 &&
+      length(output.workspace_keys) == 1
+    )
+    error_message = "Variable-driven import blocks must plan cleanly when all IDs match declared keys."
+  }
+}
+
+run "reject_invalid_import_id_format" {
+  command = plan
+
+  variables {
+    projects = {
+      platform-pilot = {}
+    }
+    import_project_ids = {
+      platform-pilot = "invalid-id"
+    }
+  }
+
+  expect_failures = [var.import_project_ids]
+}
