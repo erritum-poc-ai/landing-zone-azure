@@ -23,5 +23,5 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `stock-compare` | `dev` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-stock-compare-dev-aue` | `stock-compare-dev` |
 | `abs-explorer` | `staging` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-staging-aue` | `abs-explorer-staging` |
-| `abs-explorer` | `prod` | `planned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-prod-aue` | `abs-explorer-prod` |
+| `abs-explorer` | `prod` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-prod-aue` | `abs-explorer-prod` |
 | `pucca-avatar-studio` | `dev` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-pucca-avatar-studio-dev-aue` | `pucca-avatar-studio` |
