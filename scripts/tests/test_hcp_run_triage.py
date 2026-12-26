@@ -106,3 +106,24 @@ class RunTriageTest(unittest.TestCase):
             result = triage.main(['--organization', 'org', '--workspace', 'smoke', '--token-file', 'private'])
         self.assertEqual(result, 2)
         self.assertNotIn('secret', err.getvalue())
+
+    def test_discover_project_workspaces_paginates_and_sorts(self):
+        class PagedHcp:
+            def pages(self, path):
+                if '/projects?' in path:
+                    yield {'id': 'prj-abc123', 'attributes': {'name': 'pilot'}}
+                elif 'filter%5Bproject%5D%5Bid%5D=prj-abc123' in path:
+                    yield {'id': 'ws-2', 'attributes': {'name': 'beta'}}
+                    yield {'id': 'ws-1', 'attributes': {'name': 'alpha'}}
+        self.assertEqual(triage.discover_project_workspaces(PagedHcp(), 'org', 'pilot'), ['alpha', 'beta'])
+
+    def test_discover_project_workspaces_fails_when_missing_or_empty(self):
+        class EmptyHcp:
+            def pages(self, path):
+                if '/projects?' in path:
+                    yield {'id': 'prj-abc123', 'attributes': {'name': 'pilot'}}
+                return
+        with self.assertRaises(triage.Unknown):
+            triage.discover_project_workspaces(EmptyHcp(), 'org', 'missing')
+        with self.assertRaises(triage.Unknown):
+            triage.discover_project_workspaces(EmptyHcp(), 'org', 'pilot')

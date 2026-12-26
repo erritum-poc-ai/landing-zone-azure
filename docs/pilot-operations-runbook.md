@@ -37,16 +37,22 @@ duplicated:
 
 1. Record the offboarding plan in the private operations journal before making
    changes.
-2. Confirm no required platform resources, active backup containers, or
+2. Run the read-only pre-offboarding check against the workload workspace:
+   ```console
+   python scripts/offboard_preflight.py --organization <org> --workspace <workspace> --token-file <private-token-file>
+   ```
+   Confirm the workspace is unlocked, `auto-apply` is off, no active or errored
+   run is present, and review the managed resource count.
+3. Confirm no required platform resources, active backup containers, or
    long-lived audit dependencies remain in the subscription.
-3. Decommission workload resources through a reviewed Terraform plan (never a
+4. Decommission workload resources through a reviewed Terraform plan (never a
    blanket `terraform destroy` on shared platform roots).
-4. Review retained logs and immutability locks (for example, the backup storage
+5. Review retained logs and immutability locks (for example, the backup storage
    account's locked 90-day policy cannot be shortened or removed until versions
    expire).
-5. Remove workspace-scoped Entra OIDC identities, custom roles, and role
+6. Remove workspace-scoped Entra OIDC identities, custom roles, and role
    assignments that are no longer used.
-6. Only after reviewing inherited policies and RBAC, move the subscription out
+7. Only after reviewing inherited policies and RBAC, move the subscription out
    of its management group via a reviewed `terraform/governance/` PR and update
    the private operations journal.
 
@@ -99,10 +105,11 @@ not authorize an apply, data deletion, or subscription cancellation.
 ## Read-only HCP run triage
 
 Use `scripts/hcp_run_triage.py` with an existing read-only HCP token file to
-check one workspace without queuing or modifying runs:
+check one workspace (`--workspace`) or auto-discover every visible workspace in
+an HCP project (`--project`) without queuing or modifying runs:
 
 ```console
-python scripts/hcp_run_triage.py --organization <org> --workspace <workspace> --token-file <private-token-file>
+python scripts/hcp_run_triage.py --organization <org> --project <project> --token-file <private-token-file>
 ```
 
 The script reports the lock, auto-apply setting, current run status, and, when
