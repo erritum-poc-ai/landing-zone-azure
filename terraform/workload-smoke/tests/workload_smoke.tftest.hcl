@@ -55,7 +55,10 @@ run "build_private_storage_smoke" {
       azapi_resource.workload_rg[0].location == "australiaeast" &&
       azapi_resource.workload_rg[0].tags["environment"] == "pilot" &&
       azapi_resource.workload_rg[0].tags["cost-centre"] == "azure-pilot" &&
-      azapi_resource.workload_rg[0].tags["data-classification"] == "internal"
+      azapi_resource.workload_rg[0].tags["data-classification"] == "internal" &&
+      azapi_resource.workload_rg[0].tags["org"] == "erritum-poc-ai" &&
+      azapi_resource.workload_rg[0].tags["repo"] == "landing-zone-azure" &&
+      azapi_resource.workload_rg[0].tags["managed-by"] == "terraform"
     )
     error_message = "Workload smoke resource group must be in australiaeast with required pilot tags."
   }
