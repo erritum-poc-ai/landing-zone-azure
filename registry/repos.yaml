@@ -50,7 +50,7 @@ repos:
     primary_region: "australiaeast"
     environments:
       - name: "staging"
-        onboarding_stage: "planned"
+        onboarding_stage: "provisioned"
         subscription_alias: "REPLACE_ME_SUBSCRIPTION_ALIAS"
         subscription_id: "REPLACE_ME_SUBSCRIPTION_ID"
         resource_group: "rg-abs-explorer-staging-aue"
