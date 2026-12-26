@@ -39,6 +39,14 @@ override_resource {
   }
 }
 
+override_resource {
+  override_during = plan
+  target          = azapi_resource.workload_group["lz-prod"]
+  values = {
+    id = "/providers/Microsoft.Management/managementGroups/lz-prod"
+  }
+}
+
 run "build_the_pilot_hierarchy" {
   command = plan
 
@@ -207,4 +215,43 @@ run "reject_shared_backup_subscription" {
   }
 
   expect_failures = [var.backup_subscription_id]
+}
+
+run "place_prod_subscription_under_lz_prod" {
+  command = plan
+
+  variables {
+    prod_subscription_id = "00000000-0000-0000-0000-000000000004"
+  }
+
+  assert {
+    condition = (
+      length(azapi_resource.prod_subscription_placement) == 1 &&
+      azapi_resource.prod_subscription_placement[0].type == "Microsoft.Management/managementGroups/subscriptions@2023-04-01" &&
+      azapi_resource.prod_subscription_placement[0].parent_id == azapi_resource.workload_group["lz-prod"].id &&
+      azapi_resource.prod_subscription_placement[0].name == var.prod_subscription_id
+    )
+    error_message = "The dedicated prod subscription must be placed directly under lz-prod."
+  }
+}
+
+run "reject_shared_prod_with_pilot_subscription" {
+  command = plan
+
+  variables {
+    prod_subscription_id = "00000000-0000-0000-0000-000000000002"
+  }
+
+  expect_failures = [var.prod_subscription_id]
+}
+
+run "reject_shared_prod_with_backup_subscription" {
+  command = plan
+
+  variables {
+    backup_subscription_id = "00000000-0000-0000-0000-000000000003"
+    prod_subscription_id   = "00000000-0000-0000-0000-000000000003"
+  }
+
+  expect_failures = [var.prod_subscription_id]
 }
