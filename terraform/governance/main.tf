@@ -50,6 +50,28 @@ variable "backup_subscription_id" {
   }
 }
 
+variable "prod_subscription_id" {
+  description = "Optional dedicated production subscription UUID to place under lz-prod. Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  default     = null
+
+  validation {
+    condition     = var.prod_subscription_id == null || can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.prod_subscription_id))
+    error_message = "prod_subscription_id must be an Azure subscription UUID when set."
+  }
+
+  validation {
+    condition     = var.prod_subscription_id == null || lower(var.prod_subscription_id) != lower(var.subscription_id)
+    error_message = "prod_subscription_id must be separate from the pilot subscription_id."
+  }
+
+  validation {
+    condition     = var.prod_subscription_id == null || var.backup_subscription_id == null || lower(var.prod_subscription_id) != lower(var.backup_subscription_id)
+    error_message = "prod_subscription_id must be separate from backup_subscription_id."
+  }
+}
+
 provider "azapi" {
   tenant_id                  = var.tenant_id
   subscription_id            = var.subscription_id
@@ -157,6 +179,18 @@ resource "azapi_resource" "backup_subscription_placement" {
   type      = "Microsoft.Management/managementGroups/subscriptions@2023-04-01"
   name      = nonsensitive(var.backup_subscription_id)
   parent_id = azapi_resource.branch["lz-platform"].id
+  body      = {}
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azapi_resource" "prod_subscription_placement" {
+  count     = var.prod_subscription_id == null ? 0 : 1
+  type      = "Microsoft.Management/managementGroups/subscriptions@2023-04-01"
+  name      = nonsensitive(var.prod_subscription_id)
+  parent_id = azapi_resource.workload_group["lz-prod"].id
   body      = {}
 
   lifecycle {
