@@ -189,43 +189,43 @@ resource "azapi_resource" "pilot_extended_audit_assignment" {
   }
 }
 
-# Shared Audit-first baseline policies at lz-landing-zones so lz-nonprod and
-# lz-prod inherit guardrails immediately without disturbing lz-pilot's existing
-# Deny assignments (ADR-0003 / ADR-0006). Every assignment name is <= 24 chars.
+# Shared baseline policies at lz-landing-zones promoted in-place from Audit to
+# Deny (keeping resource keys and ARM assignment names unchanged to preserve
+# compliance history and avoid recreates). Every assignment name is <= 24 chars.
 locals {
   landing_zones_audit_policies = {
     "lz-land-location" = {
-      display_name    = "Landing zones: audit resources outside Australia East"
+      display_name    = "Landing zones: deny resources outside Australia East"
       assignment_name = "lz-land-location"
       mode            = local.pilot_audit_policies["lz-audit-location"].mode
       rule            = local.pilot_audit_policies["lz-audit-location"].rule
     }
     "lz-land-resource-tags" = {
-      display_name    = "Landing zones: audit missing or empty resource tags"
+      display_name    = "Landing zones: deny missing or empty resource tags"
       assignment_name = "lz-land-res-tags"
       mode            = local.pilot_audit_policies["lz-audit-resource-tags"].mode
       rule            = local.pilot_audit_policies["lz-audit-resource-tags"].rule
     }
     "lz-land-rg-tags" = {
-      display_name    = "Landing zones: audit missing or empty resource group tags"
+      display_name    = "Landing zones: deny missing or empty resource group tags"
       assignment_name = "lz-land-rg-tags"
       mode            = local.pilot_audit_policies["lz-audit-rg-tags"].mode
       rule            = local.pilot_audit_policies["lz-audit-rg-tags"].rule
     }
     "lz-land-storage-public" = {
-      display_name    = "Landing zones: audit storage accounts without explicit private settings"
+      display_name    = "Landing zones: deny storage accounts without explicit private settings"
       assignment_name = "lz-land-storage-pub"
       mode            = local.pilot_audit_policies["lz-audit-storage-public"].mode
       rule            = local.pilot_audit_policies["lz-audit-storage-public"].rule
     }
     "lz-land-ext-resource-tags" = {
-      display_name    = "Landing zones: audit missing or empty extended resource tags"
+      display_name    = "Landing zones: deny missing or empty extended resource tags"
       assignment_name = "lz-land-ext-res-tags"
       mode            = local.pilot_extended_audit_policies["lz-audit-extended-resource-tags"].mode
       rule            = local.pilot_extended_audit_policies["lz-audit-extended-resource-tags"].rule
     }
     "lz-land-ext-rg-tags" = {
-      display_name    = "Landing zones: audit missing or empty extended resource group tags"
+      display_name    = "Landing zones: deny missing or empty extended resource group tags"
       assignment_name = "lz-land-ext-rg-tags"
       mode            = local.pilot_extended_audit_policies["lz-audit-extended-rg-tags"].mode
       rule            = local.pilot_extended_audit_policies["lz-audit-extended-rg-tags"].rule
@@ -246,7 +246,7 @@ resource "azapi_resource" "landing_zones_audit_definition" {
       mode        = each.value.mode
       policyRule = {
         if   = each.value.rule
-        then = { effect = "audit" }
+        then = { effect = "deny" }
       }
     }
   }

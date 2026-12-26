@@ -149,7 +149,7 @@ run "pilot_policy_enforces_all_verified_rules" {
       alltrue([
         for key, definition in azapi_resource.landing_zones_audit_definition :
         definition.parent_id == azapi_resource.branch["lz-landing-zones"].id &&
-        definition.body.properties.policyRule.then.effect == "audit" &&
+        definition.body.properties.policyRule.then.effect == "deny" &&
         azapi_resource.landing_zones_audit_assignment[key].parent_id == azapi_resource.branch["lz-landing-zones"].id &&
         length(azapi_resource.landing_zones_audit_assignment[key].name) <= 24 &&
         azapi_resource.landing_zones_audit_assignment[key].body.properties.enforcementMode == "Default" &&
@@ -157,7 +157,7 @@ run "pilot_policy_enforces_all_verified_rules" {
         !can(azapi_resource.landing_zones_audit_assignment[key].body.identity)
       ])
     )
-    error_message = "Shared baseline policies at lz-landing-zones must stay in Audit/Default mode with assignment names <= 24 chars and no remediation identity."
+    error_message = "Shared baseline policies at lz-landing-zones must enforce Deny/Default with assignment names <= 24 chars and no remediation identity."
   }
 }
 
