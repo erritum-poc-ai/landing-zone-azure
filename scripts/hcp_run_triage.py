@@ -47,6 +47,63 @@ class Hcp:
             raise Unknown("HCP metadata unavailable") from error
 
 
+    def get_page(self, path_or_url):
+        url = path_or_url if path_or_url.startswith(API) else API + path_or_url
+        if not url.startswith(API + "/"):
+            raise Unknown("Disallowed HCP pagination URL")
+        request = urllib.request.Request(
+            url,
+            headers={"Authorization": "Bearer " + self.token, "Accept": "application/vnd.api+json"},
+            method="GET",
+        )
+        try:
+            with self.opener.open(request, timeout=30) as response:
+                return json.load(response)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise Unknown("HCP metadata unavailable") from error
+
+    def pages(self, path):
+        url = path
+        seen = set()
+        while url:
+            if url in seen:
+                raise Unknown("HCP pagination cycle detected")
+            seen.add(url)
+            page = self.get_page(url)
+            data = page.get("data")
+            if not isinstance(data, list):
+                raise Unknown("HCP page payload invalid")
+            yield from data
+            next_link = (page.get("links") or {}).get("next")
+            url = next_link if isinstance(next_link, str) and next_link else None
+
+
+def discover_project_workspaces(client, org, project_name):
+    """Return sorted workspace names in an HCP project; fail closed if missing or empty."""
+    if not NAME.fullmatch(org) or not NAME.fullmatch(project_name):
+        raise Unknown("Invalid organization or project name")
+    org_q = urllib.parse.quote(org, safe="")
+    proj_query = urllib.parse.urlencode({"filter[names]": project_name, "page[size]": 100})
+    project_id = None
+    for project in client.pages(f"/organizations/{org_q}/projects?{proj_query}"):
+        attrs = project.get("attributes") or {}
+        if attrs.get("name") == project_name:
+            project_id = project.get("id")
+            break
+    if not isinstance(project_id, str) or not re.fullmatch(r"^prj-[A-Za-z0-9]+$", project_id):
+        raise Unknown("HCP project not found or invalid project ID")
+    ws_query = urllib.parse.urlencode({"filter[project][id]": project_id, "page[size]": 100})
+    names = []
+    for ws in client.pages(f"/organizations/{org_q}/workspaces?{ws_query}"):
+        name = (ws.get("attributes") or {}).get("name")
+        if not isinstance(name, str) or not NAME.fullmatch(name):
+            raise Unknown("Invalid workspace name in project listing")
+        names.append(name)
+    if not names:
+        raise Unknown("No visible workspaces found in HCP project")
+    return sorted(set(names))
+
+
 def related(obj, key):
     relationships = obj.get("relationships")
     if not isinstance(relationships, dict) or key not in relationships:
@@ -120,20 +177,43 @@ def inspect(client, org, workspace):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--organization", required=True)
-    parser.add_argument("--workspace", required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--workspace")
+    target.add_argument("--project", help="Auto-discover and triage all visible workspaces in this HCP project")
     parser.add_argument("--token-file", required=True, type=Path, help="Local read-only HCP team token file; never pass the token itself")
     args = parser.parse_args(argv)
     try:
         token = args.token_file.read_text(encoding="utf-8").strip()
         if not token:
             raise Unknown("Token file is empty")
-        lines, alert = inspect(Hcp(token), args.organization, args.workspace)
+        client = Hcp(token)
+        if args.workspace:
+            lines, alert = inspect(client, args.organization, args.workspace)
+            for line in lines:
+                print(line)
+            return 1 if alert else 0
+
+        workspaces = discover_project_workspaces(client, args.organization, args.project)
+        any_alert = False
+        any_unknown = False
+        for name in workspaces:
+            print(f"=== {name} ===")
+            try:
+                lines, alert = inspect(client, args.organization, name)
+            except (OSError, Unknown, ValueError, TypeError):
+                print("UNKNOWN: workspace inspection failed; check access and retry.")
+                any_unknown = True
+                continue
+            for line in lines:
+                print(line)
+            if alert:
+                any_alert = True
+        if any_unknown:
+            return 2
+        return 1 if any_alert else 0
     except (OSError, Unknown, ValueError, TypeError):
         print("UNKNOWN: workspace inspection failed; check access and retry.", file=sys.stderr)
         return 2
-    for line in lines:
-        print(line)
-    return 1 if alert else 0
 
 
 if __name__ == "__main__":
