@@ -1,0 +1,252 @@
+terraform {
+  required_version = ">= 1.17, < 2.0"
+
+  required_providers {
+    tfe = {
+      source  = "hashicorp/tfe"
+      version = "0.84.0"
+    }
+  }
+}
+
+# Authentication is supplied via a sensitive HCP Terraform workspace environment
+# variable `TFE_TOKEN` (short-lived/rotated admin token scoped to the org).
+# Never commit HCP Terraform tokens or private repository names to Git.
+provider "tfe" {}
+
+variable "organization" {
+  description = "HCP Terraform organization name."
+  type        = string
+  default     = "erritum-poc-ai"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$", var.organization))
+    error_message = "organization must be a valid HCP Terraform organization name."
+  }
+}
+
+variable "github_app_installation_id" {
+  description = "HCP Terraform GitHub App installation ID (ghain-...) for VCS-connected workspaces. Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.github_app_installation_id == "" || can(regex("^ghain-[A-Za-z0-9]+$", var.github_app_installation_id))
+    error_message = "github_app_installation_id must be empty or match 'ghain-<id>'."
+  }
+}
+
+variable "projects" {
+  description = "Map of HCP Terraform projects keyed by project name."
+  type = map(object({
+    description = optional(string, "")
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = alltrue([
+      for k in keys(var.projects) : can(regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$", k))
+    ])
+    error_message = "Each project key must be a valid HCP Terraform project name."
+  }
+}
+
+variable "teams" {
+  description = "Map of HCP Terraform teams keyed by team name."
+  type = map(object({
+    visibility = optional(string, "secret")
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = alltrue([
+      for k, t in var.teams :
+      can(regex("^[a-zA-Z0-9][a-zA-Z0-9 _-]*$", k)) &&
+      contains(["secret", "organization"], t.visibility)
+    ])
+    error_message = "Each team needs a valid name and visibility ('secret' or 'organization')."
+  }
+}
+
+variable "workspaces" {
+  description = "Map of HCP Terraform workspaces keyed by workspace name. Keep private repository names out of public Git; supply live inventory via private HCP variables."
+  type = map(object({
+    project_key           = string
+    terraform_version     = optional(string, "1.17.3")
+    execution_mode        = optional(string, "remote")
+    auto_apply            = optional(bool, false)
+    speculative_enabled   = optional(bool, false)
+    queue_all_runs        = optional(bool, false)
+    file_triggers_enabled = optional(bool, true)
+    working_directory     = optional(string, "")
+    trigger_prefixes      = optional(list(string), [])
+    vcs_repo = optional(object({
+      identifier = string
+      branch     = optional(string, "main")
+    }), null)
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = alltrue([
+      for k, w in var.workspaces :
+      can(regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$", k)) &&
+      contains(keys(var.projects), w.project_key) &&
+      can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", w.terraform_version)) &&
+      contains(["remote", "local", "agent"], w.execution_mode) &&
+      w.auto_apply == false &&
+      (w.vcs_repo == null || can(regex("^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", w.vcs_repo.identifier)))
+    ])
+    error_message = "Each workspace needs a valid name, a declared project_key, pinned X.Y.Z terraform_version, valid execution_mode, auto_apply = false, and valid owner/repo vcs_repo.identifier when VCS-connected."
+  }
+}
+
+variable "team_project_access" {
+  description = "Map of HCP team-to-project access grants keyed by slug."
+  type = map(object({
+    team_key    = string
+    project_key = string
+    access      = string
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = alltrue([
+      for _, g in var.team_project_access :
+      contains(keys(var.teams), g.team_key) &&
+      contains(keys(var.projects), g.project_key) &&
+      contains(["read", "write", "maintain", "admin"], g.access)
+    ])
+    error_message = "Each team_project_access entry must reference declared team_key and project_key with access in read|write|maintain|admin."
+  }
+}
+
+variable "non_sensitive_variables" {
+  description = "Non-secret workspace variables managed as code. Never supply tokens, passwords, or private IDs here; manage secrets out-of-band in HCP."
+  type = map(object({
+    workspace_key = string
+    key           = string
+    value         = string
+    category      = optional(string, "terraform")
+    hcl           = optional(bool, false)
+    description   = optional(string, "")
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = alltrue([
+      for _, v in var.non_sensitive_variables :
+      contains(keys(var.workspaces), v.workspace_key) &&
+      contains(["terraform", "env"], v.category) &&
+      !can(regex("(?i)(token|secret|password|passwd|private_key|api_key|credential)", v.key))
+    ])
+    error_message = "Each non_sensitive_variables entry must reference a declared workspace_key, use category terraform|env, and must not name a secret/token/password/credential."
+  }
+}
+
+resource "tfe_project" "managed" {
+  for_each = var.projects
+
+  organization = var.organization
+  name         = each.key
+  description  = each.value.description
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "tfe_team" "managed" {
+  for_each = var.teams
+
+  organization = var.organization
+  name         = each.key
+  visibility   = each.value.visibility
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "tfe_workspace" "managed" {
+  for_each = var.workspaces
+
+  organization          = var.organization
+  project_id            = tfe_project.managed[each.value.project_key].id
+  name                  = each.key
+  terraform_version     = each.value.terraform_version
+  auto_apply            = each.value.auto_apply
+  speculative_enabled   = each.value.speculative_enabled
+  queue_all_runs        = each.value.queue_all_runs
+  file_triggers_enabled = each.value.file_triggers_enabled
+  working_directory     = each.value.working_directory
+  trigger_prefixes      = each.value.trigger_prefixes
+
+  dynamic "vcs_repo" {
+    for_each = each.value.vcs_repo == null ? [] : [each.value.vcs_repo]
+    content {
+      identifier                 = vcs_repo.value.identifier
+      branch                     = vcs_repo.value.branch
+      github_app_installation_id = var.github_app_installation_id
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+
+    precondition {
+      condition     = each.value.vcs_repo == null || var.github_app_installation_id != ""
+      error_message = "github_app_installation_id must be set in HCP Terraform when any workspace has vcs_repo configured."
+    }
+  }
+}
+
+resource "tfe_workspace_settings" "managed" {
+  for_each = var.workspaces
+
+  workspace_id   = tfe_workspace.managed[each.key].id
+  execution_mode = each.value.execution_mode
+}
+
+resource "tfe_team_project_access" "managed" {
+  for_each = var.team_project_access
+
+  team_id    = tfe_team.managed[each.value.team_key].id
+  project_id = tfe_project.managed[each.value.project_key].id
+  access     = each.value.access
+}
+
+resource "tfe_variable" "non_sensitive" {
+  for_each = var.non_sensitive_variables
+
+  workspace_id = tfe_workspace.managed[each.value.workspace_key].id
+  key          = each.value.key
+  value        = each.value.value
+  category     = each.value.category
+  hcl          = each.value.hcl
+  sensitive    = false
+  description  = each.value.description
+}
+
+output "project_keys" {
+  description = "Names of HCP Terraform projects managed by this root."
+  value       = sort(keys(var.projects))
+}
+
+output "workspace_keys" {
+  description = "Names of HCP Terraform workspaces managed by this root."
+  value       = sort(keys(var.workspaces))
+}
+
+output "team_keys" {
+  description = "Names of HCP Terraform teams managed by this root."
+  value       = sort(keys(var.teams))
+}
