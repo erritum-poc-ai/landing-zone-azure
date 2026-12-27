@@ -5,7 +5,7 @@ locals {
 
   pilot_audit_policies = {
     "lz-audit-location" = {
-      display_name     = "Pilot: deny resources outside Australia East"
+      display_name     = "Pilot: deny locations outside Australia East except approved global and East Asia resources"
       mode             = "All"
       effect           = "deny"
       enforcement_mode = "Default"

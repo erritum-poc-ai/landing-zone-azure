@@ -205,12 +205,12 @@ locals {
     "Alert",
     "Policy",
     "Autoscale",
+    "ResourceHealth",
   ]
   # Azure returns every category. Listing the disabled ones (after the enabled
   # ones, in Azure's order) keeps the plan free of false changes.
   disabled_activity_log_categories = [
     "Recommendation",
-    "ResourceHealth",
   ]
   workload_budgets = var.workload_budgets != null ? var.workload_budgets : {
     pucca-avatar-studio-dev = {
@@ -316,7 +316,7 @@ resource "azapi_resource" "monthly_budget" {
           thresholdType = "Actual"
           contactEmails = var.budget_alert_emails
         }
-        forecasted_100 = {
+        forecasted_100_percent = {
           enabled       = true
           operator      = "GreaterThanOrEqualTo"
           threshold     = 100
