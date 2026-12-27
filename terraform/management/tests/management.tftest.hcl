@@ -59,13 +59,13 @@ run "build_management_baseline" {
     condition = (
       azapi_resource.activity_log_diagnostics.body.properties.workspaceId == azapi_resource.log_analytics.id &&
       [for log in azapi_resource.activity_log_diagnostics.body.properties.logs : log.category if log.enabled] == [
-        "Administrative", "Security", "ServiceHealth", "Alert", "Policy", "Autoscale",
+        "Administrative", "Security", "ServiceHealth", "Alert", "Policy", "Autoscale", "ResourceHealth",
       ] &&
       [for log in azapi_resource.activity_log_diagnostics.body.properties.logs : log.category if !log.enabled] == [
-        "Recommendation", "ResourceHealth",
+        "Recommendation",
       ]
     )
-    error_message = "Subscription Activity Log diagnostics must enable exactly the 6 baseline categories and list the other 2 as disabled."
+    error_message = "Subscription Activity Log diagnostics must include ResourceHealth and leave only Recommendation disabled."
   }
 
   assert {
@@ -74,7 +74,10 @@ run "build_management_baseline" {
       azapi_resource.monthly_budget.body.properties.timeGrain == "Monthly" &&
       azapi_resource.monthly_budget.body.properties.amount == 20 &&
       azapi_resource.monthly_budget.body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
-      length(keys(azapi_resource.monthly_budget.body.properties.notifications)) == 4
+      length(keys(azapi_resource.monthly_budget.body.properties.notifications)) == 4 &&
+      azapi_resource.monthly_budget.body.properties.notifications.forecasted_100_percent.thresholdType == "Forecasted" &&
+      azapi_resource.monthly_budget.body.properties.notifications.forecasted_100_percent.threshold == 100 &&
+      azapi_resource.monthly_budget.body.properties.notifications.forecasted_100_percent.enabled
     )
     error_message = "Monthly budget must configure Cost/Monthly with actual 50/80/100 and forecasted 100 alerts."
   }
