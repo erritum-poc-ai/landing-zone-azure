@@ -142,7 +142,7 @@ resource "azapi_resource" "pilot" {
 resource "azapi_resource" "workload_group" {
   for_each = {
     lz-nonprod = "Non-Production"
-    lz-prod    = "Production"
+    lz-prod    = "Production Workloads"
   }
 
   type      = local.management_group_type
