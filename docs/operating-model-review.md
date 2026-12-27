@@ -97,11 +97,11 @@ workspace, tags, state-backup paths, Terraform addresses, and runbooks. Some are
 historical labels; others may be live names or state keys. A text replacement
 would be unsafe.
 
-Proposed direction: use **Azure platform** for the ongoing platform/HCP project
-concept, and use **non-production**, **production**, and **platform** for
-workload and management-group scopes. Keep “pilot” only when describing the
-historical bootstrap phase. The owner must select the final HCP project name
-before any rename plan is written.
+Approved direction: use **Azure platform** for the ongoing platform/HCP project
+concept, with `azure-platform` as the target HCP project name. Use
+**non-production**, **production**, and **platform** for workload and
+management-group scopes. Keep “pilot” only when describing the historical
+bootstrap phase.
 
 Use a staged, reversible approach:
 
@@ -118,7 +118,7 @@ Use a staged, reversible approach:
 5. Move one boundary at a time with reviewed plans, state-address preservation
    or explicit imports/moved blocks, a backout window, and owner-approved apply.
 
-No naming changes are authorized by this report.
+No live identifier changes are authorized by this report.
 
 ### Subscription, resource-group, and app placement
 
@@ -129,7 +129,7 @@ infrastructure is maintained in app repositories; this repo's
 `workload-baseline` module is available but existing roots need not be migrated
 just to adopt the module.
 
-Proposed placement rules:
+Approved placement rules:
 
 | Workload | Target boundary | Decision rule |
 | --- | --- | --- |
@@ -194,23 +194,26 @@ destroyed as a shortcut.
 | P0 | Decide | Owner chooses canonical Azure platform/HCP project naming, confirms the placement rules above, and confirms that HCP remains the only apply runner. | Decisions recorded in an ADR; no live change implied. |
 | P0 | Verify current posture | Read-only inventory of subscriptions and management-group ancestry, effective policy and RBAC, HCP project/workspaces/auto-apply/VCS/path triggers, backup targets, and recent backup/alert results. | Timestamped evidence and coverage/permission limits recorded privately; public report contains no IDs or private names. |
 | P1 | CAF documentation | Replace the README's pilot-first navigation with a CAF-first overview; add a CAF design-area mapping and update stale “proposed”/“pilot” statements where repository code or approved evidence now differs. | Every CAF design area has an owner, current decision, gap, and next review; current-state facts link to source. |
-| P1 | Subscription/RG model | Write and approve an ADR for platform/nonprod/prod boundaries, app resource-group ownership, staging, sensitive workloads, and exception handling. | New app requests can be classified and placed consistently without relying on informal judgment. |
+| P1 | Subscription/RG model | Apply the accepted placement ADR to new workload requests; verify live scope and exception controls before changing existing placement. | New app requests can be classified consistently; existing resources remain unchanged until exact plans are reviewed. |
 | P1 | HCP/GitHub workflow | Document the end-to-end PR/HCP run/apply lifecycle and standard workspace trigger settings; verify branch protections and required status checks. | No duplicate apply runner; every workspace has path boundaries; auto-apply is false; exact human confirmation remains required. |
 | P2 | Automation simplification | Measure script use and duplication; consolidate shared registry utilities; prototype a public-only issue-to-PR scaffold workflow if it reduces operator steps. | Script inventory has a named owner and disposition; automation makes a reviewed PR only and cannot apply. |
-| P2 | Naming migration design | Produce an identifier dependency table and per-resource rename/replacement plan after the owner selects the target name. | Every state, OIDC, backup, policy, monitor, and compatibility dependency has a migration/backout plan. |
+| P2 | Naming migration design | Produce an identifier dependency table and per-resource rename/replacement plan for the approved target name. | Every state, OIDC, backup, policy, monitor, and compatibility dependency has a migration/backout plan. |
 | P2 | Operational acceptance | Define onboarding/offboarding acceptance gates, ownership, policy evidence, backup enrollment, restore verification, alert response, and cost review. | New environment checklist has testable evidence and does not treat static checks as live proof. |
 
 ## Owner decisions and verification still required
 
-1. What canonical name should replace “Azure pilot” in user-facing and HCP
-   project concepts? The proposal here is “Azure platform”; this is not assumed
-   to be accepted.
-2. Should low-risk development use a shared non-production subscription, or
-   should each app/environment receive its own subscription? The recommendation
-   is shared non-production only when the isolation and cost controls above are
-   demonstrated; production and sensitive workloads remain dedicated.
-3. Is staging classified as non-production for placement and access, or does a
-   workload's data/dependency profile require production-grade isolation?
+The owner approved these architecture defaults on 2026-12-27:
+
+1. Use **Azure platform** as the ongoing term and `azure-platform` as the target
+   HCP project name. This does not authorize an immediate live rename.
+2. Allow shared non-production for low-risk development only when required
+   isolation checks pass; use dedicated subscriptions by default for production
+   and confidential/restricted workloads.
+3. Decide staging and test placement per workload based on classification,
+   dependencies, exposure, recovery, and cost rather than the environment label.
+
+Still to decide:
+
 4. Who owns HCP workspace onboarding/offboarding and ongoing backup/monitor
    enrollment after app PRs merge?
 5. Which read-only checks may use GitHub Actions secrets, and which must remain
@@ -225,8 +228,8 @@ destroyed as a shortcut.
 - [x] Naming and infrastructure migrations are staged; no live changes are
       authorized.
 - [x] Roadmap priorities and unresolved owner decisions are explicit.
-- [ ] Owner reviews the proposed direction and records decisions before
-      implementation issues/PRs are opened.
+- [x] Owner reviewed and approved the naming and placement architecture
+      defaults; live migration remains separately gated.
 - [ ] Read-only live-state verification is completed privately before making
       claims about actual policy inheritance, backup coverage, run health, or
       current resource placement.

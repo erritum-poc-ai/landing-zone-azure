@@ -1,6 +1,6 @@
 # ADR-0008: Subscription and resource-group placement
 
-**Status:** Proposed; owner confirmation and live-scope verification required
+**Status:** Accepted architecture direction; live placement changes require separate approval
 **Date:** 2026-12-27
 **Issue:** [#76](https://github.com/erritum-poc-ai/landing-zone-azure/issues/76)
 
@@ -17,9 +17,9 @@ The platform also has distinct lifecycle and recovery requirements: shared
 management and backup services must not be destroyed with an application, while
 production and sensitive workloads need stronger isolation and attribution.
 
-## Proposed decision
+## Decision
 
-Use the following as the default placement model. A workload-specific exception
+The owner approved the following default placement model. A workload-specific exception
 requires an owner-reviewed rationale covering policy, access, cost, recovery,
 and operational ownership.
 
@@ -80,8 +80,11 @@ owned.
 
 ## Consequences and next gates
 
-- The owner must confirm whether shared non-production is acceptable for
-  low-risk development and how staging is classified.
+- Shared non-production is approved as the default option for low-risk
+  development when required isolation checks pass. Production and
+  confidential/restricted workloads use dedicated subscriptions by default.
+- Staging and test placement is decided per workload; an environment label
+  alone does not determine its isolation boundary.
 - Before applying the model to existing subscriptions, complete a private,
   read-only inventory of actual placement, policy, RBAC, quotas, resource
   dependencies, and backup/monitoring coverage.
