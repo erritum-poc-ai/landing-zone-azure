@@ -392,7 +392,7 @@ resource "azapi_resource" "law_daily_cap_alert" {
   body = {
     properties = {
       displayName         = "Log Analytics approaching daily cap"
-      description         = "Billable ingestion in the last 24 hours reached the warning threshold below the 0.5 GB daily cap."
+      description         = "Billable ingestion reached ${var.law_daily_cap_alert_gb} GB over the last 24 hours. Review ingestion by table before the 0.5 GB daily cap interrupts collection."
       severity            = 2
       enabled             = true
       scopes              = [azapi_resource.log_analytics.id]
