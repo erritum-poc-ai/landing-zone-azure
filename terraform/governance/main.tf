@@ -160,6 +160,28 @@ resource "azapi_resource" "workload_group" {
   }
 }
 
+# Empty siblings for the placement drill. Subscription moves are operator-led.
+resource "azapi_resource" "move_sandbox" {
+  for_each = {
+    lz-move-a = "Subscription Move Sandbox A"
+    lz-move-b = "Subscription Move Sandbox B"
+  }
+
+  type      = local.management_group_type
+  name      = each.key
+  parent_id = "/"
+  body = {
+    properties = {
+      displayName = each.value
+      details     = { parent = { id = azapi_resource.branch["lz-landing-zones"].id } }
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 resource "azapi_resource" "pilot_subscription_placement" {
   type = "Microsoft.Management/managementGroups/subscriptions@2023-04-01"
   # AzAPI imports the ARM resource name without a sensitivity mark. Match

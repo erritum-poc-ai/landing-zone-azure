@@ -1,13 +1,13 @@
 # Pilot governance: management group hierarchy and subscription placement
 
-This governance root manages the six management groups (`lz-root`,
+This governance root defines six baseline management groups (`lz-root`,
 `lz-platform`, `lz-landing-zones`, `lz-pilot`, `lz-nonprod`, `lz-prod`) and
 places the approved pilot subscription under `lz-pilot`, as defined in the
 [pilot design](../../docs/pilot-foundation-design.md) and
 [ADR-0006](../../docs/adr/0006-governance-policy-and-finops.md). It defines and
 assigns baseline Azure Policy at `lz-pilot` (all four Phase 1 rules promoted in
 place from Audit to Deny after compliance verification, plus two extended-tag
-Audit rules) and mirrors all six rules in Audit mode at `lz-landing-zones` so
+Audit rules) and defines all six shared rules in Deny mode at `lz-landing-zones` so
 `lz-nonprod` and `lz-prod` inherit guardrails before any new subscriptions are
 placed under them. Applying the `lz-landing-zones` definitions and assignments
 requires policy definition/assignment write on `lz-landing-zones` for the
@@ -20,6 +20,19 @@ Use the existing AzAPI provider pin to send an explicit parent in each
 management-group request. Each group has `prevent_destroy` while its resource
 block remains in the configuration. This guard does not replace state access
 controls, review, or an approved retirement procedure.
+
+## Subscription move sandbox
+
+`lz-move-a` and `lz-move-b` are temporary siblings under `lz-landing-zones`.
+The setup plan must create only these two groups. It neither provisions nor
+moves a subscription. Confirm inherited policies and access on both groups
+after creation, including any grants Azure gives the creator. Keep real
+subscription IDs and operator evidence in the private journal.
+
+Follow the [placement preflight](../../docs/pilot-subscription-placement.md)
+before separately approving each direction of the drill. Use only a dedicated
+empty sandbox. Verify both groups are empty before a separate cleanup PR.
+Keep protection on all baseline groups and placements.
 
 ## Prerequisites for a live plan
 
