@@ -10,7 +10,10 @@ remain in place to avoid unnecessary OIDC, backup, and resource disruption.
 
 ## Documentation and runbooks
 
-- [Operating-model review and roadmap (issue #76)](docs/operating-model-review.md)
+- **Architecture basis:** Microsoft Cloud Adoption Framework (CAF) is the primary Azure architecture and governance reference; use concise, task-oriented documentation practices where compatible.
+- [CAF-first operating-model review and roadmap](docs/operating-model-review.md)
+- [ADR-0007: Azure platform naming and migration](docs/adr/0007-azure-platform-naming.md) (proposed; no live rename authorized)
+- [ADR-0008: Subscription and resource-group placement](docs/adr/0008-subscription-and-resource-group-placement.md) (proposed; no live moves authorized)
 - [Pilot foundation design (Phase 1)](docs/pilot-foundation-design.md)
 - [Pilot bootstrap design and runbook](docs/pilot-bootstrap.md)
 - [Pilot subscription placement](docs/pilot-subscription-placement.md)

@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
   schedule:
     # Daily overnight Sydney time (16:47 UTC), staggered from the Terraform workflow.
     - cron: '47 16 * * *'

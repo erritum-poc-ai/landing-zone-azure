@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
   schedule:
     # Daily overnight Sydney time (16:17 UTC), staggered from the security workflow.
     - cron: '17 16 * * *'
