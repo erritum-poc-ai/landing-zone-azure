@@ -97,6 +97,32 @@ run "build_the_pilot_hierarchy" {
   }
 }
 
+run "sandbox_groups_are_empty_siblings" {
+  command = plan
+
+  assert {
+    condition = (
+      toset(keys(azapi_resource.move_sandbox)) == toset(["lz-move-a", "lz-move-b"]) &&
+      alltrue([
+        for key, group in azapi_resource.move_sandbox :
+        group.name == key && group.type == "Microsoft.Management/managementGroups@2023-04-01" &&
+        group.parent_id == "/" &&
+        group.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id
+      ])
+    )
+    error_message = "Both sandbox groups must be direct children of Landing Zones."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
+      length(azapi_resource.backup_subscription_placement) == 0 &&
+      length(azapi_resource.prod_subscription_placement) == 0
+    )
+    error_message = "Sandbox setup must preserve the default subscription placements."
+  }
+}
+
 run "pilot_policy_enforces_all_verified_rules" {
   command = plan
 
