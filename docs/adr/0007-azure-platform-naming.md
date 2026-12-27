@@ -1,6 +1,6 @@
 # ADR-0007: Azure platform naming and migration
 
-**Status:** Proposed; owner confirmation required before any live rename
+**Status:** Accepted architecture direction; any live rename requires separate approval
 **Date:** 2026-12-27
 **Issue:** [#76](https://github.com/erritum-poc-ai/landing-zone-azure/issues/76)
 
@@ -13,12 +13,12 @@ names, or object paths. A global text replacement or an in-place rename could
 break authentication, workspace associations, monitoring, recovery, or state
 ownership.
 
-## Proposed decision
+## Decision
 
-Use **Azure platform** as the ongoing product and architecture term. Consider
-`azure-platform` as the canonical HCP Terraform project name, subject to owner
-confirmation. Use **platform**, **non-production**, and **production** for
-ongoing management-group and workload concepts.
+Use **Azure platform** as the ongoing product and architecture term and
+`azure-platform` as the target HCP Terraform project name. Use **platform**,
+**non-production**, and **production** for ongoing management-group and
+workload concepts.
 
 Treat “pilot” as historical language for the bootstrap phase. Keep the existing
 project, management-group, app-registration, resource, workspace, and backup
@@ -62,8 +62,8 @@ This ADR does not authorize a live rename.
 
 ## Consequences and next gates
 
-- The owner must confirm the target HCP project name and whether any live
-  identifiers should change.
+- The owner approved the target terminology and project name. This does not
+  authorize renaming the live HCP project or any Azure/Entra identifiers.
 - Before a live migration, complete the private read-only dependency inventory
   and publish a separate, single-purpose implementation PR.
 - Every live action requires a separately reviewed exact plan, explicit owner
