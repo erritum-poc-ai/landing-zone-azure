@@ -8,7 +8,21 @@ initial pilot (such as the `azure-pilot` HCP project, `app-azure-pilot-` Entra
 app prefix, `lz-pilot` management group, and `log-lz-pilot-aue` workspace)
 remain in place to avoid unnecessary OIDC, backup, and resource disruption.
 
-## Documentation and runbooks
+## Azure platform operations
+
+Start with the [CAF design areas and review checklist](docs/platform-operations.md).
+The accepted target name is `azure-platform`. Existing identifiers stay in
+place until the [migration gates](docs/adr/0007-azure-platform-naming.md) pass.
+
+| Task | Start here |
+| --- | --- |
+| Place an environment | [Subscription and resource-group rules](docs/adr/0008-subscription-and-resource-group-placement.md) |
+| Onboard a workload | [Self-service onboarding](docs/self-service-onboarding.md) and [stage evidence](docs/platform-operations.md#environment-acceptance) |
+| Review a change | [GitHub and HCP run procedure](docs/platform-operations.md#review-and-apply) |
+| Investigate drift or retire an environment | [Operations runbook](docs/pilot-operations-runbook.md) |
+| Investigate a missing backup or recover state | [Backup checks](docs/platform-operations.md#backup-verification) and [restore runbook](docs/state-backup-runbook.md) |
+
+## Architecture and reference material
 
 - **Architecture basis:** Microsoft Cloud Adoption Framework (CAF) is the primary Azure architecture and governance reference; use concise, task-oriented documentation practices where compatible.
 - [CAF-first operating-model review and roadmap](docs/operating-model-review.md)
@@ -29,7 +43,8 @@ remain in place to avoid unnecessary OIDC, backup, and resource disruption.
 
 ## Terraform roots and jobs
 
-- [`terraform/governance/`](terraform/governance/): management group hierarchy (`lz-root` → `lz-platform`, `lz-landing-zones` → `lz-pilot`), subscription placements, and the 4 `lz-pilot` `Deny` policies.
+- [Governance](terraform/governance/) defines platform and workload branches, including `lz-pilot`, `lz-nonprod` and `lz-prod` under `lz-landing-zones`. [Policy definitions](terraform/governance/policy.tf) specify six shared Deny rules plus four Deny and two Audit rules at the pilot scope.
+- [HCP administration](terraform/hcp-admin/) defines projects, workspaces and access. The [workload baseline](terraform/workload-baseline/) supplies reusable environment configuration.
 - [`terraform/management/`](terraform/management/): central Log Analytics workspace (`log-lz-pilot-aue`), Activity Log diagnostics, and monthly budget alert.
 - [`terraform/state-backup/`](terraform/state-backup/): isolated backup storage (locked 90-day immutability, default-deny subnet ACL, shared keys off), Key Vault, VNet, Flex Consumption Python 3.13 function app, and 26-hour missing-backup alert.
 - [`terraform/cloudflare-shared/`](terraform/cloudflare-shared/) and [`terraform/cloudflare-apps/`](terraform/cloudflare-apps/): inert Cloudflare provider v5 scaffolds for shared zone/DNS baselines and per-app DNS/Access (no live IDs committed).
@@ -41,7 +56,7 @@ remain in place to avoid unnecessary OIDC, backup, and resource disruption.
 
 This repository is not an apply approval. GitHub Actions runs source checks,
 mocked Terraform tests, Python unit tests, and static security scans without
-Azure or HCP credentials. HCP `auto-apply` is disabled on every workspace, and
+Azure or HCP credentials. HCP workspaces must keep `auto-apply` disabled, and
 scheduled failures open a generic issue for review. Do not publish tenant or
 subscription details, credentials, variable values, state contents, plan
 output, storage account names, or private operational inventory here.

@@ -1,4 +1,4 @@
-# Azure pilot operations runbook
+# Azure platform operations runbook
 
 Concise day-two procedures for the `erritum-poc-ai` Azure landing zone
 (originally bootstrapped as a pilot; tracking
@@ -19,9 +19,10 @@ duplicated:
 1. Confirm the subscription is active, approved by the owner, and recorded in
    the private operations journal (never commit tenant or subscription IDs to
    this repository).
-2. Decide its management group (`lz-platform` for shared platform services,
-   `lz-pilot` or a dedicated child group under `lz-landing-zones` for
-   workloads).
+2. Apply [ADR-0008](adr/0008-subscription-and-resource-group-placement.md).
+   Use `lz-platform` for platform services and review the appropriate workload
+   branch under `lz-landing-zones` based on isolation and classification.
+   Retain existing pilot placements until a separate move is approved.
 3. Follow [pilot-subscription-placement.md](pilot-subscription-placement.md) to
    place it via `terraform/governance/` with a reviewed PR, temporary
    least-privilege placement grants, and owner-confirmed HCP apply.

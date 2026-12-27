@@ -189,6 +189,13 @@ destroyed as a shortcut.
 
 ## Prioritized roadmap
 
+The [platform review checklist](platform-operations.md) now covers CAF review
+roles, workspace triggers, the apply procedure and environment acceptance.
+The table below preserves the original priorities. Naming and placement
+decisions are recorded in ADRs [0007](adr/0007-azure-platform-naming.md) and
+[0008](adr/0008-subscription-and-resource-group-placement.md). Live evidence
+and changes to enforcement remain separate work.
+
 | Priority | Stage | Work | Exit criteria |
 | --- | --- | --- | --- |
 | P0 | Decide | Owner chooses canonical Azure platform/HCP project naming, confirms the placement rules above, and confirms that HCP remains the only apply runner. | Decisions recorded in an ADR; no live change implied. |
