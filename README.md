@@ -10,6 +10,7 @@ remain in place to avoid unnecessary OIDC, backup, and resource disruption.
 
 ## Documentation and runbooks
 
+- [Operating-model review and roadmap (issue #76)](docs/operating-model-review.md)
 - [Pilot foundation design (Phase 1)](docs/pilot-foundation-design.md)
 - [Pilot bootstrap design and runbook](docs/pilot-bootstrap.md)
 - [Pilot subscription placement](docs/pilot-subscription-placement.md)
