@@ -3,8 +3,9 @@
 import copy
 import importlib.util
 import json
-import subprocess
-import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from types import SimpleNamespace
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -14,6 +15,13 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "permission_preflight
 spec = importlib.util.spec_from_file_location("permission_preflight", SCRIPT)
 preflight = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(preflight)
+
+
+def run_cli(args):
+    stdout, stderr = StringIO(), StringIO()
+    with redirect_stdout(stdout), redirect_stderr(stderr):
+        status = preflight.main(args)
+    return SimpleNamespace(returncode=status, stdout=stdout.getvalue(), stderr=stderr.getvalue())
 
 
 def context(scenario):
@@ -137,17 +145,17 @@ class PermissionRegressionTests(unittest.TestCase):
             evidence = confirmed(scenario)
             context_path.write_text(json.dumps(context(scenario)), encoding="utf-8")
             path.write_text(json.dumps(evidence), encoding="utf-8")
-            command = [sys.executable, str(SCRIPT), "--scenario", scenario, "--evidence", str(path), "--context", str(context_path)]
-            ok = subprocess.run(command, capture_output=True, text=True, check=False)
+            command = ["--scenario", scenario, "--evidence", str(path), "--context", str(context_path)]
+            ok = run_cli(command)
             self.assertEqual(ok.returncode, 0)
             self.assertIn("does not establish Azure authorization", ok.stdout)
             evidence["assessments"][0]["result"] = "unknown"
             path.write_text(json.dumps(evidence), encoding="utf-8")
-            gap = subprocess.run(command, capture_output=True, text=True, check=False)
+            gap = run_cli(command)
             self.assertEqual(gap.returncode, 1)
             self.assertIn("unknown", gap.stdout)
             path.write_text('{"secret-input-should-not-appear":', encoding="utf-8")
-            invalid = subprocess.run(command, capture_output=True, text=True, check=False)
+            invalid = run_cli(command)
             self.assertEqual(invalid.returncode, 2)
             self.assertNotIn("secret-input-should-not-appear", invalid.stderr + invalid.stdout)
 
@@ -159,9 +167,8 @@ class PermissionRegressionTests(unittest.TestCase):
             context_path.write_text(json.dumps(context(scenario)), encoding="utf-8")
             raw = json.dumps(confirmed(scenario)).replace('"result": "confirmed"', '"result": "denied", "result": "confirmed"')
             path.write_text(raw, encoding="utf-8")
-            result = subprocess.run(
-                [sys.executable, str(SCRIPT), "--scenario", scenario, "--evidence", str(path), "--context", str(context_path)],
-                capture_output=True, text=True, check=False,
+            result = run_cli(
+                ["--scenario", scenario, "--evidence", str(path), "--context", str(context_path)],
             )
             self.assertEqual(result.returncode, 2)
 
