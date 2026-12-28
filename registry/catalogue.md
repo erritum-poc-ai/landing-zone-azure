@@ -26,4 +26,4 @@
 | `abs-explorer` | `staging` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-staging-aue` | `abs-explorer-staging` |
 | `abs-explorer` | `prod` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-prod-aue` | `abs-explorer-prod` |
 | `pucca-avatar-studio` | `dev` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-pucca-avatar-studio-dev-aue` | `pucca-avatar-studio` |
-| `sunset-run` | `dev` | `validated` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-sunset-run-dev-aue` | `sunset-run-dev` |
+| `sunset-run` | `dev` | `live` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-sunset-run-dev-aue` | `sunset-run-dev` |
