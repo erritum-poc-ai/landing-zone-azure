@@ -95,12 +95,12 @@ def compare(scenario, evidence, expected_context, *, now=None):
     return results
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", required=True, choices=sorted(REQUIREMENTS))
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--context", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         evidence = json.loads(args.evidence.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
         context = json.loads(args.context.read_text(encoding="utf-8"), object_pairs_hook=unique_object)

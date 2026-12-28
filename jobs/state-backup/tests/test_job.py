@@ -14,13 +14,14 @@ from http_client import Client, HttpError  # noqa: E402
 
 NOW = datetime.datetime(2026, 1, 2, 16, 30, 0, tzinfo=datetime.timezone.utc)
 STATE = json.dumps({"version": 4, "serial": 7, "lineage": "line-1", "outputs": {"x": "STATE-SECRET"}}).encode()
+VAULT_HOST = "kv.vault.azure.net"
 ENVIRONMENT = {
     "IDENTITY_ENDPOINT": "http://localhost/token",
     "IDENTITY_HEADER": "identity-header",
     "AZURE_CLIENT_ID": "client",
     "BACKUP_BLOB_ENDPOINT": "https://acct.blob.core.windows.net/",
     "BACKUP_CONTAINER": "tfstate-backups",
-    "HCP_TOKEN_SECRET_URI": "https://kv.vault.azure.net/secrets/hcp-token",
+    "HCP_TOKEN_SECRET_URI": f"https://{VAULT_HOST}/secrets/hcp-token",
     "HCP_ORGANIZATION": "org",
     "HCP_PROJECT": "azure-pilot",
     "EXPORT_SUBSCRIPTION_IDS": "sub-a,sub-b",
@@ -49,7 +50,7 @@ class FakeCloud:
         if host == "localhost":
             resource = urllib.parse.parse_qs(parts.query)["resource"][0]
             return reply({"access_token": f"mi:{urllib.parse.urlsplit(resource).hostname}"})
-        if host == "kv.vault.azure.net":
+        if host == VAULT_HOST:
             return reply({"value": "HCP-TOKEN"})
         if host == "acct.blob.core.windows.net":
             self.blobs[urllib.parse.unquote(path)] = (headers, body)
@@ -126,7 +127,7 @@ class JobTest(unittest.TestCase):
         self.assertEqual(body, STATE)
         self.assertEqual(headers["If-None-Match"], "*")
         self.assertEqual(headers["x-ms-meta-sha256"], hashlib.sha256(STATE).hexdigest())
-        self.assertEqual(headers["Content-MD5"], base64.b64encode(hashlib.md5(STATE).digest()).decode())
+        self.assertEqual(headers["Content-MD5"], base64.b64encode(hashlib.md5(STATE, usedforsecurity=False).digest()).decode())
         self.assertEqual(len(cloud.paths("runs/2026/01/02/")), 1)
         self.assertNotIn("STATE-SECRET", "\n".join(logs.output))
         self.assertNotIn("SIGNED", "\n".join(logs.output))
