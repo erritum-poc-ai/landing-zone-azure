@@ -83,6 +83,48 @@ run "build_management_baseline" {
   }
 }
 
+run "production_disabled_by_default" {
+  command = plan
+  assert {
+    condition     = length(azapi_resource.production_activity_log) == 0 && length(azapi_resource.production_budget) == 0
+    error_message = "No production resources without explicit inputs."
+  }
+}
+
+run "dedicated_production_monitoring" {
+  command = plan
+  variables {
+    production_monitoring = {
+      subscription_id = "00000000-0000-0000-0000-000000000003"
+      monthly_amount  = 15
+      start_date      = "2026-12-01"
+    }
+  }
+  assert {
+    condition = (
+      azapi_resource.production_activity_log[0].parent_id == "/subscriptions/00000000-0000-0000-0000-000000000003" &&
+      azapi_resource.production_budget[0].parent_id == azapi_resource.production_activity_log[0].parent_id &&
+      azapi_resource.production_activity_log[0].body == azapi_resource.activity_log_diagnostics.body &&
+      azapi_resource.production_budget[0].body.properties.amount == 15 &&
+      azapi_resource.production_budget[0].body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
+      azapi_resource.production_budget[0].body.properties.notifications == azapi_resource.monthly_budget.body.properties.notifications
+    )
+    error_message = "Production must use a distinct scope, central diagnostics, its own amount and the shared notification routes."
+  }
+}
+
+run "reject_shared_production_scope" {
+  command = plan
+  variables {
+    production_monitoring = {
+      subscription_id = "00000000-0000-0000-0000-000000000002"
+      monthly_amount  = 15
+      start_date      = "2026-12-01"
+    }
+  }
+  expect_failures = [var.production_monitoring]
+}
+
 run "workload_budgets_and_law_cap_alert" {
   command = plan
 

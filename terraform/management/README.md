@@ -8,7 +8,14 @@ This root implements the Phase 1 `management` layer defined in the
 - Central Log Analytics workspace `log-lz-pilot-aue` (`PerGB2018`, 90-day
   retention, 0.5 GB daily safety cap).
 - Subscription Activity Log diagnostic setting routing Administrative, Security,
-  ServiceHealth, Alert, Policy, and Autoscale logs to `log-lz-pilot-aue`.
+  ServiceHealth, Alert, Policy, Autoscale and ResourceHealth logs to `log-lz-pilot-aue`.
+- Optional dedicated production monitoring. Set `production_monitoring` as a
+  sensitive HCL input in HCP with `subscription_id`, `monthly_amount` and
+  `start_date` (first of the budget month). Confirm the subscription is
+  dedicated to the intended workload before enabling. The two resources
+  reuse the existing log destination, categories and budget email routes.
+  Verify actual log arrival and the budget after the owner-approved apply.
+  Removing this input would attempt to delete protected resources.
 - Monthly Azure Consumption budget (`budget-lz-pilot-monthly`) with actual
   50%/80%/100% and forecasted 100% email notifications.
 - Per-workload alert-only budgets via `var.workload_budgets` (defaults to
