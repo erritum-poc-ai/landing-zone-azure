@@ -18,6 +18,12 @@ This root implements the Phase 1 `management` layer defined in the
   Removing this input would attempt to delete protected resources.
 - Monthly Azure Consumption budget (`budget-lz-pilot-monthly`) with actual
   50%/80%/100% and forecasted 100% email notifications.
+- Optional Stock Compare dev Key Vault audit routing. Set the sensitive HCP
+  string `stock_compare_dev_vault_name` only after checking the vault in
+  `rg-stock-compare-dev-aue`. Review the plan for a single diagnostic setting.
+  AuditEvent logs use the existing workspace and may incur ingestion charges.
+  Verify delivery in AzureDiagnostics after normal vault activity. Removing
+  this input would attempt to delete the protected diagnostic setting.
 - Per-workload alert-only budgets via `var.workload_budgets` (defaults to
   `pucca-avatar-studio-dev` scoped to `rg-pucca-avatar-studio-dev-aue` with a
   `moved` block preserving state continuity). Target resource groups must exist

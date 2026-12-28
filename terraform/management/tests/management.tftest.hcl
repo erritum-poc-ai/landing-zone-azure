@@ -1,3 +1,35 @@
+run "vault_audit_disabled_by_default" {
+  command = plan
+  assert {
+    condition     = length(azapi_resource.stock_compare_dev_vault_audit) == 0
+    error_message = "Vault logging must be opt-in."
+  }
+}
+
+run "vault_audit_only" {
+  command = plan
+  variables {
+    stock_compare_dev_vault_name = "kv-example-dev"
+  }
+  assert {
+    condition = (
+      azapi_resource.stock_compare_dev_vault_audit[0].parent_id == "/subscriptions/${var.subscription_id}/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.KeyVault/vaults/kv-example-dev" &&
+      azapi_resource.stock_compare_dev_vault_audit[0].body.properties.workspaceId == azapi_resource.log_analytics.id &&
+      join(",", [for log in azapi_resource.stock_compare_dev_vault_audit[0].body.properties.logs : log.category if log.enabled]) == "AuditEvent" &&
+      !azapi_resource.stock_compare_dev_vault_audit[0].body.properties.metrics[0].enabled
+    )
+    error_message = "Route only dev vault audit events to the central workspace."
+  }
+}
+
+run "reject_vault_path" {
+  command = plan
+  variables {
+    stock_compare_dev_vault_name = "../another-vault"
+  }
+  expect_failures = [var.stock_compare_dev_vault_name]
+}
+
 mock_provider "azapi" {
   override_during = plan
 }
