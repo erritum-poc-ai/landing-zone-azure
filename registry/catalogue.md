@@ -23,7 +23,7 @@
 | Repo | Env | Onboarding stage | Subscription Alias | Subscription ID | Resource Group | HCP Workspace |
 | --- | --- | --- | --- | --- | --- | --- |
 | `stock-compare` | `dev` | `live` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-stock-compare-dev-aue` | `stock-compare-dev` |
-| `abs-explorer` | `staging` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-staging-aue` | `abs-explorer-staging` |
+| `abs-explorer` | `staging` | `validated` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-staging-aue` | `abs-explorer-staging` |
 | `abs-explorer` | `prod` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-abs-explorer-prod-aue` | `abs-explorer-prod` |
-| `pucca-avatar-studio` | `dev` | `provisioned` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-pucca-avatar-studio-dev-aue` | `pucca-avatar-studio` |
+| `pucca-avatar-studio` | `dev` | `validated` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-pucca-avatar-studio-dev-aue` | `pucca-avatar-studio` |
 | `sunset-run` | `dev` | `live` | `REPLACE_ME_SUBSCRIPTION_ALIAS` | `REPLACE_ME_SUBSCRIPTION_ID` | `rg-sunset-run-dev-aue` | `sunset-run-dev` |
