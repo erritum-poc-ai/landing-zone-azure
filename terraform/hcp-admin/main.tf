@@ -75,7 +75,7 @@ variable "teams" {
 }
 
 variable "workspaces" {
-  description = "Map of HCP Terraform workspaces keyed by workspace name. Keep private repository names out of public Git; supply live inventory via private HCP variables."
+  description = "Map of HCP Terraform workspaces keyed by workspace name. Keep private repository names out of public Git; supply live inventory via private HCP variables. Automatic speculative runs must remain disabled."
   type = map(object({
     project_key           = string
     terraform_version     = optional(string, "1.17.3")
@@ -104,10 +104,11 @@ variable "workspaces" {
       can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", w.terraform_version)) &&
       contains(["remote", "local", "agent"], w.execution_mode) &&
       w.auto_apply == false &&
+      w.speculative_enabled == false &&
       (length(w.trigger_prefixes) == 0 || length(w.trigger_patterns) == 0) &&
       (w.vcs_repo == null || can(regex("^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", w.vcs_repo.identifier)))
     ])
-    error_message = "Each workspace needs a valid name, a declared project_key, pinned X.Y.Z terraform_version, valid execution_mode, auto_apply = false, at most one of trigger_prefixes or trigger_patterns, and valid owner/repo vcs_repo.identifier when VCS-connected."
+    error_message = "Each workspace needs a valid name, a declared project_key, pinned X.Y.Z terraform_version, valid execution_mode, auto_apply = false, speculative_enabled = false, at most one of trigger_prefixes or trigger_patterns, and valid owner/repo vcs_repo.identifier when VCS-connected."
   }
 }
 

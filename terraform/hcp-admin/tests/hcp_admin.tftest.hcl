@@ -100,6 +100,24 @@ run "reject_auto_apply_enabled" {
   expect_failures = [var.workspaces]
 }
 
+run "reject_speculative_runs_enabled" {
+  command = plan
+
+  variables {
+    projects = {
+      platform-pilot = {}
+    }
+    workspaces = {
+      bad-workspace = {
+        project_key         = "platform-pilot"
+        speculative_enabled = true
+      }
+    }
+  }
+
+  expect_failures = [var.workspaces]
+}
+
 run "reject_unknown_project_key" {
   command = plan
 
