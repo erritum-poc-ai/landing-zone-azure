@@ -150,7 +150,17 @@ Terraform code is in Git and is not copied again.
 
 The job is a Python Azure Function on the Flex Consumption plan, joined to its
 own virtual network. Storage and Key Vault allow only that subnet, through
-service endpoints.
+service endpoints. The timer starts a fresh Python subprocess for each
+workspace and enforces a 120-second wall timeout, so the parent can
+continue after a crash or timeout within the shared ten-minute timer. Any failure
+still suppresses the run's success records.
+
+State downloads are capped at 64 MiB and streamed into an anonymous `0600`
+temporary file while SHA-256 and Content-MD5 are calculated. A bounded parser
+reads serial and lineage through a read-only mapping without constructing the
+state's JSON object graph. The same rewindable file is uploaded with an
+explicit content length, Content-MD5 and create-only precondition, then closed
+on every success or failure path.
 
 The Cloud Adoption Framework prefers private endpoints. Those cost about AUD 11 a
 month each (Australia East list price, checked 2026-12-22), and two or more

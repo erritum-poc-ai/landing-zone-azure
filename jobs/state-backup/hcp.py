@@ -38,10 +38,12 @@ class Hcp:
         query = urllib.parse.urlencode({"filter[project][id]": project_id, "page[size]": 100})
         return list(self.pages(f"/organizations/{self.organization}/workspaces?{query}"))
 
-    def download(self, url):
-        return self._client.request(
+    def download(self, url, destination):
+        """Stream a state download into a bounded, rewindable file."""
+        return self._client.request_to_file(
             "GET",
             url,
+            destination,
             self._headers,
             allowed_hosts=DOWNLOAD_HOSTS,
             max_bytes=64 * 1024 * 1024,

@@ -1,15 +1,23 @@
 import base64
 import datetime
 import hashlib
+import io
 import json
+import mmap
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 import urllib.parse
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+import backup  # noqa: E402
 import job  # noqa: E402
+import state_metadata  # noqa: E402
+import workspace_process  # noqa: E402
 from http_client import Client, HttpError  # noqa: E402
 
 NOW = datetime.datetime(2026, 1, 2, 16, 30, 0, tzinfo=datetime.timezone.utc)
@@ -36,10 +44,11 @@ def reply(document, status=200):
 class FakeCloud:
     """Answers the requests of one run and records what was sent."""
 
-    def __init__(self, workspaces=("governance", "management"), broken=(), without_state=()):
+    def __init__(self, workspaces=("governance", "management"), broken=(), without_state=(), states=None):
         self.workspaces = workspaces
         self.broken = broken
         self.without_state = without_state
+        self.states = states or {}
         self.requests = []
         self.blobs = {}
 
@@ -53,10 +62,11 @@ class FakeCloud:
         if host == VAULT_HOST:
             return reply({"value": "HCP-TOKEN"})
         if host == "acct.blob.core.windows.net":
-            self.blobs[urllib.parse.unquote(path)] = (headers, body)
+            stored = body.read() if hasattr(body, "read") else body
+            self.blobs[urllib.parse.unquote(path)] = (headers, stored)
             return 201, {}, b""
         if host == "archivist.terraform.io":
-            return 200, {}, STATE
+            return 200, {}, self.states.get(path.rsplit("/", 1)[-1], STATE)
         if host == "graph.microsoft.com":
             return self._graph(path)
         if host == "management.azure.com":
@@ -93,7 +103,8 @@ class FakeCloud:
             url = f"https://app.terraform.io/download/{name}"
             return reply({"data": {"id": f"sv-{name}", "attributes": {"serial": 7, "hosted-state-download-url": url}}})
         if path.startswith("/download/"):
-            return 302, {"Location": "https://archivist.terraform.io/v1/object/SIGNED"}, b""
+            name = path.rsplit("/", 1)[-1]
+            return 302, {"Location": f"https://archivist.terraform.io/v1/object/{name}?signature=SIGNED"}, b""
         if path.endswith("/vars"):
             return reply(
                 {"data": [{"attributes": {"key": "k", "category": "env", "sensitive": False, "value": "VALUE"}}]}
@@ -102,8 +113,17 @@ class FakeCloud:
             return 404, {}, b""
         return reply({"data": []})
 
-    def run(self):
-        job.run(ENVIRONMENT, NOW, Client(send=self.send, sleep=lambda seconds: None))
+    def send_stream(self, method, url, headers, body, sink):
+        status, response_headers, data = self.send(method, url, headers, body)
+        for offset in range(0, len(data), 7):
+            sink.write(data[offset : offset + 7])
+        return status, response_headers
+
+    def client(self):
+        return Client(send=self.send, send_stream=self.send_stream, sleep=lambda seconds: None)
+
+    def run(self, workspace_runner=backup.back_up_workspace, environment=ENVIRONMENT):
+        job.run(environment, NOW, self.client(), workspace_runner)
 
     def paths(self, prefix):
         return [path for path in self.blobs if path.startswith(f"/tfstate-backups/{prefix}")]
@@ -126,6 +146,7 @@ class JobTest(unittest.TestCase):
         headers, body = cloud.blobs[copies[0]]
         self.assertEqual(body, STATE)
         self.assertEqual(headers["If-None-Match"], "*")
+        self.assertEqual(headers["Content-Length"], str(len(STATE)))
         self.assertEqual(headers["x-ms-meta-sha256"], hashlib.sha256(STATE).hexdigest())
         self.assertEqual(headers["Content-MD5"], base64.b64encode(hashlib.md5(STATE, usedforsecurity=False).digest()).decode())
         self.assertEqual(len(cloud.paths("runs/2026/01/02/")), 1)
@@ -168,9 +189,47 @@ class JobTest(unittest.TestCase):
         self.assertEqual(len(cloud.paths("settings/")), 1)
         self.assertEqual(cloud.paths("runs/"), [])
 
+    def test_timeout_and_crash_continue_without_success_marker(self):
+        for failure in ("workspace worker timed out", "workspace worker crashed"):
+            with self.subTest(failure=failure):
+                cloud = FakeCloud()
+                attempted = []
+
+                def runner(hcp, writer, project, workspace_id, name, date, time):
+                    attempted.append(name)
+                    if name == "governance":
+                        raise workspace_process.WorkspaceProcessError(failure)
+                    return backup.back_up_workspace(hcp, writer, project, workspace_id, name, date, time)
+
+                with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(RuntimeError, "governance"):
+                    cloud.run(workspace_runner=runner)
+                self.assertEqual(attempted, ["governance", "management"])
+                self.assertEqual(len(cloud.paths("azure-pilot/management/")), 1)
+                self.assertEqual(cloud.paths("state-runs/"), [])
+                self.assertEqual(cloud.paths("runs/"), [])
+
+    def test_overdeep_state_does_not_block_later_workspaces(self):
+        depth = state_metadata.MAX_JSON_DEPTH
+        state = b'{"serial":7,"lineage":"line-1","outputs":' + b"[" * depth + b"0" + b"]" * depth + b"}"
+        cloud = FakeCloud(states={"governance": state})
+        with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(RuntimeError, "governance"):
+            cloud.run()
+        self.assertEqual(cloud.paths("azure-pilot/governance/"), [])
+        self.assertEqual(len(cloud.paths("azure-pilot/management/")), 1)
+        self.assertEqual(cloud.paths("runs/"), [])
+
     def test_no_visible_workspaces_is_a_failure(self):
         with self.assertRaisesRegex(RuntimeError, "no workspaces"):
             FakeCloud(workspaces=()).run()
+
+    def test_production_run_selects_subprocess_runner(self):
+        cloud = FakeCloud()
+        with mock.patch.object(
+            job, "SubprocessWorkspaceRunner", return_value=backup.back_up_workspace
+        ) as isolated_runner:
+            job.run(ENVIRONMENT, NOW, cloud.client())
+        isolated_runner.assert_called_once_with(ENVIRONMENT)
+        self.assertEqual(len(cloud.paths("azure-pilot/")), 2)
 
     def test_settings_export_keeps_no_values_or_unlisted_fields(self):
         cloud = FakeCloud()
@@ -215,6 +274,161 @@ class ClientTest(unittest.TestCase):
             client.request("GET", "https://app.terraform.io/x", max_bytes=5)
         self.assertEqual(str(caught.exception), "GET app.terraform.io returned response too large")
 
+    def test_streams_response_to_file_while_hashing(self):
+        def send_stream(method, url, headers, body, sink):
+            for chunk in (b'{"serial":', b'7,"lineage":"line-1"}'):
+                sink.write(chunk)
+            return 200, {}
+
+        client = Client(send_stream=send_stream, sleep=lambda seconds: None)
+        with tempfile.TemporaryFile() as destination:
+            streamed = client.request_to_file("GET", "https://app.terraform.io/state", destination, max_bytes=64)
+            data = destination.read()
+        self.assertEqual(data, b'{"serial":7,"lineage":"line-1"}')
+        self.assertEqual(streamed.size, len(data))
+        self.assertEqual(streamed.sha256, hashlib.sha256(data).hexdigest())
+        self.assertEqual(
+            streamed.content_md5,
+            base64.b64encode(hashlib.md5(data, usedforsecurity=False).digest()).decode(),
+        )
+
+    def test_stream_limit_rejects_before_extra_write(self):
+        def send_stream(method, url, headers, body, sink):
+            sink.write(b"123")
+            sink.write(b"456")
+            return 200, {}
+
+        client = Client(send_stream=send_stream, sleep=lambda seconds: None)
+        with tempfile.TemporaryFile() as destination, self.assertRaisesRegex(HttpError, "response too large"):
+            client.request_to_file("GET", "https://app.terraform.io/state", destination, max_bytes=5)
+
+    def test_stream_retry_discards_partial_response(self):
+        attempts = 0
+
+        def send_stream(method, url, headers, body, sink):
+            nonlocal attempts
+            attempts += 1
+            sink.write(b"partial" if attempts == 1 else STATE)
+            return (503 if attempts == 1 else 200), {}
+
+        client = Client(send_stream=send_stream, sleep=lambda seconds: None)
+        with tempfile.TemporaryFile() as destination:
+            streamed = client.request_to_file("GET", "https://app.terraform.io/state", destination)
+            self.assertEqual(destination.read(), STATE)
+        self.assertEqual(streamed.sha256, hashlib.sha256(STATE).hexdigest())
+
+    def test_rewinds_file_upload_for_retry(self):
+        uploads = []
+
+        def send(method, url, headers, body):
+            uploads.append(body.read())
+            return (503 if len(uploads) == 1 else 201), {}, b""
+
+        client = Client(send=send, sleep=lambda seconds: None)
+        self.assertEqual(client.request("PUT", "https://acct.blob.core.windows.net/state", body=io.BytesIO(STATE)), b"")
+        self.assertEqual(uploads, [STATE, STATE])
+
+
+class StateMetadataTest(unittest.TestCase):
+    def test_extracts_metadata_without_deserializing_state_values(self):
+        state = (
+            b'{"\\u0073erial":7,"lineage":"line-1","resources":['
+            + b'{"values":[0,1,2]},' * 1000
+            + b"{}]}"
+        )
+        loads = json.loads
+
+        def bounded_loads(token):
+            self.assertLessEqual(len(token), state_metadata.MAX_METADATA_TOKEN_BYTES)
+            return loads(token)
+
+        with mock.patch.object(state_metadata.json, "loads", side_effect=bounded_loads) as decode:
+            self.assertEqual(state_metadata.read_state_metadata(state), (7, "line-1"))
+        self.assertEqual(decode.call_count, 2)
+
+    def test_rejects_oversized_metadata_tokens(self):
+        state = b'{"serial":7,"lineage":"' + b"x" * state_metadata.MAX_METADATA_TOKEN_BYTES + b'"}'
+        with self.assertRaisesRegex(ValueError, "metadata exceeds"):
+            state_metadata.read_state_metadata(state)
+
+    def test_rejects_control_characters_in_blob_metadata(self):
+        with self.assertRaisesRegex(ValueError, "invalid lineage"):
+            state_metadata.read_state_metadata(json.dumps({"serial": 7, "lineage": "a\r\n b"}).encode())
+
+    def test_uses_last_duplicate_metadata_value(self):
+        state = b'{"serial":6,"lineage":"old","serial":7,"lineage":"line-1"}'
+        self.assertEqual(state_metadata.read_state_metadata(state), (7, "line-1"))
+
+    def test_reads_metadata_from_read_only_mapping(self):
+        state = b'{"serial":7,"lineage":"line-1","complete":true}'
+        with tempfile.TemporaryFile() as state_file:
+            state_file.write(state)
+            state_file.flush()
+            with mmap.mmap(state_file.fileno(), len(state), access=mmap.ACCESS_READ) as mapped:
+                self.assertEqual(state_metadata.read_state_metadata(mapped), (7, "line-1"))
+
+
+class WorkspaceProcessTest(unittest.TestCase):
+    def test_real_child_isolates_failure_then_returns_digest(self):
+        runner = workspace_process.SubprocessWorkspaceRunner(
+            ENVIRONMENT, worker_path=pathlib.Path(__file__).with_name("fake_worker.py")
+        )
+        with self.assertRaisesRegex(workspace_process.WorkspaceProcessError, "ValueError"):
+            runner(None, None, "azure-pilot", "invalid", "invalid", "2026/01/02", "163000Z")
+        entry = runner(None, None, "azure-pilot", "management", "management", "2026/01/02", "163000Z")
+        self.assertEqual(entry["sha256"], hashlib.sha256(STATE).hexdigest())
+        self.assertEqual(entry["workspace"], "management")
+
+    def test_successful_worker_result_preserves_manifest_entry(self):
+        entry = {
+            "workspace": "governance",
+            "status": "copied",
+            "stateVersion": "sv-governance",
+            "serial": 7,
+            "lineage": "line-1",
+            "sha256": hashlib.sha256(STATE).hexdigest(),
+            "blob": "azure-pilot/governance/2026/01/02/163000Z-sv-governance.tfstate",
+        }
+        process = mock.Mock(returncode=0)
+        process.communicate.return_value = (json.dumps({"ok": True, "entry": entry}).encode(), None)
+        runner = workspace_process.SubprocessWorkspaceRunner(
+            ENVIRONMENT,
+            popen=mock.Mock(return_value=process),
+        )
+
+        self.assertEqual(
+            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z"),
+            entry,
+        )
+
+    def test_timeout_kills_worker_without_secrets_in_argv(self):
+        process = mock.Mock()
+        process.communicate.side_effect = [
+            subprocess.TimeoutExpired("workspace-worker", workspace_process.WORKSPACE_TIMEOUT_SECONDS),
+            (b"", None),
+        ]
+        popen = mock.Mock(return_value=process)
+        runner = workspace_process.SubprocessWorkspaceRunner(ENVIRONMENT, popen=popen)
+
+        with self.assertRaisesRegex(workspace_process.WorkspaceProcessError, "timed out"):
+            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z")
+
+        command = popen.call_args.args[0]
+        self.assertNotIn("HCP-TOKEN", " ".join(command))
+        self.assertNotIn(ENVIRONMENT["IDENTITY_HEADER"], " ".join(command))
+        self.assertEqual(popen.call_args.kwargs["stderr"], subprocess.DEVNULL)
+        process.kill.assert_called_once_with()
+
+    def test_nonzero_worker_exit_is_a_crash(self):
+        process = mock.Mock(returncode=9)
+        process.communicate.return_value = (b"", None)
+        runner = workspace_process.SubprocessWorkspaceRunner(
+            ENVIRONMENT,
+            popen=mock.Mock(return_value=process),
+        )
+        with self.assertRaisesRegex(workspace_process.WorkspaceProcessError, "crashed"):
+            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z")
+
 
 class MultiProjectAndPartialFailureTest(unittest.TestCase):
     def test_backs_up_multiple_projects_and_deduplicates_entra_prefixes(self):
@@ -253,7 +467,7 @@ class MultiProjectAndPartialFailureTest(unittest.TestCase):
             "HCP_PROJECT": "azure-pilot,lz-workloads",
             "EXPORT_APP_NAME_PREFIX": "app-azure-pilot-,app-lz-",
         }
-        job.run(env, NOW, Client(send=cloud.send, sleep=lambda seconds: None))
+        cloud.run(environment=env)
         self.assertEqual(len(cloud.paths("azure-pilot/")), 2)
         self.assertEqual(len(cloud.paths("lz-workloads/")), 2)
         self.assertEqual(len(cloud.paths("state-runs/")), 1)
