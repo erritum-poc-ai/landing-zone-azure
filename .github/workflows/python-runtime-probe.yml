@@ -4,35 +4,36 @@ on:
     branches: [chore/codeql-python-runtime-probe]
 permissions:
   contents: read
+
 jobs:
-  probe:
+  analyze:
+    permissions:
+      contents: read
+      security-events: read
+    name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Inspect runner Python
-        run: python3 -S -c "import sys, importlib.util; print(sys.version, importlib.util.find_spec('_json').origin)"
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      # The system interpreter may build _json into Python, leaving the extractor
+      # without a shared library path. Use the same hosted Python as the unit tests.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.language == 'python'
         with:
           python-version: '3.13'
-      - name: Verify the extension path used by the Python extractor
-        run: |
-          python3 -S - <<'PY'
-          import importlib.util
-          import pathlib
-          import sys
-          origin = importlib.util.find_spec('_json').origin
-          print(sys.version, origin)
-          if not pathlib.Path(origin).is_file():
-              raise RuntimeError('Python does not provide a loadable _json extension')
-          PY
-      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          languages: python
+          languages: ${{ matrix.language }}
+          # Default queries plus lower-precision OWASP Top 10 / CWE security queries.
           queries: security-extended
-      - name: Independent diagnostic only, leave managed CodeQL results intact
-        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
+          # Independent run only. Managed CodeQL continues to own SARIF uploads.
           upload: never
+          category: /language:${{ matrix.language }}
