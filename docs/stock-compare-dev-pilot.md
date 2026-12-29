@@ -18,8 +18,9 @@ private operations journal.
 2. **Plan identity:** `Reader` on the group, plus a custom role with only
    `Microsoft.App/containerApps/listSecrets/action` (needed to refresh state).
 3. **First environment build or rebuild only:** temporarily grant the apply
-   identity `workspaces/read` and `sharedKeys/action` on `log-lz-pilot-aue`, then
-   remove it.
+   identity `workspaces/read` and `sharedKeys/action` on the workload-only
+   `log-lz-pilot-aue`, then remove it. Do not grant access to
+   `log-lz-pilot-platform-aue`.
 4. **Key Vault:** assign `Key Vault Secrets User` on the vault to the app's
    managed identity. Grant a person `Key Vault Secrets Officer` only while
    writing a secret.
@@ -71,7 +72,7 @@ private operations journal.
 | API & web | Azure Container Apps (consumption) | Scale-to-zero (`minReplicas = 0`), HTTPS-only ingress, `australiaeast` |
 | Secrets | Azure Key Vault (RBAC) | Stores `TIINGO_API_TOKEN` only; purge protection & soft delete enabled; read via Managed Identity |
 | Identity | User-assigned Managed Identity | `Key Vault Secrets User` scoped to the `TIINGO_API_TOKEN` secret only |
-| Logs | Diagnostics → `log-lz-pilot-aue` | Keep existing `0.5 GB/day` daily cap; redact tokens/headers |
+| Logs | Diagnostics → workload-only `log-lz-pilot-aue` | Keep the isolated `0.5 GB/day` daily cap; redact tokens/headers; platform and backup telemetry use `log-lz-pilot-platform-aue` |
 | Cost alert | Monthly budget filtered on `cost-centre = cc-stock-compare` | `50% / 80% / 100%` actual + `100%` forecasted email alerts (alerts do not stop spend) |
 | External egress | Outbound HTTPS (443) only | `api.tiingo.com` (Starter ToS: in-memory only, no persistence) & `data-api.ecb.europa.eu` |
 
@@ -102,7 +103,7 @@ operations journal (never in chat or this public repository):
 2. Verify resource provider registrations (`Microsoft.App`,
    `Microsoft.OperationalInsights`, `Microsoft.KeyVault`,
    `Microsoft.ManagedIdentity`, `Microsoft.Insights`) and check effective
-   access on the central Log Analytics workspace before creating diagnostic
+   access on the workload-only Log Analytics workspace before creating diagnostic
    settings (see [permission-regressions.md](permission-regressions.md)).
 3. Create `rg-stock-compare-dev-aue`, Entra OIDC `plan`/`apply` identities, and
    the `stock-compare-dev` HCP workspace (`auto-apply: false`, enrolled in
@@ -111,5 +112,6 @@ operations journal (never in chat or this public repository):
    `scripts/onboard_workload.py`, connect HCP native VCS, and review/approve
    the first saved plan.
 5. Verify health endpoint, diagnostics in `log-lz-pilot-aue`, budget filter,
-   and Key Vault access; only then promote `stock-compare` `dev` from `planned`
-   to `validated`/`live` in `registry/repos.yaml`.
+   Key Vault access, and absence of workload diagnostics in
+   `log-lz-pilot-platform-aue`; only then promote `stock-compare` `dev` from
+   `planned` to `validated`/`live` in `registry/repos.yaml`.

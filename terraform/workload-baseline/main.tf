@@ -152,17 +152,20 @@ variable "worker_storage_account_name" {
 }
 
 variable "log_analytics_workspace_id" {
-  description = "Central Log Analytics workspace ARM resource ID for worker diagnostic logging."
+  description = "Approved workload Log Analytics workspace ARM resource ID for worker diagnostic logging; never use a platform workspace."
   type        = string
   sensitive   = true
   default     = null
 
   validation {
-    condition = var.log_analytics_workspace_id == null || can(regex(
-      "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
-      var.log_analytics_workspace_id
-    ))
-    error_message = "log_analytics_workspace_id must be a valid Log Analytics workspace ARM resource ID."
+    condition = var.log_analytics_workspace_id == null || (
+      can(regex(
+        "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
+        var.log_analytics_workspace_id
+      )) &&
+      !try(endswith(lower(var.log_analytics_workspace_id), "/workspaces/log-lz-pilot-platform-aue"), false)
+    )
+    error_message = "log_analytics_workspace_id must be a valid workload workspace ARM ID, not the protected platform workspace."
   }
 }
 

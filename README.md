@@ -5,8 +5,9 @@ landing zone in Australia East (`australiaeast`), managed through HCP Terraform
 with phase-specific Entra ID OIDC identities. The platform is retained
 long-term (retirement is not active); existing internal identifiers from the
 initial pilot (such as the `azure-pilot` HCP project, `app-azure-pilot-` Entra
-app prefix, `lz-pilot` management group, and `log-lz-pilot-aue` workspace)
-remain in place to avoid unnecessary OIDC, backup, and resource disruption.
+app prefix, `lz-pilot` management group, and workload workspace
+`log-lz-pilot-aue`) remain in place to avoid unnecessary OIDC and resource
+disruption.
 
 ## Azure platform operations
 
@@ -45,7 +46,10 @@ place until the [migration gates](docs/adr/0007-azure-platform-naming.md) pass.
 
 - [Governance](terraform/governance/) defines platform and workload branches, including `lz-pilot`, `lz-nonprod` and `lz-prod` under `lz-landing-zones`. [Policy definitions](terraform/governance/policy.tf) specify six shared Deny rules plus four Deny and two Audit rules at the pilot scope.
 - [HCP administration](terraform/hcp-admin/) defines projects, workspaces and access. The [workload baseline](terraform/workload-baseline/) supplies reusable environment configuration.
-- [`terraform/management/`](terraform/management/): central Log Analytics workspace (`log-lz-pilot-aue`), Activity Log diagnostics, and monthly budget alert.
+- [`terraform/management/`](terraform/management/): capacity-isolated workload
+  (`log-lz-pilot-aue`) and protected platform
+  (`log-lz-pilot-platform-aue`) Log Analytics workspaces, Activity Log
+  diagnostics, cap alerts, and monthly budget alerts.
 - [`terraform/state-backup/`](terraform/state-backup/): isolated backup storage (locked 90-day immutability, default-deny subnet ACL, shared keys off), Key Vault, VNet, Flex Consumption Python 3.13 function app, and 26-hour missing-backup alert.
 - [`terraform/cloudflare-shared/`](terraform/cloudflare-shared/) and [`terraform/cloudflare-apps/`](terraform/cloudflare-apps/): inert Cloudflare provider v5 scaffolds for shared zone/DNS baselines and per-app DNS/Access (no live IDs committed).
 - [`jobs/state-backup/`](jobs/state-backup/): daily state backup and non-secret settings export job code.

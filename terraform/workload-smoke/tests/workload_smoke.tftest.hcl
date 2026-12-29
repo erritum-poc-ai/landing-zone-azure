@@ -90,7 +90,7 @@ run "build_private_storage_smoke" {
       length(azapi_resource.blob_diagnostics[0].body.properties.logs) == 3 &&
       length(azapi_resource.blob_diagnostics[0].body.properties.metrics) == 1
     )
-    error_message = "Blob diagnostic settings must send StorageRead/Write/Delete logs and Transaction metrics to central Log Analytics."
+    error_message = "Blob diagnostic settings must send StorageRead/Write/Delete logs and Transaction metrics to workload Log Analytics."
   }
 }
 
@@ -119,6 +119,16 @@ run "reject_invalid_log_analytics_workspace_id" {
 
   variables {
     log_analytics_workspace_id = "not-a-workspace-id"
+  }
+
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "reject_platform_log_analytics_workspace" {
+  command = plan
+
+  variables {
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
   }
 
   expect_failures = [var.log_analytics_workspace_id]

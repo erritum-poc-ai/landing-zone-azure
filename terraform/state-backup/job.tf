@@ -373,7 +373,7 @@ resource "azapi_resource" "missing_backup_alert" {
   location  = var.location
   tags      = local.common_tags
 
-  # The rule reads the central workspace with its own identity.
+  # The rule reads the protected platform workspace with its own identity.
   identity {
     type = "SystemAssigned"
   }
