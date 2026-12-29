@@ -1,0 +1,38 @@
+name: CodeQL Python runtime comparison
+on:
+  push:
+    branches: [chore/codeql-python-runtime-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Inspect runner Python
+        run: python3 -S -c "import sys, importlib.util; print(sys.version, importlib.util.find_spec('_json').origin)"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Verify the extension path used by the Python extractor
+        run: |
+          python3 -S - <<'PY'
+          import importlib.util
+          import pathlib
+          import sys
+          origin = importlib.util.find_spec('_json').origin
+          print(sys.version, origin)
+          if not pathlib.Path(origin).is_file():
+              raise RuntimeError('Python does not provide a loadable _json extension')
+          PY
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          languages: python
+          queries: security-extended
+      - name: Independent diagnostic only, leave managed CodeQL results intact
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          upload: never
