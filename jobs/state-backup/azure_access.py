@@ -46,6 +46,14 @@ class BlobWriter:
         self._base = f"{endpoint.rstrip('/')}/{container}"
 
     def create(self, path, data, metadata=None):
+        content_md5 = base64.b64encode(hashlib.md5(data, usedforsecurity=False).digest()).decode()
+        self._create(path, data, len(data), content_md5, metadata)
+
+    def create_file(self, path, source, size, content_md5, metadata=None):
+        """Create a blob from a rewindable file without buffering its contents."""
+        self._create(path, source, size, content_md5, metadata)
+
+    def _create(self, path, data, size, content_md5, metadata):
         headers = self._identity.bearer("https://storage.azure.com/")
         headers.update(
             {
@@ -53,8 +61,9 @@ class BlobWriter:
                 "x-ms-blob-type": "BlockBlob",
                 "If-None-Match": "*",
                 "Content-Type": "application/json",
+                "Content-Length": str(size),
                 # Storage rejects the upload if the bytes arrive damaged.
-                "Content-MD5": base64.b64encode(hashlib.md5(data, usedforsecurity=False).digest()).decode(),
+                "Content-MD5": content_md5,
             }
         )
         for name, value in (metadata or {}).items():

@@ -8,6 +8,7 @@ from backup import back_up_projects, describe, stamp
 from hcp import Hcp
 from http_client import Client
 from settings_export import export_entra, export_hcp_projects, export_rbac
+from workspace_process import SubprocessWorkspaceRunner
 
 log = logging.getLogger("state-backup")
 
@@ -20,7 +21,7 @@ def encode(document):
     return json.dumps(document, indent=2, sort_keys=True).encode()
 
 
-def run(environment, now, client=None):
+def run(environment, now, client=None, workspace_runner=None):
     client = client or Client()
     identity = ManagedIdentity(
         client,
@@ -39,7 +40,8 @@ def run(environment, now, client=None):
         raise RuntimeError("no Entra app name prefixes configured")
     date, time = stamp(now)
 
-    workspaces, state_failures = back_up_projects(hcp, writer, projects, now)
+    workspace_runner = workspace_runner or SubprocessWorkspaceRunner(environment)
+    workspaces, state_failures = back_up_projects(hcp, writer, projects, now, workspace_runner)
     if not state_failures:
         # Written whenever all state copies succeeded, even if a settings export
         # section fails later, so operators can distinguish the two.
