@@ -7,8 +7,8 @@ Implements the backup storage and the daily job's infrastructure from the
 Backup storage (`main.tf`):
 
 - A dedicated backup subscription, separate from the pilot subscription. The
-  root refuses to plan if it shares a subscription with the central Log
-  Analytics workspace.
+  root refuses to plan if it shares a subscription with the protected platform
+  Log Analytics workspace.
 - Dedicated resource group `rg-lz-pilot-state-backup-aue` in `australiaeast`
   with all four required pilot tags (`data-classification = "restricted"` by
   default) and `prevent_destroy = true`.
@@ -29,7 +29,8 @@ Backup storage (`main.tf`):
   immutability enabled, `prevent_destroy = true`).
 - Blob diagnostic setting (`diag-state-backup-to-central-law`) routing
   `StorageRead`, `StorageWrite`, `StorageDelete` logs and `Transaction` metrics
-  to the central Log Analytics workspace (`log-lz-pilot-aue`).
+  to the protected platform Log Analytics workspace
+  (`log-lz-pilot-platform-aue`).
 - Activity Log diagnostic setting (`diag-activity-to-central-law`) for the
   backup subscription, routing to the same workspace.
 - Monthly budget (`budget-lz-backup-monthly`, default 10) with alerts at 50%,
@@ -42,13 +43,14 @@ Backup job (`job.tf`):
   endpoints.
 - User-assigned identity `id-lz-state-backup-job`.
 - Key Vault for the HCP team token: RBAC, purge protection, 90-day soft delete,
-  default deny with the job subnet only, audit logs to central Log Analytics.
+  default deny with the job subnet only, audit logs to protected platform Log
+  Analytics.
   Terraform never holds the token.
 - Separate keyless storage for the Functions platform (code package and timer
   locks only), with the same network rule.
 - Flex Consumption plan and Python 3.13 function app (512 MB, at most one
   instance, identity-only deployment, basic publishing credentials off,
-  `FunctionAppLogs` to central Log Analytics).
+  `FunctionAppLogs` to protected platform Log Analytics).
 - Email alert when no successful run was recorded under `runs/` in 26 hours. It
   also fires before the first run, which proves that the email arrives.
 
@@ -65,7 +67,9 @@ The job code is deployed separately from `jobs/state-backup/`.
   `terraform/state-backup/**` trigger) and least-privilege Entra OIDC identities.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,
   `log_analytics_workspace_id`, `budget_start_date` and `budget_alert_emails`
-  in HCP Terraform only (never in Git).
+  in HCP Terraform only (never in Git). Set `log_analytics_workspace_id` from
+  the management root's `platform_log_analytics_workspace_id` output; the root
+  rejects the workload compatibility output.
   `subscription_id` is the backup subscription; the workspace ID stays in the
   pilot subscription.
 - The plan and apply identities get `Reader` on the backup subscription only.
@@ -85,7 +89,8 @@ The job code is deployed separately from `jobs/state-backup/`.
   - `Microsoft.Insights/diagnosticSettings/write`, `actionGroups/write`,
     `scheduledQueryRules/write`
   - `Microsoft.Consumption/budgets/write`
-- Creating a diagnostic setting or the alert against `log-lz-pilot-aue` needs a
+- Creating a diagnostic setting or the alert against
+  `log-lz-pilot-platform-aue` needs a
   temporary grant on it (`workspaces/read` and `sharedKeys/action`), removed
   straight after verification.
 
@@ -101,7 +106,7 @@ identity never needs permission to grant access.
 | Job | `Key Vault Secrets User` | Token vault |
 | Job | Custom role that reads role assignments and definitions | Pilot and backup subscriptions |
 | Job | Microsoft Graph `Application.Read.All` (owner consent) | Tenant |
-| Alert rule | `Log Analytics Reader` | `log-lz-pilot-aue` |
+| Alert rule | `Log Analytics Reader` | `log-lz-pilot-platform-aue` |
 
 ## Accepted limits
 

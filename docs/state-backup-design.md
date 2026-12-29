@@ -44,7 +44,7 @@ flowchart LR
   Vault["Key Vault"] -->|HCP token| Job
   Settings["Microsoft Graph and Azure Resource Manager"] -->|Read-only settings| Job
   Job -->|Managed identity, add only| Blob["Backup storage (australiaeast, versioned, immutable)"]
-  Blob -->|Diagnostic logs| LAW["Central Log Analytics (log-lz-pilot-aue)"]
+  Blob -->|Diagnostic logs| LAW["Protected platform Log Analytics (log-lz-pilot-platform-aue)"]
 ```
 
 ### Target Azure Storage Account posture
@@ -59,7 +59,7 @@ flowchart LR
 | Authentication | `allowSharedKeyAccess = false` (Entra ID RBAC only; no storage account keys or SAS tokens) |
 | Transport security | `supportsHttpsTrafficOnly = true`, `minimumTlsVersion = "TLS1_2"` |
 | Data protection | Blob versioning enabled, container & blob soft delete (30 days), version-level time-based retention of 90 days, locked (see below) |
-| Observability | Storage Blob diagnostic settings routed to `log-lz-pilot-aue` |
+| Observability | Storage Blob diagnostic settings routed to protected `log-lz-pilot-platform-aue` |
 
 ### Retention and isolation
 
@@ -166,7 +166,7 @@ reach firewalled storage).
 
 1. Verify a scheduled run creates a new blob for each workspace in the project,
    writes its success record and logs `StorageWrite` events in
-   `log-lz-pilot-aue`.
+   `log-lz-pilot-platform-aue`.
 2. Confirm that the job identity cannot read, overwrite or delete a blob, and
    that immutability refuses deletion of a protected snapshot.
 3. Perform a non-destructive dry-run inspection: download one snapshot into an
@@ -180,8 +180,9 @@ covers both a failed run and a run that never started.
 
 ## Rollout sequence
 
-1. Complete Phase 1 `management` workspace (`log-lz-pilot-aue` and budget alert)
-   so diagnostics and cost guardrails are active first.
+1. Complete the Phase 1 `management` platform workspace
+   (`log-lz-pilot-platform-aue` and its cap alert) so protected diagnostics and
+   cost guardrails are active first.
 2. Add the backup Storage Account Terraform configuration (private, Entra RBAC
    only, versioned, immutable) in a reviewed PR with mocked tests.
 3. Create the dedicated backup subscription (owner), grant the backup identities

@@ -1,8 +1,16 @@
 run "vault_audit_disabled_by_default" {
   command = plan
   assert {
-    condition     = length(azapi_resource.stock_compare_dev_vault_audit) == 0
+    condition     = length(azapi_resource.stock_compare_dev_vault_audit) == 0 && length(azapi_resource.stock_audit_logs) == 0 && length(azapi_resource.stock_audit_cap_alert) == 0
     error_message = "Vault logging must be opt-in."
+  }
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.stock_audit_logs
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-stock-audit-aue"
   }
 }
 
@@ -14,11 +22,15 @@ run "vault_audit_only" {
   assert {
     condition = (
       azapi_resource.stock_compare_dev_vault_audit[0].parent_id == "/subscriptions/${var.subscription_id}/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.KeyVault/vaults/kv-example-dev" &&
-      azapi_resource.stock_compare_dev_vault_audit[0].body.properties.workspaceId == azapi_resource.log_analytics.id &&
+      azapi_resource.stock_compare_dev_vault_audit[0].body.properties.workspaceId == azapi_resource.stock_audit_logs[0].id &&
+      azapi_resource.stock_audit_logs[0].id != azapi_resource.log_analytics.id &&
+      azapi_resource.stock_audit_logs[0].body.properties.workspaceCapping.dailyQuotaGb == 0.5 &&
+      azapi_resource.stock_audit_cap_alert[0].body.properties.scopes == [azapi_resource.stock_audit_logs[0].id] &&
+      azapi_resource.stock_compare_dev_vault_audit[0].body.properties.workspaceId != azapi_resource.platform_log_analytics.id &&
       join(",", [for log in azapi_resource.stock_compare_dev_vault_audit[0].body.properties.logs : log.category if log.enabled]) == "AuditEvent" &&
       !azapi_resource.stock_compare_dev_vault_audit[0].body.properties.metrics[0].enabled
     )
-    error_message = "Route only dev vault audit events to the central workspace."
+    error_message = "Route only dev vault audit events to a separately capped audit workspace."
   }
 }
 
@@ -59,6 +71,14 @@ override_resource {
   }
 }
 
+override_resource {
+  override_during = plan
+  target          = azapi_resource.platform_log_analytics
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
+  }
+}
+
 run "build_management_baseline" {
   command = plan
 
@@ -84,12 +104,27 @@ run "build_management_baseline" {
       azapi_resource.log_analytics.body.properties.retentionInDays == 90 &&
       azapi_resource.log_analytics.body.properties.workspaceCapping.dailyQuotaGb == 0.5
     )
-    error_message = "Log Analytics workspace must use PerGB2018, 90-day retention, and a 0.5 GB daily cap."
+    error_message = "Workload Log Analytics must retain its existing name, PerGB2018 SKU, 90-day retention, and isolated 0.5 GB cap."
   }
 
   assert {
     condition = (
-      azapi_resource.activity_log_diagnostics.body.properties.workspaceId == azapi_resource.log_analytics.id &&
+      azapi_resource.platform_log_analytics.name == "log-lz-pilot-platform-aue" &&
+      azapi_resource.platform_log_analytics.id != azapi_resource.log_analytics.id &&
+      azapi_resource.platform_log_analytics.location == "australiaeast" &&
+      azapi_resource.platform_log_analytics.body.properties.sku.name == "PerGB2018" &&
+      azapi_resource.platform_log_analytics.body.properties.retentionInDays == 90 &&
+      azapi_resource.platform_log_analytics.body.properties.workspaceCapping.dailyQuotaGb == 0.5 &&
+      output.workload_log_analytics_workspace_id == azapi_resource.log_analytics.id &&
+      output.platform_log_analytics_workspace_id == azapi_resource.platform_log_analytics.id
+    )
+    error_message = "Platform Log Analytics must be a distinct, independently capped workspace with stable workload and platform outputs."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.activity_log_diagnostics.body.properties.workspaceId == azapi_resource.platform_log_analytics.id &&
+      azapi_resource.activity_log_diagnostics.body.properties.workspaceId != azapi_resource.log_analytics.id &&
       [for log in azapi_resource.activity_log_diagnostics.body.properties.logs : log.category if log.enabled] == [
         "Administrative", "Security", "ServiceHealth", "Alert", "Policy", "Autoscale", "ResourceHealth",
       ] &&
@@ -97,7 +132,7 @@ run "build_management_baseline" {
         "Recommendation",
       ]
     )
-    error_message = "Subscription Activity Log diagnostics must include ResourceHealth and leave only Recommendation disabled."
+    error_message = "Subscription Activity Logs must use protected platform capacity, include ResourceHealth, and leave only Recommendation disabled."
   }
 
   assert {
@@ -174,12 +209,17 @@ run "workload_budgets_and_law_cap_alert" {
     condition = (
       azapi_resource.law_daily_cap_alert.body.properties.enabled == true &&
       azapi_resource.law_daily_cap_alert.body.properties.scopes == [azapi_resource.log_analytics.id] &&
+      azapi_resource.platform_law_daily_cap_alert.body.properties.enabled == true &&
+      azapi_resource.platform_law_daily_cap_alert.body.properties.scopes == [azapi_resource.platform_log_analytics.id] &&
+      azapi_resource.platform_law_daily_cap_alert.body.properties.scopes != azapi_resource.law_daily_cap_alert.body.properties.scopes &&
       strcontains(azapi_resource.law_daily_cap_alert.body.properties.criteria.allOf[0].query, "Usage") &&
+      strcontains(azapi_resource.platform_law_daily_cap_alert.body.properties.criteria.allOf[0].query, "Usage") &&
       azapi_resource.law_daily_cap_alert.body.properties.criteria.allOf[0].operator == "GreaterThanOrEqual" &&
       azapi_resource.law_daily_cap_alert.body.properties.criteria.allOf[0].threshold == 0.4 &&
+      azapi_resource.platform_law_daily_cap_alert.body.properties.criteria.allOf[0].threshold == 0.4 &&
       length(azapi_resource.management_alert_action_group.body.properties.emailReceivers) == 1
     )
-    error_message = "Daily cap alert must warn at 0.4 GB (80% of the 0.5 GB cap) via the management action group."
+    error_message = "Independent workload and platform cap alerts must warn at 0.4 GB via the management action group."
   }
 }
 

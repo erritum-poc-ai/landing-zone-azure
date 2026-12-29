@@ -48,6 +48,9 @@ class OnboardWorkloadTests(unittest.TestCase):
 
             self.assertTrue((bundle_dir / "README-section.md").exists())
             self.assertTrue((bundle_dir / "hcp-onboarding-snippet.md").exists())
+            onboarding = (bundle_dir / "hcp-onboarding-snippet.md").read_text(encoding="utf-8")
+            self.assertIn("workload-only `log-lz-pilot-aue`", onboarding)
+            self.assertIn("never use `log-lz-pilot-platform-aue`", onboarding)
             for tf_name in ("versions.tf", "providers.tf", "variables.tf", "README.md"):
                 self.assertTrue((bundle_dir / "infra" / "dev" / tf_name).exists())
 

@@ -30,8 +30,9 @@ Framework (CAF) guidance.
 - Enforce baseline Azure Policy guardrails at the pilot management group scope
   (never at Tenant Root Group), starting in Audit / `DoNotEnforce` mode and
   moving to Deny only after compliance verification.
-- Route subscription Activity Logs to a central Log Analytics workspace in
-  Australia East with 90-day retention and configure a non-blocking monthly
+- Route subscription Activity Logs to a protected platform Log Analytics
+  workspace in Australia East with 90-day retention, isolate workload
+  diagnostics behind a separate quota, and configure a non-blocking monthly
   Azure Consumption budget alert.
 - Prove policy enforcement and diagnostic delivery with a minimal, private-only
   Storage Account in Australia East.
@@ -74,8 +75,8 @@ principals (see [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)).
 | Workspace | Working directory | Manages | Scope |
 | --- | --- | --- | --- |
 | `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, `lz-pilot`), pilot subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & `lz-pilot` |
-| `management` | `terraform/management` | Central Log Analytics workspace (`australiaeast`, 90-day retention), subscription Activity Log diagnostic setting, and monthly budget alert | Pilot subscription & `rg-lz-pilot-management-aue` |
-| `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to central Log Analytics | `rg-lz-pilot-workload-smoke-aue` only |
+| `management` | `terraform/management` | Independently capped platform and workload Log Analytics workspaces (`australiaeast`, 90-day retention), subscription Activity Log diagnostic setting, and monthly budget alert | Pilot subscription & `rg-lz-pilot-management-aue` |
+| `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to workload Log Analytics | `rg-lz-pilot-workload-smoke-aue` only |
 
 Workspaces do not share Terraform state. Only non-secret resource IDs needed
 across layers (such as the Log Analytics workspace resource ID for diagnostic
@@ -170,15 +171,17 @@ Root Group) in two gated stages (see
 
 ## Observability and cost posture
 
-- **Central Log Analytics workspace:** Deployed in `australiaeast` using the
-  `PerGB2018` SKU with **90-day retention** and a daily cap configured as a
-  safety guardrail. The ASD Essentials set no retention period; 90 days is the
-  owner's choice. Analytics tables include 31 days, so billable tables incur a
-  small retention charge beyond that.
+- **Capacity-isolated Log Analytics workspaces:** Workload diagnostics use
+  `log-lz-pilot-aue`; platform, security, and backup-health signals use
+  `log-lz-pilot-platform-aue`. Both are deployed in `australiaeast` using the
+  `PerGB2018` SKU with **90-day retention** and independent 0.5 GB daily caps.
+  The ASD Essentials set no retention period; 90 days is the owner's choice.
+  Analytics tables include 31 days, so billable tables incur a small retention
+  charge beyond that.
 - **Activity Logs:** Subscription Activity Log diagnostic setting sends
   Administrative, Security, ServiceHealth, Alert, Policy, and Autoscale events
-  to the central workspace. Azure Activity Log ingestion into Log Analytics is
-  free of ingestion charges.
+  to the protected platform workspace. Azure Activity Log ingestion into Log
+  Analytics is free of ingestion charges.
 - **Budget alerts:** Configure an Azure Consumption budget at the pilot
   subscription scope with forecasted and actual threshold notifications (for
   example, 50%, 80%, 100%). Budget alerts notify owners; they do not stop
@@ -194,14 +197,15 @@ After `governance` (in Deny mode) and `management` are verified:
    `terraform/workload-smoke` to create a private-only Storage Account in
    `australiaeast` (`public_network_access_enabled = false`,
    `allow_nested_items_to_be_public = false`, HTTPS-only, TLS 1.2+, required
-   tags applied) with diagnostic settings pointing to the central Log Analytics
+   tags applied) with diagnostic settings pointing to the workload Log Analytics
    workspace.
 2. **Policy enforcement test:** Verify through a non-applied plan or controlled
    negative test that attempting to deploy a resource in a disallowed region
    (for example, `eastus`) or without required tags is denied by Azure Policy at
    `lz-pilot`.
 3. **Observability test:** Confirm the deployment's Activity Log entries and
-   Storage diagnostic logs appear in the central Log Analytics workspace.
+   Storage diagnostic logs appear in the workload Log Analytics workspace and
+   Activity Logs appear in the protected platform workspace.
 4. **Offboarding test:** Remove `workload-smoke` via a reviewed plan and confirm
    the workload resource group returns to an empty state without affecting
    `governance` or `management`.

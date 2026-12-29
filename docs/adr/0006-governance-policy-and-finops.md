@@ -111,8 +111,10 @@ monitoring with preventive cost design:
    on the active billing offer, to catch sudden spikes before monthly
    thresholds fire.
 3. **Preventive cost posture:**
-   - Keep **Log Analytics daily caps** enabled (currently `0.5 GB/day` on
-     `log-lz-pilot-aue`) and review retention beyond the included 31 days.
+   - Keep **Log Analytics daily caps** enabled (currently independent
+     `0.5 GB/day` caps on workload `log-lz-pilot-aue` and protected platform
+     `log-lz-pilot-platform-aue`) and review retention beyond the included 31
+     days.
      (Azure Activity Log ingestion is free.)
    - Default to **scale-to-zero / consumption SKUs** (Container Apps
      consumption, Flex Consumption Functions, Static Web Apps) for non-prod.

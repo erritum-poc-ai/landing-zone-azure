@@ -13,6 +13,42 @@ variable "stock_compare_dev_vault_name" {
   }
 }
 
+# Vault requests can generate audit volume independently of application logs.
+resource "azapi_resource" "stock_audit_logs" {
+  count     = nonsensitive(var.stock_compare_dev_vault_name != null) ? 1 : 0
+  type      = "Microsoft.OperationalInsights/workspaces@2023-09-01"
+  name      = "log-lz-stock-audit-aue"
+  parent_id = azapi_resource.management_rg.id
+  location  = var.location
+  tags      = local.common_tags
+  body      = azapi_resource.platform_log_analytics.body
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azapi_resource" "stock_audit_cap_alert" {
+  count     = length(azapi_resource.stock_audit_logs)
+  type      = "Microsoft.Insights/scheduledQueryRules@2023-12-01"
+  name      = "alert-lz-stock-audit-daily-cap"
+  parent_id = azapi_resource.management_rg.id
+  location  = var.location
+  tags      = local.common_tags
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  body = {
+    properties = merge(azapi_resource.platform_law_daily_cap_alert.body.properties, {
+      displayName = "Stock Compare vault audit approaching daily cap"
+      description = "Vault audit ingestion reached ${var.law_daily_cap_alert_gb} GB over the last 24 hours. Review the independent 0.5 GB daily cap."
+      scopes      = [azapi_resource.stock_audit_logs[0].id]
+    })
+  }
+}
+
 resource "azapi_resource" "stock_compare_dev_vault_audit" {
   count     = nonsensitive(var.stock_compare_dev_vault_name != null) ? 1 : 0
   type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
@@ -20,7 +56,8 @@ resource "azapi_resource" "stock_compare_dev_vault_audit" {
   parent_id = "${local.subscription_scope}/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.KeyVault/vaults/${var.stock_compare_dev_vault_name}"
   body = {
     properties = {
-      workspaceId = azapi_resource.log_analytics.id
+      # Workload-controlled audit volume must not consume protected platform capacity.
+      workspaceId = azapi_resource.stock_audit_logs[0].id
       logs = [
         { category = "AuditEvent", enabled = true },
         { category = "AzurePolicyEvaluationDetails", enabled = false }

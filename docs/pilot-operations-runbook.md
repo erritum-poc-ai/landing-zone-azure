@@ -26,9 +26,10 @@ duplicated:
 3. Follow [pilot-subscription-placement.md](pilot-subscription-placement.md) to
    place it via `terraform/governance/` with a reviewed PR, temporary
    least-privilege placement grants, and owner-confirmed HCP apply.
-4. Route Activity Logs to the central Log Analytics workspace
-   (`log-lz-pilot-aue`) and configure a monthly budget alert (alerts do not stop
-   spend).
+4. Route Activity Logs to the protected platform Log Analytics workspace
+   (`log-lz-pilot-platform-aue`), keep workload diagnostics in a separately
+   capped workload workspace, and configure a monthly budget alert (alerts do
+   not stop spend).
 5. Create phase-specific Entra OIDC `plan` and `apply` identities bound to the
    target HCP workspace, keeping `auto-apply` off.
 6. Remove any temporary bootstrap or placement grants immediately after
@@ -80,8 +81,8 @@ not authorize an apply, data deletion, or subscription cancellation.
    retiring the old project; verify state continuity, VCS triggers, team access,
    backup coverage, and that auto-apply is still off. Do not re-import resources.
 3. **Cut over the independent state backup.** Keep the Azure job, storage, its
-   identity, and central Log Analytics and alerting in service until the
-   replacement has captured all retained workspaces, including non-Azure ones.
+   identity, and protected platform Log Analytics and alerting in service until
+   the replacement has captured all retained workspaces, including non-Azure ones.
    Verify encrypted and independently access-controlled retention, writer
    isolation, daily coverage, failure/missed-run notifications, and a
    non-destructive restore within the recovery targets. Run both backups until
@@ -181,3 +182,20 @@ numbers, commit SHAs, HCP run IDs, and docs). Tenant/subscription IDs,
 credentials, tokens, state contents, signed URLs, raw plan output, storage
 account names, owner tag values, and operational inventory stay in HCP
 Terraform or the private operations journal.
+
+## Log isolation rollout
+
+1. Review the management plan for in-place diagnostic rerouting, independent
+   platform and optional Stock Compare vault audit workspaces and alerts.
+   Keep the existing workload workspace and historical data. Review aggregate
+   ingestion, retention and query costs before approving the apply.
+2. Give each alert identity Log Analytics Reader on its own workspace.
+   Keep workload identities and shared keys away from platform and audit logs.
+   Check subscription activity and policy delivery on the platform workspace,
+   and verify vault AuditEvent arrival on `log-lz-stock-audit-aue` if enabled.
+3. Set the private state-backup HCP variable `log_analytics_workspace_id` from
+   management's `platform_log_analytics_workspace_id` output before planning
+   state-backup. Review cross-subscription permissions, apply after approval
+   and check backup health, missed-run alerts and action group delivery.
+   Keep application diagnostics on `log-lz-pilot-aue`. Its cap is shared by
+   applications and does not guarantee availability between tenants.

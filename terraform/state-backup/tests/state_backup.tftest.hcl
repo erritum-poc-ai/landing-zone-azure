@@ -9,7 +9,7 @@ variables {
   storage_account_name       = "stlzpstatebak0001"
   budget_start_date          = "2026-12-01"
   budget_alert_emails        = ["alerts@example.com"]
-  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
 }
 
 override_resource {
@@ -130,7 +130,7 @@ run "build_immutable_restricted_backup_storage" {
       length(azapi_resource.blob_diagnostics.body.properties.logs) == 3 &&
       [for metric in azapi_resource.blob_diagnostics.body.properties.metrics : metric.category if metric.enabled] == ["Transaction"]
     )
-    error_message = "Backup blob diagnostics must route StorageRead/Write/Delete logs and Transaction metrics to central Log Analytics."
+    error_message = "Backup blob diagnostics must route StorageRead/Write/Delete logs and Transaction metrics to protected platform Log Analytics."
   }
 
   assert {
@@ -141,7 +141,7 @@ run "build_immutable_restricted_backup_storage" {
         "Administrative", "Security", "ServiceHealth", "Alert", "Policy", "Autoscale",
       ]
     )
-    error_message = "Backup subscription Activity Log must be routed to central Log Analytics."
+    error_message = "Backup subscription Activity Log must be routed to protected platform Log Analytics."
   }
 
   assert {
@@ -220,10 +220,12 @@ run "build_locked_down_backup_job" {
 
   assert {
     condition = (
+      azapi_resource.key_vault_diagnostics.body.properties.workspaceId == var.log_analytics_workspace_id &&
+      azapi_resource.job_diagnostics.body.properties.workspaceId == var.log_analytics_workspace_id &&
       length(azapi_resource.job_diagnostics.body.properties.logs) == 4 &&
       [for log in azapi_resource.job_diagnostics.body.properties.logs : log.category if log.enabled] == ["FunctionAppLogs"]
     )
-    error_message = "Only the function's own logs go to central Log Analytics."
+    error_message = "Backup vault and function diagnostics must use protected platform Log Analytics, with only FunctionAppLogs enabled for the function."
   }
 
   assert {
@@ -299,6 +301,16 @@ run "reject_shared_subscription" {
   }
 
   expect_failures = [var.subscription_id]
+}
+
+run "reject_workload_log_workspace" {
+  command = plan
+
+  variables {
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+  }
+
+  expect_failures = [var.log_analytics_workspace_id]
 }
 
 run "reject_invalid_budget_start_date" {

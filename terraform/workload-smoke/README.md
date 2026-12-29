@@ -11,8 +11,9 @@ in the [pilot design](../../docs/pilot-foundation-design.md):
   network ACLs, shared key access disabled (Entra-only), HTTPS-only, and TLS
   1.2+.
 - Blob diagnostic setting (`diag-blob-to-central-law`) routing `StorageRead`,
-  `StorageWrite`, `StorageDelete` logs and `Transaction` metrics to the central
-  Log Analytics workspace (`log-lz-pilot-aue`).
+  `StorageWrite`, `StorageDelete` logs and `Transaction` metrics to the capped
+  workload Log Analytics workspace (`log-lz-pilot-aue`), isolated from platform
+  and backup capacity.
 
 The smoke workload is **disabled by default** (`enable_workload_smoke = false`).
 Opt in only for a specifically approved test. Resource addresses use `[0]`;
@@ -51,7 +52,7 @@ Never apply a plan that proposes unexpected deletes or replacements.
    disallowed region (`eastus`) or missing required tags is blocked by Azure
    Policy at `lz-pilot`.
 3. **Observability:** Activity Log entries and blob diagnostics appear in
-   `log-lz-pilot-aue`.
+   their respective protected platform and workload workspaces.
 4. **Storage Deny follow-up:** After `lz-audit-storage-public` is verified
    exercised and compliant, promote it to `deny` / `Default` in a separate PR
    in `terraform/governance`.

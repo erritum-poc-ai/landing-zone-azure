@@ -118,17 +118,20 @@ variable "storage_account_name" {
 }
 
 variable "log_analytics_workspace_id" {
-  description = "Resource ID of the central pilot Log Analytics workspace. Set only in HCP Terraform."
+  description = "Resource ID of the capped workload Log Analytics workspace. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false
 
   validation {
-    condition = can(regex(
-      "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
-      var.log_analytics_workspace_id
-    ))
-    error_message = "log_analytics_workspace_id must be a valid Log Analytics workspace ARM resource ID."
+    condition = (
+      can(regex(
+        "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
+        var.log_analytics_workspace_id
+      )) &&
+      endswith(lower(var.log_analytics_workspace_id), "/workspaces/log-lz-pilot-aue")
+    )
+    error_message = "log_analytics_workspace_id must select the capped log-lz-pilot-aue workload workspace."
   }
 }
 

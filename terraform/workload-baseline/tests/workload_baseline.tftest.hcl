@@ -158,3 +158,16 @@ run "reject_worker_without_law" {
 
   expect_failures = [azapi_resource.worker_blob_diagnostics]
 }
+
+run "reject_worker_platform_law" {
+  command = plan
+
+  variables {
+    enable_resources            = true
+    archetype                   = "worker"
+    worker_storage_account_name = "stexampledev001"
+    log_analytics_workspace_id  = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
+  }
+
+  expect_failures = [var.log_analytics_workspace_id]
+}

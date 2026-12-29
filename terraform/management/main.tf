@@ -143,14 +143,14 @@ variable "workload_budgets" {
 }
 
 variable "law_daily_cap_alert_gb" {
-  description = "24-hour billable ingestion threshold (GB) that triggers a warning before hitting the 0.5 GB Log Analytics daily cap."
+  description = "24-hour billable ingestion threshold (GB) that triggers a warning before either 0.5 GB Log Analytics daily cap."
   type        = number
   default     = 0.4
   nullable    = false
 
   validation {
     condition     = var.law_daily_cap_alert_gb > 0 && var.law_daily_cap_alert_gb < 0.5
-    error_message = "law_daily_cap_alert_gb must be greater than 0 and below the 0.5 GB daily cap."
+    error_message = "law_daily_cap_alert_gb must be greater than 0 and below each 0.5 GB daily cap."
   }
 }
 
@@ -239,9 +239,37 @@ resource "azapi_resource" "management_rg" {
   }
 }
 
+# Existing workload-only ingestion tier. Keeping this resource address and name
+# preserves deployed diagnostic destinations while its cap remains isolated.
 resource "azapi_resource" "log_analytics" {
   type      = "Microsoft.OperationalInsights/workspaces@2023-09-01"
   name      = "log-lz-pilot-aue"
+  parent_id = azapi_resource.management_rg.id
+  location  = var.location
+  tags      = local.common_tags
+  body = {
+    properties = {
+      sku = {
+        name = "PerGB2018"
+      }
+      retentionInDays = 90
+      workspaceCapping = {
+        dailyQuotaGb = 0.5
+      }
+      publicNetworkAccessForIngestion = "Enabled"
+      publicNetworkAccessForQuery     = "Enabled"
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Protected platform ingestion tier with capacity independent of workload volume.
+resource "azapi_resource" "platform_log_analytics" {
+  type      = "Microsoft.OperationalInsights/workspaces@2023-09-01"
+  name      = "log-lz-pilot-platform-aue"
   parent_id = azapi_resource.management_rg.id
   location  = var.location
   tags      = local.common_tags
@@ -270,7 +298,7 @@ resource "azapi_resource" "activity_log_diagnostics" {
   parent_id = local.subscription_scope
   body = {
     properties = {
-      workspaceId = azapi_resource.log_analytics.id
+      workspaceId = azapi_resource.platform_log_analytics.id
       logs = [
         for category in concat(local.activity_log_categories, local.disabled_activity_log_categories) : {
           category      = category
@@ -376,8 +404,8 @@ resource "azapi_resource" "management_alert_action_group" {
   }
 }
 
-# Warn before the 0.5 GB daily cap silently drops logs (including StorageBlobLogs
-# used by the missing-backup alert). Grant Log Analytics Reader post-apply.
+# Warn before workload diagnostics reach their isolated 0.5 GB daily cap.
+# Grant Log Analytics Reader to the rule identity post-apply.
 resource "azapi_resource" "law_daily_cap_alert" {
   type      = "Microsoft.Insights/scheduledQueryRules@2023-12-01"
   name      = "alert-lz-law-daily-cap"
@@ -391,11 +419,58 @@ resource "azapi_resource" "law_daily_cap_alert" {
 
   body = {
     properties = {
-      displayName         = "Log Analytics approaching daily cap"
-      description         = "Billable ingestion reached ${var.law_daily_cap_alert_gb} GB over the last 24 hours. Review ingestion by table before the 0.5 GB daily cap interrupts collection."
+      displayName         = "Workload Log Analytics approaching daily cap"
+      description         = "Workload ingestion reached ${var.law_daily_cap_alert_gb} GB over the last 24 hours. Review ingestion by table before the isolated 0.5 GB daily cap interrupts workload collection."
       severity            = 2
       enabled             = true
       scopes              = [azapi_resource.log_analytics.id]
+      evaluationFrequency = "PT1H"
+      windowSize          = "P1D"
+      skipQueryValidation = true
+      autoMitigate        = true
+      criteria = {
+        allOf = [
+          {
+            query               = local.law_daily_cap_query
+            timeAggregation     = "Maximum"
+            metricMeasureColumn = "BillableGB"
+            operator            = "GreaterThanOrEqual"
+            threshold           = var.law_daily_cap_alert_gb
+            failingPeriods = {
+              numberOfEvaluationPeriods = 1
+              minFailingPeriodsToAlert  = 1
+            }
+          }
+        ]
+      }
+      actions = {
+        actionGroups = [azapi_resource.management_alert_action_group.id]
+      }
+    }
+  }
+}
+
+# Platform, security and backup-health signals use an independent quota that
+# workload runtime volume cannot consume. Grant Log Analytics Reader to the
+# rule identity post-apply.
+resource "azapi_resource" "platform_law_daily_cap_alert" {
+  type      = "Microsoft.Insights/scheduledQueryRules@2023-12-01"
+  name      = "alert-lz-platform-law-daily-cap"
+  parent_id = azapi_resource.management_rg.id
+  location  = var.location
+  tags      = local.common_tags
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  body = {
+    properties = {
+      displayName         = "Platform Log Analytics approaching daily cap"
+      description         = "Protected platform ingestion reached ${var.law_daily_cap_alert_gb} GB over the last 24 hours. Review ingestion before the independent 0.5 GB daily cap interrupts collection."
+      severity            = 2
+      enabled             = true
+      scopes              = [azapi_resource.platform_log_analytics.id]
       evaluationFrequency = "PT1H"
       windowSize          = "P1D"
       skipQueryValidation = true
@@ -428,7 +503,19 @@ output "management_resource_group_name" {
 }
 
 output "log_analytics_workspace_id" {
-  description = "Resource ID of the central pilot Log Analytics workspace."
+  description = "Compatibility output for the capped workload Log Analytics workspace."
   value       = azapi_resource.log_analytics.id
+  sensitive   = true
+}
+
+output "workload_log_analytics_workspace_id" {
+  description = "Resource ID of the capped workload Log Analytics workspace."
+  value       = azapi_resource.log_analytics.id
+  sensitive   = true
+}
+
+output "platform_log_analytics_workspace_id" {
+  description = "Resource ID of the independently capped platform and backup Log Analytics workspace."
+  value       = azapi_resource.platform_log_analytics.id
   sensitive   = true
 }

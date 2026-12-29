@@ -37,7 +37,7 @@ variable "subscription_id" {
       lower(var.log_analytics_workspace_id),
       lower("/subscriptions/${var.subscription_id}/")
     )
-    error_message = "subscription_id must be a dedicated backup subscription, not the one holding the central Log Analytics workspace."
+    error_message = "subscription_id must be a dedicated backup subscription, not the one holding the protected platform Log Analytics workspace."
   }
 }
 
@@ -156,7 +156,7 @@ variable "immutability_period_days" {
 }
 
 variable "log_analytics_workspace_id" {
-  description = "Resource ID of the central pilot Log Analytics workspace. Set only in HCP Terraform."
+  description = "Resource ID of the protected pilot platform Log Analytics workspace. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false
@@ -167,6 +167,14 @@ variable "log_analytics_workspace_id" {
       var.log_analytics_workspace_id
     ))
     error_message = "log_analytics_workspace_id must be a valid Log Analytics workspace ARM resource ID."
+  }
+
+  validation {
+    condition = endswith(
+      lower(var.log_analytics_workspace_id),
+      "/resourcegroups/rg-lz-pilot-management-aue/providers/microsoft.operationalinsights/workspaces/log-lz-pilot-platform-aue"
+    )
+    error_message = "log_analytics_workspace_id must select log-lz-pilot-platform-aue, never the workload ingestion workspace."
   }
 }
 
