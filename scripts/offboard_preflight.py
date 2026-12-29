@@ -18,6 +18,7 @@ from pathlib import Path
 
 API = "https://app.terraform.io/api/v2"
 DOWNLOAD_HOSTS = {"app.terraform.io", "archivist.terraform.io"}
+MAX_STATE_BYTES = 64 * 1024 * 1024
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 TERMINAL_STATUSES = {"applied", "discarded", "canceled", "force_canceled", "planned_and_finished", "errored"}
 
@@ -62,7 +63,22 @@ class ReadOnlyHcp:
             req = urllib.request.Request(current, headers=headers, method="GET")
             try:
                 with self._opener.open(req, timeout=30) as resp:
-                    return resp.read()
+                    declared_size = resp.headers.get("Content-Length")
+                    if declared_size is not None:
+                        declared_size = declared_size.strip()
+                        normalized_size = declared_size.lstrip("0") or "0"
+                        max_size = str(MAX_STATE_BYTES)
+                        if (
+                            not declared_size.isascii()
+                            or not declared_size.isdecimal()
+                            or len(normalized_size) > len(max_size)
+                            or (len(normalized_size) == len(max_size) and normalized_size > max_size)
+                        ):
+                            raise Unknown("State download too large or invalid")
+                    state_bytes = resp.read(MAX_STATE_BYTES + 1)
+                    if len(state_bytes) > MAX_STATE_BYTES:
+                        raise Unknown("State download too large or invalid")
+                    return state_bytes
             except urllib.error.HTTPError as err:
                 if err.code in (301, 302, 303, 307, 308):
                     loc = err.headers.get("Location", "")
@@ -73,6 +89,8 @@ class ReadOnlyHcp:
                     continue
                 raise Unknown("State download unavailable") from err
             except OSError as err:
+                raise Unknown("State download unavailable") from err
+            except MemoryError as err:
                 raise Unknown("State download unavailable") from err
         raise Unknown("Too many redirects during state download")
 
@@ -129,7 +147,12 @@ def check_workspace(client, org, workspace):
         expected_serial = sv_attrs.get("serial")
         if not isinstance(dl_url, str) or type(expected_serial) is not int:
             raise Unknown("State version metadata incomplete")
-        state = json.loads(client.download_state(dl_url))
+        try:
+            state = json.loads(client.download_state(dl_url))
+        except (MemoryError, RecursionError, TypeError, ValueError) as err:
+            raise Unknown("Downloaded state invalid") from err
+        if not isinstance(state, dict):
+            raise Unknown("Downloaded state invalid")
         if state.get("serial") != expected_serial:
             raise Unknown("Downloaded state serial mismatch")
         resources = state.get("resources")
