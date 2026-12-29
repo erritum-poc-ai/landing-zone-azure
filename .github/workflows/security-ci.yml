@@ -46,7 +46,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Python metadata for Trivy license detection
+        run: |
+          python -m venv "$RUNNER_TEMP/trivy-python"
+          "$RUNNER_TEMP/trivy-python/bin/python" -m pip install --only-binary=:all: -r jobs/state-backup/requirements.txt
+          "$RUNNER_TEMP/trivy-python/bin/python" -m pip check
       - name: Scan IaC and supported dependency manifests
+        # Synthetic inputs from the mocked Terraform tests. Scoped to this scan only.
+        env:
+          VIRTUAL_ENV: ${{ runner.temp }}/trivy-python
+          TF_VAR_tenant_id: '00000000-0000-0000-0000-000000000001'
+          TF_VAR_subscription_id: '00000000-0000-0000-0000-000000000002'
+          TF_VAR_owner_tag: platform-pilot
+          TF_VAR_budget_start_date: '2026-12-01'
+          TF_VAR_budget_alert_emails: '["alerts@example.com"]'
+          TF_VAR_tag_operation: Merge
+          TF_VAR_storage_account_name: stlzpstatebak0001
+          TF_VAR_log_analytics_workspace_id: /subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue
+          TF_VAR_archetype: static-web
+          TF_VAR_cost_centre_tag: cc-example-app
+          TF_VAR_environment: dev
+          TF_VAR_repo: example-app
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.77.0
