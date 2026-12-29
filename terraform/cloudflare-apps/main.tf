@@ -10,8 +10,8 @@ terraform {
 }
 
 # Authentication is supplied via a sensitive HCP Terraform workspace environment
-# variable `CLOUDFLARE_API_TOKEN` scoped strictly to DNS Edit and Zero Trust
-# Access Apps Edit on the target zones/account. Never commit tokens, account IDs,
+# variable `CLOUDFLARE_API_TOKEN`. Use read-only access for trusted refreshes
+# and keep write access separate. Never commit tokens, account IDs,
 # zone IDs, team domains, or email allowlists to Git.
 provider "cloudflare" {}
 

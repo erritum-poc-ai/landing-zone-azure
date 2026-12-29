@@ -6,8 +6,9 @@ artifact only: it contains no IDs, tokens, or private repository secrets, and
 must not be used to apply changes without a fresh import-only plan review and
 explicit owner confirmation.
 
-Current live inventory (all Terraform `1.17.3`, `execution_mode = remote`,
-`auto_apply = false`, `queue_all_runs = false`):
+Required post-adoption inventory, derived from the current live workspaces (all
+Terraform `1.17.3`, `execution_mode = remote`, `auto_apply = false`,
+`queue_all_runs = false`):
 
 | Workspace | Working directory | VCS | Notes mapped into `hcp-admin` inputs |
 | --- | --- | --- | --- |
@@ -16,7 +17,7 @@ Current live inventory (all Terraform `1.17.3`, `execution_mode = remote`,
 | `state-backup` | `terraform/state-backup` | `landing-zone-azure` (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
 | `workload-smoke` | `terraform/workload-smoke` | `landing-zone-azure` (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
 | `tag-smoke` | `terraform/pilot-smoke` | (none) | `project_key = azure-pilot`, no `vcs_repo` |
-| `cloudflare-apps` | `terraform/cloudflare-apps` | Private repo (`main`) | `project_key = azure-pilot`, `speculative_enabled = true` |
+| `cloudflare-apps` | `terraform/cloudflare-apps` | Private repo (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
 | `pucca-avatar-studio` | `infra/dev` | `pucca-avatar-studio` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = []` |
 | `stock-compare-dev` | `infra/dev` | `stock-compare` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/dev]` |
 | `abs-explorer-staging` | `infra/staging` | `abs-explorer` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/staging]` |
@@ -66,7 +67,7 @@ Set these as sensitive HCP workspace variables in the `hcp-admin` workspace
   cloudflare-apps = {
     project_key           = "azure-pilot"
     working_directory     = "terraform/cloudflare-apps"
-    speculative_enabled   = true
+    speculative_enabled   = false
     vcs_repo = { identifier = "erritum-poc-ai/<private-repo>", branch = "main" }
   }
   pucca-avatar-studio = {
@@ -97,11 +98,15 @@ Set these as sensitive HCP workspace variables in the `hcp-admin` workspace
 
 ## Adoption sequence
 
-1. Record the adoption plan in the private operations journal.
-2. Create the `hcp-admin` seed workspace manually (see `README.md`).
-3. In a private override, add temporary `import {}` blocks for the existing
+1. Before importing `cloudflare-apps`, disable its automatic speculative runs
+   in HCP Terraform, rotate `CLOUDFLARE_API_TOKEN`, and review HCP Terraform and
+   Cloudflare audit history for unexpected plan-time code or token use. Confirm
+   the live workspace now has `speculative_enabled = false`.
+2. Record the adoption plan in the private operations journal.
+3. Create the `hcp-admin` seed workspace manually (see `README.md`).
+4. In a private override, add temporary `import {}` blocks for the existing
    project, teams, and workspaces (resolving HCP object IDs through private
    channels only), then verify an import-only plan (`+0 ~0 -0`) before owner
    confirmation.
-4. Remove the `import {}` blocks in a follow-up reviewed change. Never disable
+5. Remove the `import {}` blocks in a follow-up reviewed change. Never disable
    `prevent_destroy` or enable `auto_apply` to force a clean plan.

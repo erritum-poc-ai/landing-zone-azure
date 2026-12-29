@@ -29,10 +29,15 @@ populated privately in HCP Terraform.
 2. Add temporary Terraform `import {}` blocks so Terraform adopts existing
    resources without disrupting traffic or locking users out.
 3. Supply `account_id`, `app_dns_records`, `access_applications`, and the
-   scoped `CLOUDFLARE_API_TOKEN` (DNS Edit + Access Apps Edit only — never a
-   Global API Key) strictly as sensitive HCP workspace variables.
-4. Keep `auto-apply: false`; confirm the saved plan shows **0 destroys and 0
-   unintended replacements** before owner approval.
+   scoped `CLOUDFLARE_API_TOKEN` strictly as sensitive HCP workspace variables.
+   Keep PR checks offline and credential-free. For refresh on a trusted branch,
+   use a dedicated read-only token scoped to the resources in this workspace.
+   Access-only deployments need no DNS permissions. Reserve narrowly scoped
+   write credentials for a separate trusted deployment context with owner
+   approval before credentials are available. Never use a Global API Key.
+4. Keep `auto-apply: false` and automatic speculative PR plans disabled;
+   confirm the saved plan shows **0 destroys and 0 unintended replacements**
+   before owner approval.
 5. Remove one-time `import {}` blocks in a follow-up PR and confirm a no-op
    plan.
 

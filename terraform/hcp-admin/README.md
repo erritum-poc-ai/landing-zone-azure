@@ -12,8 +12,9 @@ non-secret workspace variables as code.
   real HCP project/team/installation IDs, or tokens to this repository. Supply
   the live workspace map and `github_app_installation_id` only through HCP
   Terraform workspace variables (or an approved private repository).
-- **Hard `auto_apply = false` guardrail:** Input validation rejects any
-  workspace with `auto_apply = true`.
+- **Hard execution guardrails:** Input validation rejects any workspace with
+  `auto_apply = true` or `speculative_enabled = true`. VCS-triggered plans for
+  merged commits on the protected branch remain available for review.
 - **Secrets stay out of Git and state:** `non_sensitive_variables` rejects
   secret-like variable names (`TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, etc.).
   Manage sensitive variables (cloud credentials, tokens, tenant/subscription IDs)
