@@ -123,6 +123,21 @@ identity never needs permission to grant access.
 
 ## Migration from the single daily invocation
 
+Azure does not support changing the existing scheduled query rule's scope.
+For the existing deployment set `retain_legacy_backup_alert = true` before
+planning. Review the move to `missing_backup_alert[0]` with no Azure changes
+to that rule. A new installation leaves the flag false. Stop if a plan would
+delete, replace or repoint the original alert.
+
+Grant the new `alert-lz-state-backup-platform-missing` identity Log Analytics
+Reader on the protected platform workspace. Verify its query and the
+per-workspace rule against fresh data. The old destination can stop receiving
+events during migration, so investigate notifications from the original rule
+separately. Retire it and its grants only in a separately reviewed cleanup
+after both scopes have completed successfully. The legacy resource has
+`prevent_destroy` enabled to guard against accidental removal.
+
+
 Deploy the infrastructure and matching function package as one reviewed
 change. The existing top-level `workspace-runs/`, `state-runs/`, `settings/`
 and `runs/` prefixes remain, but new workspace results add a status directory

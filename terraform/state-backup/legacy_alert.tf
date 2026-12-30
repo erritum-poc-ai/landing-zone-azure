@@ -1,0 +1,75 @@
+# Azure rejects in-place changes to a scheduled query rule's workspace.
+# Keep the original resource at its existing state address during migration.
+variable "retain_legacy_backup_alert" {
+  description = "Set true only for the existing deployment with the original workload-scoped rule."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+locals {
+  legacy_log_workspace_id     = replace(var.log_analytics_workspace_id, "/(?i)log-lz-pilot-platform-aue$/", "log-lz-pilot-aue")
+  legacy_missing_backup_query = <<-KQL
+    StorageBlobLogs
+    | where TimeGenerated > ago(26h)
+    | where AccountName == "${var.storage_account_name}"
+    | where OperationName == "PutBlob" and toint(StatusCode) == 201
+    | where Uri contains "/tfstate-backups/runs/"
+    | summarize Runs = count()
+  KQL
+}
+
+moved {
+  from = azapi_resource.missing_backup_alert
+  to   = azapi_resource.missing_backup_alert[0]
+}
+
+resource "azapi_resource" "missing_backup_alert" {
+  count     = var.retain_legacy_backup_alert ? 1 : 0
+  type      = "Microsoft.Insights/scheduledQueryRules@2023-12-01"
+  name      = "alert-lz-state-backup-missing"
+  parent_id = azapi_resource.backup_rg.id
+  location  = var.location
+  tags      = local.common_tags
+
+  # Keep the existing scope and system identity while the new rule is verified.
+  identity {
+    type = "SystemAssigned"
+  }
+
+  body = {
+    properties = {
+      displayName         = "State backup missing"
+      description         = "No successful state backup run in the last 26 hours. The job failed or did not run."
+      severity            = 1
+      enabled             = true
+      scopes              = [local.legacy_log_workspace_id]
+      evaluationFrequency = "PT1H"
+      windowSize          = "P2D"
+      skipQueryValidation = true
+      autoMitigate        = true
+      criteria = {
+        allOf = [
+          {
+            query               = local.legacy_missing_backup_query
+            timeAggregation     = "Total"
+            metricMeasureColumn = "Runs"
+            operator            = "LessThan"
+            threshold           = 1
+            failingPeriods = {
+              numberOfEvaluationPeriods = 1
+              minFailingPeriodsToAlert  = 1
+            }
+          }
+        ]
+      }
+      actions = {
+        actionGroups = [azapi_resource.alert_action_group.id]
+      }
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

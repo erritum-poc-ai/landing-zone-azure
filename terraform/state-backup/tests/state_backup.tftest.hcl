@@ -250,16 +250,17 @@ run "build_locked_down_backup_job" {
 
   assert {
     condition = (
-      azapi_resource.missing_backup_alert.body.properties.enabled == true &&
-      azapi_resource.missing_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
-      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "ago(26h)") &&
-      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/runs/") &&
-      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "-platform.json") &&
-      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "-workload.json") &&
-      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "dcount(Scope)") &&
-      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, var.storage_account_name) &&
-      azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].operator == "LessThan" &&
-      azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].threshold == 2 &&
+      length(azapi_resource.missing_backup_alert) == 0 &&
+      azapi_resource.platform_missing_backup_alert.body.properties.enabled == true &&
+      azapi_resource.platform_missing_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
+      strcontains(azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].query, "ago(26h)") &&
+      strcontains(azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/runs/") &&
+      strcontains(azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].query, "-platform.json") &&
+      strcontains(azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].query, "-workload.json") &&
+      strcontains(azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].query, "dcount(Scope)") &&
+      strcontains(azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].query, var.storage_account_name) &&
+      azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].operator == "LessThan" &&
+      azapi_resource.platform_missing_backup_alert.body.properties.criteria.allOf[0].threshold == 2 &&
       length(azapi_resource.alert_action_group.body.properties.emailReceivers) == 1
     )
     error_message = "The aggregate alert must require complete records from both isolated scopes within 26 hours."
@@ -444,4 +445,40 @@ run "reject_unbound_inventory" {
   command = plan
   variables { workspace_bindings = {} }
   expect_failures = [var.workspace_bindings]
+}
+
+run "audit_storage_mutations_only" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for key in ["coordination", "packages"] :
+      { for log in azapi_resource.storage_write_audit[key].body.properties.logs : log.category => log.enabled } == {
+        StorageWrite  = true
+        StorageDelete = true
+        StorageRead   = false
+      }
+    ])
+    error_message = "Package and host audits must capture writes and deletes and leave reads disabled."
+  }
+}
+
+run "keep_existing_alert_during_migration" {
+  command = plan
+  variables {
+    retain_legacy_backup_alert = true
+  }
+
+  assert {
+    condition = (
+      azapi_resource.missing_backup_alert[0].name == "alert-lz-state-backup-missing" &&
+      azapi_resource.missing_backup_alert[0].body.properties.enabled &&
+      azapi_resource.missing_backup_alert[0].body.properties.scopes == ["/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"] &&
+      azapi_resource.missing_backup_alert[0].body.properties.criteria.allOf[0].threshold == 1 &&
+      azapi_resource.platform_missing_backup_alert.name == "alert-lz-state-backup-platform-missing" &&
+      azapi_resource.platform_missing_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
+      azapi_resource.platform_missing_backup_alert.body.properties.enabled
+    )
+    error_message = "The migration must preserve the legacy rule and create a distinct platform rule."
+  }
 }
