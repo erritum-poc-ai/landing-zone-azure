@@ -137,7 +137,7 @@ resolve them before the backup window through the approved process.
 1. **Git and static checks:** Scheduled CI validates formatting, mocked
    Terraform tests, lint, and static security scans. Scheduled failures open a
    generic issue for review.
-2. **HCP Terraform plans:** Merging a PR touching a root's path triggers a plan
+2. **HCP Terraform plans:** Exclude the API-only hcp-admin root. A merge for a VCS-connected target triggers a plan
    automatically (`auto-apply` stays off). Review the plan directly in HCP
    Terraform (never paste raw plan output into public issues or PRs).
 3. **Resolving drift:**

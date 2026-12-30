@@ -51,7 +51,7 @@ restore, grant yourself the minimum temporary read access:
    `complete`, and `failures`, then use only `workspaces` entries whose status
    is `copied`.
    The matching independent record is
-   `workspace-runs/<project>/<workspace>/copied/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`.
+   `workspace-runs/<project>/<workspace>/<workspace-id>/copied/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`.
 3. For each selected `copied` entry:
    - Download the blob at `blob`.
    - Parse it as JSON.
@@ -66,7 +66,7 @@ restore, grant yourself the minimum temporary read access:
 
 1. Before applying the infrastructure change, compare `expected_workspaces`
    with the current HCP inventory and classify only platform-owned names in
-   `platform_workspaces`. Every other visible name routes to the workload run.
+   `platform_workspaces`. Every other approved name routes to the workload run.
 2. Apply the Terraform alert and app-setting changes, deploy the matching job
    package, and grant both scheduled-query identities `Log Analytics Reader`
    on the protected workspace as one coordinated change.
@@ -74,8 +74,7 @@ restore, grant yourself the minimum temporary read access:
    workload invocations finish. Legacy unsuffixed `runs/` records are retained
    but deliberately do not satisfy the new aggregate query.
 4. Confirm the 16:30 UTC platform record exists before the 17:00 UTC workload
-   invocation, then confirm every expected workspace has a `copied` or
-   `no-state` result and both alerts resolve.
+   invocation, then confirm every expected workspace has a `copied` result and both alerts resolve.
 5. Keep all legacy immutable records. Restore tooling may continue listing the
    same top-level prefixes, but must recognize the new scope suffix and status
    directory before selecting a recovery point.
@@ -121,3 +120,15 @@ The 90-day time-based immutability policy on the backup storage account was
 period cannot be shortened or removed until protected versions expire. For any
 new backup storage account or container, keep the policy unlocked until a
 restore drill has passed and the owner gives separate, explicit approval.
+
+## Restore and reconcile identity
+
+Match project, name, immutable workspace ID and approved lineage against the
+private inventory before accepting a manifest. Check the ID segment on both
+the state and result URI, then verify the serial and SHA-256 against the
+retrieved bytes. Never select by name alone. A replacement workspace, a
+changed lineage or absent state requires owner reconciliation with historical
+records before changing the binding. Quarantine unrecognized names. New
+workspaces must establish their first state before enrollment. Retain old
+evidence under the original ID. During migration verify legacy records using
+independent historical inventory and exclude them from freshness checks.

@@ -195,3 +195,17 @@ run "reject_both_trigger_prefixes_and_patterns" {
 
   expect_failures = [var.workspaces]
 }
+
+run "deny_vcs_admin" {
+  command = plan
+  variables {
+    projects = { pilot = {} }
+    workspaces = {
+      hcp-admin = {
+        project_key = "pilot"
+        vcs_repo    = { identifier = "sample/config" }
+      }
+    }
+  }
+  expect_failures = [var.workspaces]
+}

@@ -53,8 +53,23 @@ variable "expected_workspaces" {
   }
 }
 
+variable "workspace_bindings" {
+  description = "Privately reviewed project/name to immutable workspace ID and established state lineage."
+  type        = map(object({ id = string, lineage = string }))
+  nullable    = false
+  sensitive   = true
+  validation {
+    condition = length(var.workspace_bindings) <= 100 && length(distinct([for b in values(var.workspace_bindings) : b.id])) == length(var.workspace_bindings) && alltrue(flatten([
+      for project, names in var.expected_workspaces : [
+        for name in names : try(can(regex("^ws-[a-zA-Z0-9]+$", var.workspace_bindings["${project}/${name}"].id)) && length(trimspace(var.workspace_bindings["${project}/${name}"].lineage)) > 0, false)
+      ]
+    ]))
+    error_message = "Bind each inventoried workspace to a distinct HCP ID and approved lineage."
+  }
+}
+
 variable "platform_workspaces" {
-  description = "Explicit platform-owned names backed up by the first invocation; every other visible workspace runs later."
+  description = "Explicit platform-owned names backed up by the first invocation; other inventoried workspaces run later."
   type        = map(list(string))
   default = {
     azure-pilot = [
@@ -95,10 +110,11 @@ variable "export_app_name_prefixes" {
 
 locals {
   # Globally unique names, derived so no extra private variables are needed.
-  name_suffix       = substr(sha256(lower(var.subscription_id)), 0, 10)
-  key_vault_name    = "kv-lzbk-${local.name_suffix}"
-  host_storage_name = "stlzbkfn${local.name_suffix}"
-  function_app_name = "func-lz-backup-${local.name_suffix}"
+  name_suffix          = substr(sha256(lower(var.subscription_id)), 0, 10)
+  key_vault_name       = "kv-lzbk-${local.name_suffix}"
+  package_storage_name = "stlzbkpkg${local.name_suffix}"
+  host_storage_name    = "stlzbkfn${local.name_suffix}"
+  function_app_name    = "func-lz-backup-${local.name_suffix}"
 
   job_subnet_name           = "snet-backup-job"
   job_subnet_id             = "${azapi_resource.backup_vnet.id}/subnets/${local.job_subnet_name}"
@@ -117,6 +133,7 @@ locals {
     HCP_ORGANIZATION                 = "erritum-poc-ai"
     HCP_PROJECT                      = join(",", var.hcp_projects)
     EXPECTED_WORKSPACES              = jsonencode(var.expected_workspaces)
+    WORKSPACE_BINDINGS               = jsonencode(var.workspace_bindings)
     PLATFORM_WORKSPACES              = jsonencode(var.platform_workspaces)
     EXPORT_SUBSCRIPTION_IDS          = "${local.pilot_subscription_id},${var.subscription_id}"
     EXPORT_APP_NAME_PREFIX           = join(",", var.export_app_name_prefixes)
@@ -124,7 +141,7 @@ locals {
 
   expected_workspace_rows = flatten([
     for project, workspaces in var.expected_workspaces : [
-      for workspace in workspaces : "    \"${project}\", \"${workspace}\""
+      for workspace in workspaces : "    \"${project}\", \"${workspace}\", \"${try(var.workspace_bindings["${project}/${workspace}"].id, "missing")}\""
     ]
   ])
 
@@ -144,7 +161,7 @@ locals {
   # Failed outcomes have a status-qualified path too, but only copied and
   # no-state results prove that a workspace was successfully observed.
   missing_workspace_query = <<-KQL
-    let ExpectedWorkspaces = datatable(Project:string, Workspace:string) [
+    let ExpectedWorkspaces = datatable(Project:string, Workspace:string, WorkspaceId:string) [
     ${join(",\n", local.expected_workspace_rows)}
     ];
     let FreshWorkspaces = StorageBlobLogs
@@ -152,11 +169,11 @@ locals {
     | where AccountName == "${var.storage_account_name}"
     | where OperationName == "PutBlob" and toint(StatusCode) == 201
     | where Uri contains "/tfstate-backups/workspace-runs/"
-    | parse Uri with * "/tfstate-backups/workspace-runs/" Project:string "/" Workspace:string "/" Status:string "/" *
-    | where Status in ("copied", "no-state")
-    | distinct Project, Workspace;
+    | parse Uri with * "/tfstate-backups/workspace-runs/" Project:string "/" Workspace:string "/" WorkspaceId:string "/" Status:string "/" *
+    | where Status == "copied"
+    | distinct Project, Workspace, WorkspaceId;
     ExpectedWorkspaces
-    | join kind=leftanti FreshWorkspaces on Project, Workspace
+    | join kind=leftanti FreshWorkspaces on Project, Workspace, WorkspaceId
     | summarize MissingWorkspaces = count() by Project, Workspace
   KQL
 }
@@ -284,7 +301,7 @@ resource "azapi_resource" "key_vault_diagnostics" {
   }
 }
 
-# The Functions platform needs its own storage. It holds the code package and
+# The Functions platform needs its own storage. The host account holds only
 # timer locks, never backups.
 resource "azapi_resource" "host_storage_account" {
   type      = "Microsoft.Storage/storageAccounts@2023-05-01"
@@ -326,6 +343,55 @@ resource "azapi_resource" "deployment_container" {
       publicAccess = "None"
     }
   }
+}
+
+resource "azapi_resource" "package_storage_account" {
+  type      = "Microsoft.Storage/storageAccounts@2023-05-01"
+  name      = local.package_storage_name
+  parent_id = azapi_resource.backup_rg.id
+  location  = var.location
+  tags      = local.common_tags
+  body = {
+    kind = "StorageV2"
+    sku = {
+      name = "Standard_LRS"
+    }
+    properties = {
+      accessTier                   = "Hot"
+      allowBlobPublicAccess        = false
+      allowCrossTenantReplication  = false
+      allowSharedKeyAccess         = false
+      defaultToOAuthAuthentication = true
+      minimumTlsVersion            = "TLS1_2"
+      publicNetworkAccess          = "Enabled"
+      supportsHttpsTrafficOnly     = true
+      networkAcls = {
+        bypass        = "None"
+        defaultAction = "Deny"
+        virtualNetworkRules = [
+          { id = local.job_subnet_id },
+        ]
+      }
+    }
+  }
+}
+
+resource "azapi_resource" "package_container" {
+  type      = "Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01"
+  name      = local.deployment_container_name
+  parent_id = "${azapi_resource.package_storage_account.id}/blobServices/default"
+  body = {
+    properties = {
+      publicAccess = "None"
+    }
+  }
+}
+
+resource "azapi_resource" "package_versions" {
+  type      = "Microsoft.Storage/storageAccounts/blobServices@2023-05-01"
+  name      = "default"
+  parent_id = azapi_resource.package_storage_account.id
+  body      = { properties = { isVersioningEnabled = true } }
 }
 
 resource "azapi_resource" "job_plan" {
@@ -378,7 +444,7 @@ resource "azapi_resource" "backup_job" {
         deployment = {
           storage = {
             type  = "blobContainer"
-            value = "https://${local.host_storage_name}.blob.core.windows.net/${local.deployment_container_name}"
+            value = "https://${local.package_storage_name}.blob.core.windows.net/${local.deployment_container_name}"
             authentication = {
               type                           = "UserAssignedIdentity"
               userAssignedIdentityResourceId = azapi_resource.job_identity.id
@@ -398,7 +464,8 @@ resource "azapi_resource" "backup_job" {
   }
 
   depends_on = [
-    azapi_resource.deployment_container,
+    azapi_resource.package_container,
+    azapi_resource.package_versions,
     azapi_resource.host_storage_account,
   ]
 }
@@ -564,4 +631,32 @@ output "backup_key_vault_name" {
   description = "Name of the Key Vault that holds the HCP team token."
   value       = azapi_resource.key_vault.name
   sensitive   = true
+}
+
+# The release identity is deliberately absent from backup_job.identity_ids.
+# As with the runtime, its narrow role assignment is made out of band.
+resource "azapi_resource" "package_publisher" {
+  type      = "Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31"
+  name      = "id-lz-backup-package-publisher"
+  parent_id = azapi_resource.backup_rg.id
+  location  = var.location
+  tags      = local.common_tags
+  body      = {}
+}
+
+resource "azapi_resource" "storage_write_audit" {
+  for_each = {
+    packages     = azapi_resource.package_storage_account.id
+    coordination = azapi_resource.host_storage_account.id
+  }
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  name      = "diag-backup-${each.key}-writes"
+  parent_id = "${each.value}/blobServices/default"
+  body = {
+    properties = {
+      workspaceId                 = var.log_analytics_workspace_id
+      logAnalyticsDestinationType = "Dedicated"
+      logs                        = [for category in ["StorageWrite", "StorageDelete"] : { category = category, enabled = true }]
+    }
+  }
 }

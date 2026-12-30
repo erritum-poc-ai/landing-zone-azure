@@ -52,11 +52,10 @@ Backup job (`job.tf`):
   instance, identity-only deployment, basic publishing credentials off,
   `FunctionAppLogs` to protected platform Log Analytics). Its 16:30 UTC timer
   handles explicitly named platform workspaces; its 17:00 UTC timer handles
-  every other visible workspace.
+  every other approved workspace.
 - Aggregate email alert that requires complete `platform` and `workload`
   records under `runs/` within 26 hours.
-- Separate workspace-freshness alert that compares successful `copied` or
-  `no-state` result writes with the explicit `expected_workspaces` inventory.
+- Separate workspace-freshness alert that compares successful `copied` result writes with the explicit `expected_workspaces` inventory.
   Failed and partial records cannot satisfy either alert.
 
 The job code is deployed separately from `jobs/state-backup/`.
@@ -109,7 +108,9 @@ identity never needs permission to grant access.
 
 | Identity | Access | Scope |
 | --- | --- | --- |
-| Job | `Storage Blob Data Owner` | Function host storage account |
+| Job | Container-scoped lease and blob coordination permissions | Precreated host coordination containers only |
+| Job | Storage Blob Data Reader | Separate package account, app-package container only |
+| Dedicated release principal, never attached to the Function | Storage Blob Data Contributor | Separate package account, app-package container only |
 | Job | Custom role with only the `blobs/add/action` data action | `tfstate-backups` container |
 | Job | `Key Vault Secrets User` | Token vault |
 | Job | Custom role that reads role assignments and definitions | Pilot and backup subscriptions |
@@ -126,8 +127,7 @@ immutable objects are retained.
 
 The aggregate query intentionally ignores legacy unsuffixed complete records,
 so it remains active until both new timers finish successfully. The workspace
-query also remains active until every configured name has a fresh `copied` or
-`no-state` result. Grant each new alert identity access, verify the 16:30 UTC
+query also remains active until every configured name has a fresh `copied` result. Grant each new alert identity access, verify the 16:30 UTC
 platform result before the 17:00 UTC workload result, then confirm both alerts
 resolve. Do not silence either alert or treat a partial state-run manifest as a
 complete record during the transition.
@@ -150,3 +150,22 @@ terraform -chdir=terraform/state-backup validate
 terraform -chdir=terraform/state-backup test
 tflint --chdir=terraform/state-backup
 ```
+
+## Required migration before deploying this revision
+
+Set the private sensitive HCP map `workspace_bindings` using project/name
+keys and independently verified `id` and `lineage` fields. Keep the inventory
+within 100 workspaces. Each invocation allows 8 MiB of HCP listing data,
+five pages and 200 entries per list. Workers stop starting with less than
+120 seconds left in the seven-minute work window. Reserve remaining time for
+results, settings and alerts. Reconcile inventory errors before the next run.
+
+Stage the versioned package account and container, authorize a dedicated
+publisher, upload the reviewed package and verify its digest before updating
+the site. Keep the old package for rollback until cutover. Remove account-wide
+host grants and verify inherited permissions. Check that the runtime can
+acquire a host lease and read the package but cannot create, overwrite or
+delete package blobs. Check that only the publisher can update packages.
+Verify both timers, alerts and diagnostic delivery after deployment. Investigate
+package writes by anyone except the publisher and coordination writes outside
+the host containers. Do not grant package write to the runtime for deployment.

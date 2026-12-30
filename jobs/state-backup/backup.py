@@ -5,6 +5,7 @@ import logging
 import mmap
 import os
 import tempfile
+from time import monotonic
 
 from http_client import HttpError
 from state_metadata import read_state_metadata
@@ -54,6 +55,7 @@ def back_up_projects(
                 failures.append(f"project:{project}")
             for name in sorted(scoped_names):
                 entry = {
+                    "workspaceId": hcp.bindings[f"{project}/{name}"]["id"],
                     "project": project,
                     "workspace": name,
                     "status": "failed",
@@ -86,7 +88,7 @@ def write_workspace_result(writer, now, entry):
     writer.create(
         (
             f"workspace-runs/{entry['project']}/{entry['workspace']}/"
-            f"{entry['status']}/{date}/{time}.json"
+            f"{entry['workspaceId']}/{entry['status']}/{date}/{time}.json"
         ),
         json.dumps({"finished": now.isoformat(), **entry}, indent=2, sort_keys=True).encode(),
     )
@@ -105,56 +107,30 @@ def back_up_state(
     """Back up one workspace trust scope. One failure does not stop the others."""
     workspace_runner = workspace_runner or back_up_workspace
     date, time = stamp(now)
-    workspaces = hcp.workspaces(hcp.project_id(project))
-    if not workspaces:
-        raise RuntimeError("no workspaces visible to the HCP token")
-
+    project_id = hcp.project_id(project)
     results, failures = [], []
-    expected = set(expected_names)
-    selected_expected = select_names(expected_names, platform_names, scope)
-    discovered = {workspace["attributes"]["name"] for workspace in workspaces}
-
-    # Inventory omissions are explicit failed results. They cannot disappear
-    # merely because HCP discovery returned no object for the expected name.
-    for name in sorted(selected_expected - discovered):
-        entry = {
-            "project": project,
-            "workspace": name,
-            "status": "failed",
-            "error": "workspace not visible",
-        }
-        results.append(entry)
-        failures.append(f"missing:{project}/{name}")
+    # Resolve only enrolled IDs before attempting optional inventory discovery.
+    for name in sorted(select_names(expected_names, platform_names, scope)):
+        binding = hcp.bindings[f"{project}/{name}"]
         try:
-            write_workspace_result(writer, now, entry)
-        except Exception as error:  # noqa: BLE001 - continue with visible workspaces
-            log.error("Result record failed for workspace %s: %s", name, describe(error))
-            failures.append(f"result:{project}/{name}")
-
-    selected = [
-        workspace
-        for workspace in workspaces
-        if (workspace["attributes"]["name"] in set(platform_names)) == (scope == "platform")
-    ]
-    for workspace in selected:
-        name = workspace["attributes"]["name"]
-        if name not in expected:
-            # New workspaces are still copied by the workload invocation, but
-            # the run remains incomplete until Terraform's alert inventory is
-            # reviewed and updated.
-            failures.append(f"inventory:{project}/{name}")
-        try:
+            if monotonic() + 120 >= hcp.deadline:
+                raise TimeoutError("reserved manifest time")
+            workspace = hcp.get(f"/workspaces/{binding['id']}")["data"]
+            if (workspace["id"] != binding["id"] or workspace["attributes"]["name"] != name
+                    or workspace["relationships"]["project"]["data"]["id"] != project_id):
+                raise RuntimeError("workspace identity mismatch")
             result = workspace_runner(hcp, writer, project, workspace["id"], name, date, time)
+            if result["status"] != "copied" or result["lineage"] != binding["lineage"]:
+                raise RuntimeError("state continuity check failed")
             entry = {**result, "project": project}
-            if entry["status"] == "no-state":
-                log.info("Workspace %s has no state yet", name)
-            else:
-                log.info("Copied state for workspace %s", name)
+            log.info("Copied state for workspace %s", name)
         except Exception as error:  # noqa: BLE001 - report all, then fail the run
-            detail = describe(error)
+            missing = isinstance(error, HttpError) and error.status == 404
+            detail = "workspace not visible" if missing else describe(error)
             log.error("Backup failed for workspace %s: %s", name, detail)
             entry = {"project": project, "workspace": name, "status": "failed", "error": detail}
-            failures.append(f"{project}/{name}")
+            failures.append(("missing:" if missing else "") + f"{project}/{name}")
+        entry["workspaceId"] = binding["id"]
         results.append(entry)
 
         # Persist each outcome before processing the next tenant. A malformed
@@ -165,6 +141,13 @@ def back_up_state(
         except Exception as error:  # noqa: BLE001 - continue with remaining workspaces
             log.error("Result record failed for workspace %s: %s", name, describe(error))
             failures.append(f"result:{project}/{name}")
+    if scope == "workload":
+        try:
+            visible = {w["attributes"]["name"] for w in hcp.workspaces(project_id)}
+            failures.extend(f"inventory:{project}/{name}" for name in sorted(visible - set(expected_names)))
+        except Exception as error:
+            log.error("Inventory incomplete for %s: %s", project, describe(error))
+            failures.append(f"inventory:{project}")
     return results, failures
 
 
@@ -205,7 +188,7 @@ def back_up_workspace(hcp, writer, project, workspace_id, name, date, time):
             "serial": serial,
             "lineage": lineage,
             "sha256": streamed.sha256,
-            "blob": f"{project}/{name}/{date}/{time}-{version['id']}.tfstate",
+            "blob": f"{project}/{name}/{workspace_id}/{date}/{time}-{version['id']}.tfstate",
         }
         writer.create_file(
             entry["blob"],

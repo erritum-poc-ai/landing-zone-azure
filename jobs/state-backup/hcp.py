@@ -1,6 +1,8 @@
 """Read-only HCP Terraform API access."""
 
 import urllib.parse
+import json
+import time
 
 API = "https://app.terraform.io/api/v2"
 API_HOSTS = {"app.terraform.io"}
@@ -16,14 +18,33 @@ class Hcp:
             "Content-Type": "application/vnd.api+json",
         }
         self.organization = organization
+        self.deadline = time.monotonic() + 420
+        self.remaining = 8 * 1024 * 1024
+        self.bindings = {}
 
     def get(self, path):
-        return self._client.get_json(f"{API}{path}", self._headers, API_HOSTS)
+        if self.remaining <= 0 or time.monotonic() >= self.deadline:
+            raise RuntimeError("HCP read budget exceeded")
+        raw = self._client.request("GET", f"{API}{path}", self._headers, allowed_hosts=API_HOSTS,
+                                   max_bytes=min(self.remaining, 1024 * 1024))
+        self.remaining -= len(raw)
+        return json.loads(raw)
 
     def pages(self, path):
         url = f"{API}{path}"
+        seen = set()
+        count = 0
         while url:
-            page = self._client.get_json(url, self._headers, API_HOSTS)
+            if url in seen or len(seen) >= 5 or time.monotonic() >= self.deadline or self.remaining <= 0:
+                raise RuntimeError("HCP discovery budget exceeded")
+            seen.add(url)
+            raw = self._client.request("GET", url, self._headers, allowed_hosts=API_HOSTS,
+                                       max_bytes=min(self.remaining, 1024 * 1024))
+            self.remaining -= len(raw)
+            page = json.loads(raw)
+            count += len(page["data"])
+            if count > 200:
+                raise RuntimeError("HCP item budget exceeded")
             yield from page["data"]
             url = (page.get("links") or {}).get("next")
 

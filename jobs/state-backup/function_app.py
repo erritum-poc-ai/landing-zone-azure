@@ -18,8 +18,8 @@ def platform_state_backup(timer: func.TimerRequest) -> None:
     job.run(os.environ, datetime.datetime.now(datetime.timezone.utc), "platform")
 
 
-# The later invocation processes every workspace not explicitly assigned to
-# the platform scope, including new workspaces pending an inventory update.
+# The later invocation processes each approved workspace outside
+# the platform scope. Unapproved discoveries await reconciliation.
 @app.timer_trigger(schedule="0 0 17 * * *", arg_name="timer", use_monitor=True)
 def workload_state_backup(timer: func.TimerRequest) -> None:
     job.run(os.environ, datetime.datetime.now(datetime.timezone.utc), "workload")

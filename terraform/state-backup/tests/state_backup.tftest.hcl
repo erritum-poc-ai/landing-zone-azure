@@ -3,6 +3,20 @@ mock_provider "azapi" {
 }
 
 variables {
+  workspace_bindings = {
+    "azure-pilot/governance"           = { id = "ws-test0", lineage = "example" }
+    "azure-pilot/management"           = { id = "ws-test1", lineage = "example" }
+    "azure-pilot/state-backup"         = { id = "ws-test2", lineage = "example" }
+    "azure-pilot/workload-smoke"       = { id = "ws-test3", lineage = "example" }
+    "azure-pilot/tag-smoke"            = { id = "ws-test4", lineage = "example" }
+    "azure-pilot/cloudflare-apps"      = { id = "ws-test5", lineage = "example" }
+    "azure-pilot/pucca-avatar-studio"  = { id = "ws-test6", lineage = "example" }
+    "azure-pilot/stock-compare-dev"    = { id = "ws-test7", lineage = "example" }
+    "azure-pilot/abs-explorer-staging" = { id = "ws-test8", lineage = "example" }
+    "azure-pilot/abs-explorer-prod"    = { id = "ws-test9", lineage = "example" }
+    "lz-workloads/app-dev"             = { id = "ws-other", lineage = "example" }
+  }
+
   tenant_id                  = "00000000-0000-0000-0000-000000000001"
   subscription_id            = "00000000-0000-0000-0000-000000000002"
   owner_tag                  = "platform-pilot"
@@ -185,6 +199,9 @@ run "build_locked_down_backup_job" {
       azapi_resource.host_storage_account.body.properties.allowBlobPublicAccess == false &&
       azapi_resource.host_storage_account.body.properties.networkAcls.defaultAction == "Deny" &&
       length(azapi_resource.host_storage_account.body.properties.networkAcls.virtualNetworkRules) == 1 &&
+      azapi_resource.package_storage_account.name != azapi_resource.host_storage_account.name &&
+      azapi_resource.package_versions.body.properties.isVersioningEnabled &&
+      strcontains(azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.value, azapi_resource.package_storage_account.name) &&
       azapi_resource.host_storage_account.name != var.storage_account_name &&
       can(regex("^stlzbkfn[0-9a-f]{10}$", azapi_resource.host_storage_account.name))
     )
@@ -211,7 +228,7 @@ run "build_locked_down_backup_job" {
       toset([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.name]) == toset([
         "AzureWebJobsStorage__accountName", "AzureWebJobsStorage__credential", "AzureWebJobsStorage__clientId",
         "AZURE_CLIENT_ID", "BACKUP_BLOB_ENDPOINT", "BACKUP_CONTAINER", "HCP_TOKEN_SECRET_URI",
-        "HCP_ORGANIZATION", "HCP_PROJECT", "EXPECTED_WORKSPACES", "PLATFORM_WORKSPACES",
+        "HCP_ORGANIZATION", "HCP_PROJECT", "WORKSPACE_BINDINGS", "EXPECTED_WORKSPACES", "PLATFORM_WORKSPACES",
         "EXPORT_SUBSCRIPTION_IDS", "EXPORT_APP_NAME_PREFIX",
       ]) &&
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_SUBSCRIPTION_IDS"]) == "00000000-0000-0000-0000-000000000003,00000000-0000-0000-0000-000000000002" &&
@@ -255,7 +272,7 @@ run "build_locked_down_backup_job" {
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "ExpectedWorkspaces = datatable") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "\"azure-pilot\", \"governance\"") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/workspace-runs/") &&
-      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "Status in (\"copied\", \"no-state\")") &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "Status == \"copied\"") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "join kind=leftanti") &&
       azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].operator == "GreaterThan" &&
       azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].threshold == 0 &&
@@ -421,4 +438,10 @@ override_resource {
   values = {
     id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Insights/actionGroups/ag-backup"
   }
+}
+
+run "reject_unbound_inventory" {
+  command = plan
+  variables { workspace_bindings = {} }
+  expect_failures = [var.workspace_bindings]
 }

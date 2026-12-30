@@ -128,6 +128,9 @@ def export_hcp(hcp, project):
     workspaces = []
     for workspace in hcp.workspaces(project_id):
         attributes = workspace["attributes"]
+        binding = hcp.bindings.get(f"{project}/{attributes['name']}")
+        if not binding or binding["id"] != workspace["id"]:
+            continue
         repo = attributes.get("vcs-repo") or {}
         workspaces.append(
             {

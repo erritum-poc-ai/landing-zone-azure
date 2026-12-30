@@ -9,9 +9,8 @@ terraform {
   }
 }
 
-# Authentication is supplied via a sensitive HCP Terraform workspace environment
-# variable `TFE_TOKEN` (short-lived/rotated admin token scoped to the org).
-# Never commit HCP Terraform tokens or private repository names to Git.
+# No standing credentials. Refresh with read-only access. Administrative
+# operations require an approved immutable bundle in an isolated non-VCS run.
 provider "tfe" {}
 
 variable "organization" {
@@ -100,6 +99,7 @@ variable "workspaces" {
     condition = alltrue([
       for k, w in var.workspaces :
       can(regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$", k)) &&
+      (w.vcs_repo == null || (lower(k) != "hcp-admin" && !can(regex("(^|/)hcp-admin/?$", lower(w.working_directory))))) &&
       contains(keys(var.projects), w.project_key) &&
       can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", w.terraform_version)) &&
       contains(["remote", "local", "agent"], w.execution_mode) &&
