@@ -469,11 +469,13 @@ resource "azapi_resource" "backup_job" {
       functionAppConfig = {
         deployment = {
           storage = {
-            type  = "blobContainer"
+            # ARM returns these spellings for the restored package. Match them
+            # exactly so a refresh never asks routine apply to rewrite the site.
+            type  = var.retain_rollback_package ? "BlobContainer" : "blobContainer"
             value = "https://${local.rollback_storage_name}.blob.core.windows.net/${local.deployment_container_name}"
             authentication = {
               type                           = "UserAssignedIdentity"
-              userAssignedIdentityResourceId = azapi_resource.job_identity.id
+              userAssignedIdentityResourceId = var.retain_rollback_package ? replace(azapi_resource.job_identity.id, "/resourceGroups/", "/resourcegroups/") : azapi_resource.job_identity.id
             }
           }
         }
