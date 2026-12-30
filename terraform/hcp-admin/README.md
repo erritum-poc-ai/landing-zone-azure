@@ -52,3 +52,42 @@ terraform -chdir=terraform/hcp-admin validate
 terraform -chdir=terraform/hcp-admin test
 tflint --chdir=terraform/hcp-admin
 ```
+
+## Isolated administration workspaces
+
+Set `enable_platform_admin_workspaces = true` in the private, API-driven
+`hcp-admin` workspace to manage these resources alongside the existing maps.
+
+| Workspace | Working directory in its own reviewed configuration archive |
+| --- | --- |
+| `cloudflare-credentials` | `terraform/cloudflare-credentials` |
+| `github-admin` | `terraform/github-admin` |
+
+Both use the dedicated `platform-administration` project. The root owns
+workspace settings only. No provider credentials, repository links, team
+grants or target configurations are installed by this switch. Keep repository
+identifiers in the private operations inventory. Do not duplicate these names
+in the general input maps. Once created, leave the switch enabled.
+Deletion protection rejects accidental removal.
+
+1. Reconcile the private inventory against live metadata. Remove obsolete
+   `vcs_repo` entries for already disconnected applications and supply the
+   verified private `trusted_cloudflare_repository` for the platform link.
+   Do not disconnect or reconnect live repositories in this operation.
+2. Follow the immutable bundle and short-lived identity procedure above.
+   Use the existing reviewed root and lock file. First request a plan-only
+   run with the switch enabled. Verify the only additions are
+   `tfe_project.platform[0]`, two `tfe_workspace.platform` instances and
+   two `tfe_workspace_settings.platform` instances. The project and workspace
+   name outputs should include the additions. Stop on any other resource
+   changes, imports or drift.
+3. Before a standard run, persist the verified private inputs, including the
+   switch. Use a short-lived provider identity authorized to create the project
+   and its workspaces and read existing managed resources. Permission to queue
+   an HCP run alone does not grant those provider permissions. Review the
+   saved plan again before manual approval.
+4. Verify both workspaces use remote execution, have no state consumers and
+   have automatic applies and speculative execution disabled. Review inherited
+   organization access, variable sets and backup access before adding any
+   privileged credentials. Commission the two workspaces separately. Keep
+   credential delivery in a single workspace to avoid sharing token state.
