@@ -6,9 +6,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    # Daily overnight Sydney time (16:47 UTC), staggered from the Terraform workflow.
-    - cron: '47 16 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -26,6 +23,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify scheduled and branch security checks match
+        run: |
+          set -euo pipefail
+          scan_jobs() {
+            awk '/^  track-scheduled-failure:/ { exit } /^jobs:$/ { show=1 } show && NF { print }' "$1"
+          }
+          diff -u <(scan_jobs .github/workflows/security-ci.yml) <(scan_jobs .github/workflows/scheduled-security.yml)
       - name: Lint workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
@@ -70,6 +74,19 @@ jobs:
           TF_VAR_cost_centre_tag: cc-example-app
           TF_VAR_environment: dev
           TF_VAR_repo: example-app
+          TF_VAR_workspace_bindings: >-
+            {
+            "azure-pilot/governance": {"id": "ws-test0", "lineage": "example"},
+            "azure-pilot/management": {"id": "ws-test1", "lineage": "example"},
+            "azure-pilot/state-backup": {"id": "ws-test2", "lineage": "example"},
+            "azure-pilot/workload-smoke": {"id": "ws-test3", "lineage": "example"},
+            "azure-pilot/tag-smoke": {"id": "ws-test4", "lineage": "example"},
+            "azure-pilot/cloudflare-apps": {"id": "ws-test5", "lineage": "example"},
+            "azure-pilot/pucca-avatar-studio": {"id": "ws-test6", "lineage": "example"},
+            "azure-pilot/stock-compare-dev": {"id": "ws-test7", "lineage": "example"},
+            "azure-pilot/abs-explorer-staging": {"id": "ws-test8", "lineage": "example"},
+            "azure-pilot/abs-explorer-prod": {"id": "ws-test9", "lineage": "example"}
+            }
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.77.0
@@ -96,26 +113,3 @@ jobs:
             echo '::error::Secret scan failed. Run Gitleaks with redaction in a private checkout to diagnose; do not paste findings into this repository.'
             exit 1
           fi
-
-  track-scheduled-failure:
-    name: Track scheduled security check failure
-    needs: [workflow-security, source-security, secret-scan]
-    if: ${{ github.event_name == 'schedule' && failure() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      - name: Open a generic follow-up issue if none is open
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          title='Triage a scheduled security check failure'
-          open_issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
-            --jq '.[] | select(.pull_request == null and .user.login == "github-actions[bot]") | .title')
-          if grep -Fxq "$title" <<< "$open_issues"; then
-            exit 0
-          fi
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body \
-            "A [scheduled security check]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) did not pass. Check for a tool failure or a finding, then review the fix in a PR. Investigate sensitive details privately; do not post credentials or private evidence here."
