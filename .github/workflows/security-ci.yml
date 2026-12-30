@@ -6,9 +6,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    # Daily overnight Sydney time (16:47 UTC), staggered from the Terraform workflow.
-    - cron: '47 16 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -26,6 +23,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify scheduled and branch security checks match
+        run: |
+          set -euo pipefail
+          scan_jobs() {
+            awk '/^  track-scheduled-failure:/ { exit } /^jobs:$/ { show=1 } show && NF { print }' "$1"
+          }
+          diff -u <(scan_jobs .github/workflows/security-ci.yml) <(scan_jobs .github/workflows/scheduled-security.yml)
       - name: Lint workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12

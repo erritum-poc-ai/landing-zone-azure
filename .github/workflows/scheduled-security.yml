@@ -1,18 +1,121 @@
-name: Report scheduled security failures
+name: Scheduled security checks
 
 on:
-  workflow_run:
-    workflows: [Static security checks]
-    types: [completed]
-    branches: [main]
+  schedule:
+    # Daily overnight Sydney time (16:47 UTC), staggered from the Terraform workflow.
+    - cron: '47 16 * * *'
 
-permissions: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
-# Never check out code or consume artifacts in this issue-only workflow.
+permissions:
+  contents: read
+
 jobs:
+  workflow-security:
+    name: Workflow lint and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify scheduled and branch security checks match
+        run: |
+          set -euo pipefail
+          scan_jobs() {
+            awk '/^  track-scheduled-failure:/ { exit } /^jobs:$/ { show=1 } show && NF { print }' "$1"
+          }
+          diff -u <(scan_jobs .github/workflows/security-ci.yml) <(scan_jobs .github/workflows/scheduled-security.yml)
+      - name: Lint workflows
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint"
+      - name: Audit workflows
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false
+          online-audits: false
+          strict-collection: true
+
+  source-security:
+    name: IaC and dependency security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Python metadata for Trivy license detection
+        run: |
+          python -m venv "$RUNNER_TEMP/trivy-python"
+          "$RUNNER_TEMP/trivy-python/bin/python" -m pip install --only-binary=:all: -r jobs/state-backup/requirements.txt
+          "$RUNNER_TEMP/trivy-python/bin/python" -m pip check
+      - name: Scan IaC and supported dependency manifests
+        # Synthetic inputs from the mocked Terraform tests. Scoped to this scan only.
+        env:
+          VIRTUAL_ENV: ${{ runner.temp }}/trivy-python
+          TF_VAR_tenant_id: '00000000-0000-0000-0000-000000000001'
+          TF_VAR_subscription_id: '00000000-0000-0000-0000-000000000002'
+          TF_VAR_owner_tag: platform-pilot
+          TF_VAR_budget_start_date: '2026-12-01'
+          TF_VAR_budget_alert_emails: '["alerts@example.com"]'
+          TF_VAR_tag_operation: Merge
+          TF_VAR_storage_account_name: stlzpstatebak0001
+          TF_VAR_log_analytics_workspace_id: /subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue
+          TF_VAR_archetype: static-web
+          TF_VAR_cost_centre_tag: cc-example-app
+          TF_VAR_environment: dev
+          TF_VAR_repo: example-app
+          TF_VAR_workspace_bindings: >-
+            {
+            "azure-pilot/governance": {"id": "ws-test0", "lineage": "example"},
+            "azure-pilot/management": {"id": "ws-test1", "lineage": "example"},
+            "azure-pilot/state-backup": {"id": "ws-test2", "lineage": "example"},
+            "azure-pilot/workload-smoke": {"id": "ws-test3", "lineage": "example"},
+            "azure-pilot/tag-smoke": {"id": "ws-test4", "lineage": "example"},
+            "azure-pilot/cloudflare-apps": {"id": "ws-test5", "lineage": "example"},
+            "azure-pilot/pucca-avatar-studio": {"id": "ws-test6", "lineage": "example"},
+            "azure-pilot/stock-compare-dev": {"id": "ws-test7", "lineage": "example"},
+            "azure-pilot/abs-explorer-staging": {"id": "ws-test8", "lineage": "example"},
+            "azure-pilot/abs-explorer-prod": {"id": "ws-test9", "lineage": "example"}
+            }
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: misconfig,vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          cache: false
+
+  secret-scan:
+    name: Committed secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan repository history without exposing findings in public logs
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          if ! "$(go env GOPATH)/bin/gitleaks" git --redact=100 --no-banner . >/dev/null 2>&1; then
+            echo '::error::Secret scan failed. Run Gitleaks with redaction in a private checkout to diagnose; do not paste findings into this repository.'
+            exit 1
+          fi
+
   track-scheduled-failure:
     name: Track scheduled security check failure
-    if: ${{ github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'failure' }}
+    needs: [workflow-security, source-security, secret-scan]
+    if: ${{ github.event_name == 'schedule' && failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -20,7 +123,6 @@ jobs:
     steps:
       - name: Open a generic follow-up issue if none is open
         env:
-          SCAN_ID: ${{ github.event.workflow_run.id }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -31,4 +133,4 @@ jobs:
             exit 0
           fi
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body \
-            "A [scheduled security check]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$SCAN_ID) did not pass. Check for a tool failure or a finding, then review the fix in a PR. Investigate sensitive details privately; do not post credentials or private evidence here."
+            "A [scheduled security check]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) did not pass. Check for a tool failure or a finding, then review the fix in a PR. Investigate sensitive details privately; do not post credentials or private evidence here."
