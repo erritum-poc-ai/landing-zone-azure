@@ -32,6 +32,8 @@ ENVIRONMENT = {
     "HCP_TOKEN_SECRET_URI": f"https://{VAULT_HOST}/secrets/hcp-token",
     "HCP_ORGANIZATION": "org",
     "HCP_PROJECT": "azure-pilot",
+    "EXPECTED_WORKSPACES": json.dumps({"azure-pilot": ["governance", "management"]}),
+    "PLATFORM_WORKSPACES": json.dumps({"azure-pilot": ["governance", "management"]}),
     "EXPORT_SUBSCRIPTION_IDS": "sub-a,sub-b",
     "EXPORT_APP_NAME_PREFIX": "app-azure-pilot-",
 }
@@ -44,11 +46,19 @@ def reply(document, status=200):
 class FakeCloud:
     """Answers the requests of one run and records what was sent."""
 
-    def __init__(self, workspaces=("governance", "management"), broken=(), without_state=(), states=None):
+    def __init__(
+        self,
+        workspaces=("governance", "management"),
+        broken=(),
+        without_state=(),
+        states=None,
+        failed_writes=(),
+    ):
         self.workspaces = workspaces
         self.broken = broken
         self.without_state = without_state
         self.states = states or {}
+        self.failed_writes = failed_writes
         self.requests = []
         self.blobs = {}
 
@@ -62,8 +72,11 @@ class FakeCloud:
         if host == VAULT_HOST:
             return reply({"value": "HCP-TOKEN"})
         if host == "acct.blob.core.windows.net":
+            decoded_path = urllib.parse.unquote(path)
             stored = body.read() if hasattr(body, "read") else body
-            self.blobs[urllib.parse.unquote(path)] = (headers, stored)
+            if any(fragment in decoded_path for fragment in self.failed_writes):
+                return 500, {}, b""
+            self.blobs[decoded_path] = (headers, stored)
             return 201, {}, b""
         if host == "archivist.terraform.io":
             return 200, {}, self.states.get(path.rsplit("/", 1)[-1], STATE)
@@ -122,8 +135,14 @@ class FakeCloud:
     def client(self):
         return Client(send=self.send, send_stream=self.send_stream, sleep=lambda seconds: None)
 
-    def run(self, workspace_runner=backup.back_up_workspace, environment=ENVIRONMENT):
-        job.run(environment, NOW, self.client(), workspace_runner)
+    def run(
+        self,
+        workspace_runner=backup.back_up_workspace,
+        environment=ENVIRONMENT,
+        scope="platform",
+        now=NOW,
+    ):
+        job.run(environment, now, scope, self.client(), workspace_runner)
 
     def paths(self, prefix):
         return [path for path in self.blobs if path.startswith(f"/tfstate-backups/{prefix}")]
@@ -149,6 +168,13 @@ class JobTest(unittest.TestCase):
         self.assertEqual(headers["Content-Length"], str(len(STATE)))
         self.assertEqual(headers["x-ms-meta-sha256"], hashlib.sha256(STATE).hexdigest())
         self.assertEqual(headers["Content-MD5"], base64.b64encode(hashlib.md5(STATE, usedforsecurity=False).digest()).decode())
+        self.assertEqual(len(cloud.paths("workspace-runs/")), 2)
+        self.assertEqual(len(cloud.paths("state-runs/")), 1)
+        _, state_run_body = cloud.blobs[cloud.paths("state-runs/")[0]]
+        state_run = json.loads(state_run_body)
+        self.assertTrue(state_run["complete"])
+        self.assertEqual(state_run["failures"], [])
+        self.assertEqual([entry["status"] for entry in state_run["workspaces"]], ["copied", "copied"])
         self.assertEqual(len(cloud.paths("runs/2026/01/02/")), 1)
         self.assertNotIn("STATE-SECRET", "\n".join(logs.output))
         self.assertNotIn("SIGNED", "\n".join(logs.output))
@@ -179,13 +205,53 @@ class JobTest(unittest.TestCase):
         cloud = FakeCloud(without_state=("management",))
         cloud.run()
         self.assertEqual(len(cloud.paths("azure-pilot/")), 1)
+        no_state_path = cloud.paths("workspace-runs/azure-pilot/management/")
+        self.assertEqual(len(no_state_path), 1)
+        self.assertEqual(json.loads(cloud.blobs[no_state_path[0]][1])["status"], "no-state")
+        self.assertIn("/no-state/", no_state_path[0])
         self.assertEqual(len(cloud.paths("runs/")), 1)
+
+    def test_scheduled_scopes_route_platform_first_and_workloads_later(self):
+        environment = {
+            **ENVIRONMENT,
+            "PLATFORM_WORKSPACES": json.dumps({"azure-pilot": ["governance"]}),
+        }
+
+        platform = FakeCloud()
+        platform.run(environment=environment, scope="platform")
+        self.assertEqual(len(platform.paths("azure-pilot/governance/")), 1)
+        self.assertEqual(platform.paths("azure-pilot/management/"), [])
+        self.assertEqual(len(platform.paths("settings/")), 1)
+        self.assertTrue(platform.paths("runs/")[0].endswith("-platform.json"))
+
+        workload = FakeCloud()
+        workload.run(environment=environment, scope="workload")
+        self.assertEqual(workload.paths("azure-pilot/governance/"), [])
+        self.assertEqual(len(workload.paths("azure-pilot/management/")), 1)
+        self.assertEqual(workload.paths("settings/"), [])
+        self.assertTrue(workload.paths("runs/")[0].endswith("-workload.json"))
+
+    def test_new_workspace_routes_to_workload_and_requires_inventory_update(self):
+        environment = {
+            **ENVIRONMENT,
+            "EXPECTED_WORKSPACES": json.dumps({"azure-pilot": ["governance"]}),
+            "PLATFORM_WORKSPACES": json.dumps({"azure-pilot": ["governance"]}),
+        }
+        cloud = FakeCloud(workspaces=("governance", "new-application"))
+        with self.assertRaisesRegex(RuntimeError, "inventory:azure-pilot/new-application"):
+            cloud.run(environment=environment, scope="workload")
+        self.assertEqual(cloud.paths("azure-pilot/governance/"), [])
+        self.assertEqual(len(cloud.paths("azure-pilot/new-application/")), 1)
+        self.assertEqual(len(cloud.paths("workspace-runs/azure-pilot/new-application/copied/")), 1)
+        self.assertEqual(cloud.paths("runs/"), [])
 
     def test_one_failure_keeps_other_copies_and_writes_no_success_marker(self):
         cloud = FakeCloud(broken=("governance",))
         with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(RuntimeError, "governance"):
             cloud.run()
         self.assertEqual(len(cloud.paths("azure-pilot/management/")), 1)
+        self.assertEqual(len(cloud.paths("workspace-runs/")), 2)
+        self.assertEqual(len(cloud.paths("state-runs/")), 1)
         self.assertEqual(len(cloud.paths("settings/")), 1)
         self.assertEqual(cloud.paths("runs/"), [])
 
@@ -205,29 +271,126 @@ class JobTest(unittest.TestCase):
                     cloud.run(workspace_runner=runner)
                 self.assertEqual(attempted, ["governance", "management"])
                 self.assertEqual(len(cloud.paths("azure-pilot/management/")), 1)
-                self.assertEqual(cloud.paths("state-runs/"), [])
+                self.assertEqual(len(cloud.paths("workspace-runs/")), 2)
+                self.assertEqual(len(cloud.paths("state-runs/")), 1)
                 self.assertEqual(cloud.paths("runs/"), [])
 
-    def test_overdeep_state_does_not_block_later_workspaces(self):
-        depth = state_metadata.MAX_JSON_DEPTH
-        state = b'{"serial":7,"lineage":"line-1","outputs":' + b"[" * depth + b"0" + b"]" * depth + b"}"
-        cloud = FakeCloud(states={"governance": state})
-        with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(RuntimeError, "governance"):
+    def test_workspace_result_failure_keeps_later_evidence_but_blocks_completion(self):
+        cloud = FakeCloud(failed_writes=("/workspace-runs/azure-pilot/governance/copied/",))
+        with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(
+            RuntimeError, "result:azure-pilot/governance"
+        ):
             cloud.run()
-        self.assertEqual(cloud.paths("azure-pilot/governance/"), [])
+        self.assertEqual(len(cloud.paths("azure-pilot/governance/")), 1)
         self.assertEqual(len(cloud.paths("azure-pilot/management/")), 1)
+        self.assertEqual(len(cloud.paths("workspace-runs/azure-pilot/management/copied/")), 1)
+        _, aggregate_body = cloud.blobs[cloud.paths("state-runs/")[0]]
+        self.assertFalse(json.loads(aggregate_body)["complete"])
+        self.assertEqual(len(cloud.paths("settings/")), 1)
         self.assertEqual(cloud.paths("runs/"), [])
 
-    def test_no_visible_workspaces_is_a_failure(self):
-        with self.assertRaisesRegex(RuntimeError, "no workspaces"):
-            FakeCloud(workspaces=()).run()
+    def test_state_run_marker_failure_keeps_settings_but_blocks_completion(self):
+        cloud = FakeCloud(failed_writes=("/state-runs/",))
+        with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(
+            RuntimeError, "state-run:platform"
+        ):
+            cloud.run()
+        self.assertEqual(len(cloud.paths("workspace-runs/")), 2)
+        self.assertEqual(len(cloud.paths("settings/")), 1)
+        self.assertEqual(cloud.paths("state-runs/"), [])
+        self.assertEqual(cloud.paths("runs/"), [])
+
+    def test_complete_marker_failure_never_looks_complete(self):
+        cloud = FakeCloud(failed_writes=("/runs/",))
+        with self.assertRaisesRegex(HttpError, "returned 500"):
+            cloud.run()
+        self.assertEqual(len(cloud.paths("workspace-runs/")), 2)
+        self.assertEqual(len(cloud.paths("state-runs/")), 1)
+        self.assertEqual(len(cloud.paths("settings/")), 1)
+        self.assertEqual(cloud.paths("runs/"), [])
+
+    def test_overdeep_workload_cannot_suppress_platform_or_later_workspace_evidence(self):
+        depth = state_metadata.MAX_JSON_DEPTH
+        state = b'{"serial":7,"lineage":"line-1","outputs":' + b"[" * depth + b"0" + b"]" * depth + b"}"
+        environment = {
+            **ENVIRONMENT,
+            "EXPECTED_WORKSPACES": json.dumps(
+                {"azure-pilot": ["governance", "bad-application", "good-application"]}
+            ),
+            "PLATFORM_WORKSPACES": json.dumps({"azure-pilot": ["governance"]}),
+        }
+        workspaces = ("governance", "bad-application", "good-application")
+
+        platform = FakeCloud(workspaces=workspaces, states={"bad-application": state})
+        platform.run(environment=environment, scope="platform")
+        self.assertEqual(len(platform.paths("azure-pilot/governance/")), 1)
+        self.assertTrue(platform.paths("runs/")[0].endswith("-platform.json"))
+
+        workload = FakeCloud(workspaces=workspaces, states={"bad-application": state})
+        with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(
+            RuntimeError, "bad-application"
+        ):
+            workload.run(environment=environment, scope="workload")
+        self.assertEqual(workload.paths("azure-pilot/bad-application/"), [])
+        self.assertEqual(len(workload.paths("azure-pilot/good-application/")), 1)
+        failed_path = workload.paths("workspace-runs/azure-pilot/bad-application/")
+        copied_path = workload.paths("workspace-runs/azure-pilot/good-application/")
+        self.assertEqual(len(failed_path), 1)
+        self.assertEqual(len(copied_path), 1)
+        self.assertIn("/failed/", failed_path[0])
+        self.assertEqual(
+            json.loads(workload.blobs[failed_path[0]][1]),
+            {
+                "error": "ValueError",
+                "finished": NOW.isoformat(),
+                "project": "azure-pilot",
+                "status": "failed",
+                "workspace": "bad-application",
+            },
+        )
+        copied = json.loads(workload.blobs[copied_path[0]][1])
+        self.assertEqual(copied["status"], "copied")
+        self.assertEqual(
+            copied["blob"],
+            "azure-pilot/good-application/2026/01/02/163000Z-sv-good-application.tfstate",
+        )
+        _, aggregate_body = workload.blobs[workload.paths("state-runs/")[0]]
+        aggregate = json.loads(aggregate_body)
+        self.assertFalse(aggregate["complete"])
+        self.assertEqual(aggregate["failures"], ["azure-pilot/bad-application"])
+        self.assertEqual([entry["status"] for entry in aggregate["workspaces"]], ["failed", "copied"])
+        self.assertEqual(workload.paths("runs/"), [])
+
+    def test_no_visible_workspaces_writes_failed_inventory_results(self):
+        cloud = FakeCloud(workspaces=())
+        with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(RuntimeError, "azure-pilot/governance"):
+            cloud.run()
+        self.assertEqual(len(cloud.paths("workspace-runs/")), 2)
+        self.assertEqual(len(cloud.paths("state-runs/")), 1)
+        self.assertEqual(cloud.paths("runs/"), [])
+
+    def test_missing_expected_workspace_is_an_explicit_partial_failure(self):
+        cloud = FakeCloud(workspaces=("governance",))
+        with self.assertRaisesRegex(RuntimeError, "missing:azure-pilot/management"):
+            cloud.run()
+        missing = cloud.paths("workspace-runs/azure-pilot/management/failed/")
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(json.loads(cloud.blobs[missing[0]][1])["error"], "workspace not visible")
+        _, aggregate_body = cloud.blobs[cloud.paths("state-runs/")[0]]
+        self.assertFalse(json.loads(aggregate_body)["complete"])
+        self.assertEqual(cloud.paths("runs/"), [])
+
+    def test_missing_expected_inventory_configuration_fails_closed(self):
+        environment = {key: value for key, value in ENVIRONMENT.items() if key != "EXPECTED_WORKSPACES"}
+        with self.assertRaisesRegex(RuntimeError, "invalid EXPECTED_WORKSPACES"):
+            FakeCloud().run(environment=environment)
 
     def test_production_run_selects_subprocess_runner(self):
         cloud = FakeCloud()
         with mock.patch.object(
             job, "SubprocessWorkspaceRunner", return_value=backup.back_up_workspace
         ) as isolated_runner:
-            job.run(ENVIRONMENT, NOW, cloud.client())
+            job.run(ENVIRONMENT, NOW, "platform", cloud.client())
         isolated_runner.assert_called_once_with(ENVIRONMENT)
         self.assertEqual(len(cloud.paths("azure-pilot/")), 2)
 
@@ -465,11 +628,25 @@ class MultiProjectAndPartialFailureTest(unittest.TestCase):
         env = {
             **ENVIRONMENT,
             "HCP_PROJECT": "azure-pilot,lz-workloads",
+            "EXPECTED_WORKSPACES": json.dumps(
+                {
+                    "azure-pilot": ["governance", "management"],
+                    "lz-workloads": ["governance", "management"],
+                }
+            ),
+            "PLATFORM_WORKSPACES": json.dumps(
+                {
+                    "azure-pilot": ["governance", "management"],
+                    "lz-workloads": ["governance", "management"],
+                }
+            ),
             "EXPORT_APP_NAME_PREFIX": "app-azure-pilot-,app-lz-",
         }
         cloud.run(environment=env)
         self.assertEqual(len(cloud.paths("azure-pilot/")), 2)
         self.assertEqual(len(cloud.paths("lz-workloads/")), 2)
+        self.assertEqual(len(cloud.paths("workspace-runs/azure-pilot/")), 2)
+        self.assertEqual(len(cloud.paths("workspace-runs/lz-workloads/")), 2)
         self.assertEqual(len(cloud.paths("state-runs/")), 1)
         self.assertEqual(len(cloud.paths("runs/")), 1)
         _, body = cloud.blobs[cloud.paths("settings/")[0]]

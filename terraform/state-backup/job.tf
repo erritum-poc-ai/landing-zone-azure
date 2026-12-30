@@ -3,14 +3,81 @@
 # apply identity never needs permission to grant access.
 
 variable "hcp_projects" {
-  description = "HCP Terraform project names backed up by the daily job (comma-joined into HCP_PROJECT)."
+  description = "HCP Terraform project names backed up by both daily trust-scope invocations."
   type        = list(string)
   default     = ["azure-pilot"]
   nullable    = false
 
   validation {
-    condition     = length(var.hcp_projects) > 0 && alltrue([for p in var.hcp_projects : length(trimspace(p)) > 0])
-    error_message = "hcp_projects must contain at least one non-empty project name."
+    condition = (
+      length(var.hcp_projects) > 0 &&
+      length(var.hcp_projects) == length(distinct(var.hcp_projects)) &&
+      alltrue([for p in var.hcp_projects : can(regex("^[0-9A-Za-z_-]+$", p))])
+    )
+    error_message = "hcp_projects must contain unique, path-safe project names."
+  }
+}
+
+variable "expected_workspaces" {
+  description = "Explicit project/workspace inventory monitored for a fresh successful result every day."
+  type        = map(list(string))
+  default = {
+    azure-pilot = [
+      "governance",
+      "management",
+      "state-backup",
+      "workload-smoke",
+      "tag-smoke",
+      "cloudflare-apps",
+      "pucca-avatar-studio",
+      "stock-compare-dev",
+      "abs-explorer-staging",
+      "abs-explorer-prod",
+    ]
+  }
+  nullable = false
+
+  validation {
+    condition = (
+      length(setsubtract(toset(keys(var.expected_workspaces)), toset(var.hcp_projects))) == 0 &&
+      length(setsubtract(toset(var.hcp_projects), toset(keys(var.expected_workspaces)))) == 0 &&
+      alltrue(flatten([
+        for workspaces in values(var.expected_workspaces) : [
+          length(workspaces) > 0,
+          length(workspaces) == length(distinct(workspaces)),
+          alltrue([for workspace in workspaces : can(regex("^[0-9A-Za-z_-]+$", workspace))]),
+        ]
+      ]))
+    )
+    error_message = "expected_workspaces must inventory unique, path-safe names for every configured HCP project."
+  }
+}
+
+variable "platform_workspaces" {
+  description = "Explicit platform-owned names backed up by the first invocation; every other visible workspace runs later."
+  type        = map(list(string))
+  default = {
+    azure-pilot = [
+      "governance",
+      "management",
+      "state-backup",
+      "workload-smoke",
+      "tag-smoke",
+    ]
+  }
+  nullable = false
+
+  validation {
+    condition = (
+      length(setsubtract(toset(keys(var.platform_workspaces)), toset(var.hcp_projects))) == 0 &&
+      length(setsubtract(toset(var.hcp_projects), toset(keys(var.platform_workspaces)))) == 0 &&
+      alltrue([
+        for project, workspaces in var.platform_workspaces :
+        length(workspaces) == length(distinct(workspaces)) &&
+        length(setsubtract(toset(workspaces), toset(lookup(var.expected_workspaces, project, [])))) == 0
+      ])
+    )
+    error_message = "platform_workspaces must contain only expected names and define every configured HCP project."
   }
 }
 
@@ -49,19 +116,48 @@ locals {
     HCP_TOKEN_SECRET_URI             = "https://${local.key_vault_name}.vault.azure.net/secrets/${local.token_secret_name}"
     HCP_ORGANIZATION                 = "erritum-poc-ai"
     HCP_PROJECT                      = join(",", var.hcp_projects)
+    EXPECTED_WORKSPACES              = jsonencode(var.expected_workspaces)
+    PLATFORM_WORKSPACES              = jsonencode(var.platform_workspaces)
     EXPORT_SUBSCRIPTION_IDS          = "${local.pilot_subscription_id},${var.subscription_id}"
     EXPORT_APP_NAME_PREFIX           = join(",", var.export_app_name_prefixes)
   }
 
-  # A successful run writes one file under runs/. Fewer than one in 26 hours
-  # means the daily run failed or did not happen.
+  expected_workspace_rows = flatten([
+    for project, workspaces in var.expected_workspaces : [
+      for workspace in workspaces : "    \"${project}\", \"${workspace}\""
+    ]
+  ])
+
+  # Only complete, scope-qualified records are written below runs/. Partial
+  # manifests and failed workspace results use other prefixes.
   missing_backup_query = <<-KQL
     StorageBlobLogs
     | where TimeGenerated > ago(26h)
     | where AccountName == "${var.storage_account_name}"
     | where OperationName == "PutBlob" and toint(StatusCode) == 201
     | where Uri contains "/tfstate-backups/runs/"
-    | summarize Runs = count()
+    | extend Scope = case(Uri endswith "-platform.json", "platform", Uri endswith "-workload.json", "workload", "")
+    | where Scope != ""
+    | summarize CompletedScopes = dcount(Scope)
+  KQL
+
+  # Failed outcomes have a status-qualified path too, but only copied and
+  # no-state results prove that a workspace was successfully observed.
+  missing_workspace_query = <<-KQL
+    let ExpectedWorkspaces = datatable(Project:string, Workspace:string) [
+    ${join(",\n", local.expected_workspace_rows)}
+    ];
+    let FreshWorkspaces = StorageBlobLogs
+    | where TimeGenerated > ago(26h)
+    | where AccountName == "${var.storage_account_name}"
+    | where OperationName == "PutBlob" and toint(StatusCode) == 201
+    | where Uri contains "/tfstate-backups/workspace-runs/"
+    | parse Uri with * "/tfstate-backups/workspace-runs/" Project:string "/" Workspace:string "/" Status:string "/" *
+    | where Status in ("copied", "no-state")
+    | distinct Project, Workspace;
+    ExpectedWorkspaces
+    | join kind=leftanti FreshWorkspaces on Project, Workspace
+    | summarize MissingWorkspaces = count() by Project, Workspace
   KQL
 }
 
@@ -381,7 +477,7 @@ resource "azapi_resource" "missing_backup_alert" {
   body = {
     properties = {
       displayName         = "State backup missing"
-      description         = "No successful state backup run in the last 26 hours. The job failed or did not run."
+      description         = "One or both isolated backup scopes have no complete record in the last 26 hours."
       severity            = 1
       enabled             = true
       scopes              = [var.log_analytics_workspace_id]
@@ -394,9 +490,56 @@ resource "azapi_resource" "missing_backup_alert" {
           {
             query               = local.missing_backup_query
             timeAggregation     = "Total"
-            metricMeasureColumn = "Runs"
+            metricMeasureColumn = "CompletedScopes"
             operator            = "LessThan"
-            threshold           = 1
+            threshold           = 2
+            failingPeriods = {
+              numberOfEvaluationPeriods = 1
+              minFailingPeriodsToAlert  = 1
+            }
+          }
+        ]
+      }
+      actions = {
+        actionGroups = [azapi_resource.alert_action_group.id]
+      }
+    }
+  }
+}
+
+resource "azapi_resource" "missing_workspace_backup_alert" {
+  type      = "Microsoft.Insights/scheduledQueryRules@2023-12-01"
+  name      = "alert-lz-state-backup-workspace-missing"
+  parent_id = azapi_resource.backup_rg.id
+  location  = var.location
+  tags      = local.common_tags
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  body = {
+    properties = {
+      displayName         = "Workspace state backup missing"
+      description         = "At least one expected workspace has no successful result in the last 26 hours."
+      severity            = 1
+      enabled             = true
+      scopes              = [var.log_analytics_workspace_id]
+      evaluationFrequency = "PT1H"
+      windowSize          = "P2D"
+      skipQueryValidation = true
+      autoMitigate        = true
+      criteria = {
+        allOf = [
+          {
+            query = local.missing_workspace_query
+            dimensions = [
+              for name in ["Project", "Workspace"] : { name = name, operator = "Include", values = ["*"] }
+            ]
+            timeAggregation     = "Total"
+            metricMeasureColumn = "MissingWorkspaces"
+            operator            = "GreaterThan"
+            threshold           = 0
             failingPeriods = {
               numberOfEvaluationPeriods = 1
               minFailingPeriodsToAlert  = 1

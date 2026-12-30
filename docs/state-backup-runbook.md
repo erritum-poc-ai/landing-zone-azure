@@ -41,18 +41,44 @@ restore, grant yourself the minimum temporary read access:
 
 ## 2. Download and verify a backup run
 
-1. Download the run record for the target timestamp:
-   `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`.
-   (A `runs/` file is written **only** when every workspace state copy and
-   every settings export section succeeded.)
-2. For each entry in `workspaces`:
+1. For a complete daily recovery point, download both
+   `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-platform.json` and
+   `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-workload.json`. Each file is written
+   **only** when its isolated scope succeeded; the platform record also
+   requires every settings export section to succeed.
+2. For a targeted workspace recovery or an incomplete run, download
+   `state-runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json`. Check `scope`,
+   `complete`, and `failures`, then use only `workspaces` entries whose status
+   is `copied`.
+   The matching independent record is
+   `workspace-runs/<project>/<workspace>/copied/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`.
+3. For each selected `copied` entry:
    - Download the blob at `blob`.
    - Parse it as JSON.
    - Verify the computed SHA-256 matches `sha256`.
    - Verify `serial` and `lineage` match the JSON fields in the state file.
-3. Download `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`, parse it as JSON, and
-   confirm it contains only the expected sections (`azureRbac`, `entra`, `hcp`)
-   with no secrets, tokens, or private keys.
+4. Download `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` at the matching platform
+   timestamp, parse it as JSON, and confirm it contains only the expected
+   sections (`azureRbac`, `entra`, `hcp`) with no secrets, tokens, or private
+   keys.
+
+## Migration to isolated schedules
+
+1. Before applying the infrastructure change, compare `expected_workspaces`
+   with the current HCP inventory and classify only platform-owned names in
+   `platform_workspaces`. Every other visible name routes to the workload run.
+2. Apply the Terraform alert and app-setting changes, deploy the matching job
+   package, and grant both scheduled-query identities `Log Analytics Reader`
+   on the protected workspace as one coordinated change.
+3. Expect both alerts to remain active until the first new platform and
+   workload invocations finish. Legacy unsuffixed `runs/` records are retained
+   but deliberately do not satisfy the new aggregate query.
+4. Confirm the 16:30 UTC platform record exists before the 17:00 UTC workload
+   invocation, then confirm every expected workspace has a `copied` or
+   `no-state` result and both alerts resolve.
+5. Keep all legacy immutable records. Restore tooling may continue listing the
+   same top-level prefixes, but must recognize the new scope suffix and status
+   directory before selecting a recovery point.
 
 ## 3. Restore a workspace state (recovery only)
 
