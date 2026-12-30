@@ -61,6 +61,11 @@ owned.
 - The application repository owns application code and
   `infra/<environment>/`; the platform repository owns shared policy, HCP
   administration, reusable modules, and platform operations.
+- Keep cross-scope diagnostic settings and destinations platform-owned. Never
+  grant an identity that executes application-controlled Terraform a workspace
+  key-retrieval action. Use platform-owned diagnostic automation; if a service
+  cannot support that boundary, stop and approve a different isolation design
+  before onboarding it.
 - Connect a workspace to the exact repository branch and working directory;
   configure file-trigger paths to avoid unrelated runs where supported.
 - Keep `auto_apply = false`. An owner reviews and confirms each exact live plan

@@ -13,6 +13,38 @@ variable "stock_compare_dev_vault_name" {
   }
 }
 
+variable "enable_stock_compare_dev_diagnostics" {
+  description = "Opt in after importing the existing Stock Compare dev managed-environment diagnostic setting."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+# The application root uses the Container Apps azure-monitor mode and receives
+# no workspace ID or workspace-key permission. This platform root owns the
+# cross-scope diagnostic setting and its existing shared workload destination.
+resource "azapi_resource" "stock_compare_dev_environment_logs" {
+  count = var.enable_stock_compare_dev_diagnostics ? 1 : 0
+
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  name      = "diag-stock-dev-logs-to-workload-law"
+  parent_id = "${local.subscription_scope}/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.App/managedEnvironments/cae-stock-compare-dev-aue"
+  body = {
+    properties = {
+      workspaceId                 = azapi_resource.log_analytics.id
+      logAnalyticsDestinationType = "Dedicated"
+      logs = [
+        { category = "ContainerAppConsoleLogs", enabled = true },
+        { category = "ContainerAppSystemLogs", enabled = true }
+      ]
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # Vault requests can generate audit volume independently of application logs.
 resource "azapi_resource" "stock_audit_logs" {
   count     = nonsensitive(var.stock_compare_dev_vault_name != null) ? 1 : 0
