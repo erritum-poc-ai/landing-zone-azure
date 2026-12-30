@@ -63,3 +63,30 @@ resource "tfe_workspace_settings" "platform" {
   project_remote_state      = false
   remote_state_consumer_ids = []
 }
+
+variable "platform_writer_team_id" {
+  description = "Existing HCP team ID for Write on the two administration workspaces. Supply privately in HCP."
+  type        = string
+  sensitive   = true
+  default     = null
+
+  validation {
+    condition = var.platform_writer_team_id == null ? true : (
+      var.enable_platform_admin_workspaces && can(regex("^team-[a-zA-Z0-9]+$", var.platform_writer_team_id))
+    )
+    error_message = "Enable the platform workspaces and supply an existing team ID, or leave the team unset."
+  }
+}
+
+# Keep the allowlist independent of platform_roots. A future root must
+# never inherit a credential-management grant simply by joining this project.
+resource "tfe_team_access" "platform_writer" {
+  for_each = nonsensitive(var.platform_writer_team_id != null) && var.enable_platform_admin_workspaces ? toset([
+    "cloudflare-credentials",
+    "github-admin",
+  ]) : toset([])
+
+  team_id      = var.platform_writer_team_id
+  workspace_id = tfe_workspace.platform[each.key].id
+  access       = "write"
+}

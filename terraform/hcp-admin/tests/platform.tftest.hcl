@@ -41,7 +41,8 @@ run "isolate_administration" {
         !s.global_remote_state && !s.project_remote_state && length(s.remote_state_consumer_ids) == 0
       ]) &&
       length(tfe_workspace.managed) == 1 && tfe_workspace.managed["app"].project_id == tfe_project.managed["pilot"].id &&
-      length(tfe_team_project_access.managed) == 0 && length(tfe_variable.non_sensitive) == 0
+      length(tfe_team_project_access.managed) == 0 && length(tfe_variable.non_sensitive) == 0 &&
+      length(tfe_team_access.platform_writer) == 0
     )
     error_message = "Do not share state, grant team access, create variables or move workloads."
   }
@@ -64,4 +65,51 @@ run "reject_duplicate_project" {
     projects                         = { platform-administration = {} }
   }
   expect_failures = [var.enable_platform_admin_workspaces]
+}
+
+run "grant_existing_team_only_two_workspace_writes" {
+  command   = apply
+  state_key = "writer"
+  override_resource {
+    target = tfe_workspace.platform["cloudflare-credentials"]
+    values = { id = "ws-ExampleCloud1234" }
+  }
+  override_resource {
+    target = tfe_workspace.platform["github-admin"]
+    values = { id = "ws-ExampleGithub123" }
+  }
+  variables {
+    enable_platform_admin_workspaces = true
+    platform_writer_team_id          = "team-ExampleWriter123"
+    projects                         = { pilot = {} }
+    workspaces                       = { app = { project_key = "pilot" } }
+  }
+  assert {
+    condition = (
+      toset(keys(tfe_team_access.platform_writer)) == toset(["cloudflare-credentials", "github-admin"]) &&
+      alltrue([for name, grant in tfe_team_access.platform_writer :
+        grant.access == "write" && grant.team_id == var.platform_writer_team_id &&
+        grant.workspace_id == tfe_workspace.platform[name].id
+      ]) &&
+      length(tfe_team.managed) == 0 && length(tfe_team_project_access.managed) == 0
+    )
+    error_message = "Grant Write to the existing team on exactly the two requested workspaces."
+  }
+}
+
+run "reject_writer_without_platform" {
+  command = plan
+  variables {
+    platform_writer_team_id = "team-ExampleWriter123"
+  }
+  expect_failures = [var.platform_writer_team_id]
+}
+
+run "reject_non_team_identifier" {
+  command = plan
+  variables {
+    enable_platform_admin_workspaces = true
+    platform_writer_team_id          = "ws-ExampleWorkspace"
+  }
+  expect_failures = [var.platform_writer_team_id]
 }

@@ -64,7 +64,7 @@ Set `enable_platform_admin_workspaces = true` in the private, API-driven
 | `github-admin` | `terraform/github-admin` |
 
 Both use the dedicated `platform-administration` project. The root owns
-workspace settings only. No provider credentials, repository links, team
+workspace settings and optional workspace access. No provider credentials, repository links, project
 grants or target configurations are installed by this switch. Keep repository
 identifiers in the private operations inventory. Do not duplicate these names
 in the general input maps. Once created, leave the switch enabled.
@@ -91,3 +91,18 @@ Deletion protection rejects accidental removal.
    organization access, variable sets and backup access before adding any
    privileged credentials. Commission the two workspaces separately. Keep
    credential delivery in a single workspace to avoid sharing token state.
+
+### Optional workspace Write access
+
+In a separate run after provisioning, verify the existing team in the HCP
+organization and set `platform_writer_team_id` as a sensitive Terraform
+variable in `hcp-admin`. Leave HCL parsing disabled. The default grants
+nothing. The team ID will be present in restricted administrative state.
+
+Expect exactly two `tfe_team_access.platform_writer` additions, one for
+`cloudflare-credentials` and one for `github-admin`. Stop on any unrelated
+change. If either grant already exists, import it before applying. Verify
+the resulting access with the team identity. Write includes the ability to
+queue applies, edit variables and access state. Treat team membership and
+configuration uploads as privileged. Removing the input plans revocation of
+both grants. No project role or team membership is managed by this option.
