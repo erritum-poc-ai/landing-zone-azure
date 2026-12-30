@@ -1,0 +1,37 @@
+name: Scheduled security checks
+
+on:
+  schedule:
+    # Daily overnight Sydney time (16:47 UTC), staggered from the Terraform workflow.
+    - cron: '47 16 * * *'
+
+permissions: {}
+
+jobs:
+  security:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security-ci.yml
+
+  track-scheduled-failure:
+    name: Track scheduled security check failure
+    needs: security
+    if: ${{ github.event_name == 'schedule' && failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open a generic follow-up issue if none is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title='Triage a scheduled security check failure'
+          open_issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq '.[] | select(.pull_request == null and .user.login == "github-actions[bot]") | .title')
+          if grep -Fxq "$title" <<< "$open_issues"; then
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body \
+            "A [scheduled security check]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) did not pass. Check for a tool failure or a finding, then review the fix in a PR. Investigate sensitive details privately; do not post credentials or private evidence here."
