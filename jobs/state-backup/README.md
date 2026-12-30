@@ -12,8 +12,7 @@ using the [operations runbook](../../docs/pilot-operations-runbook.md).
 
 1. Reads the HCP team token from Key Vault using the job's managed identity.
 2. At 16:30 UTC, copies only the explicitly configured platform workspaces.
-3. At 17:00 UTC, copies every other visible workspace, including a newly
-   discovered workspace that is not yet in the expected inventory.
+3. At 17:00 UTC, copies only the other inventoried workspaces. Unknown names require reconciliation before copying.
 4. Writes an immutable result for each attempted workspace and a state-run
    manifest that lists both successful and failed workspaces.
 5. The platform invocation saves the settings that state does not record
@@ -33,8 +32,8 @@ keep their scope incomplete until the inventory is reconciled.
 
 | Path in the container | Content |
 | --- | --- |
-| `<project>/<workspace>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate` | State exactly as HCP returned it |
-| `workspace-runs/<project>/<workspace>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` | Independent `copied`, `no-state`, or sanitized `failed` result |
+| `<project>/<workspace>/<workspace-id>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate` | State exactly as HCP returned it |
+| `workspace-runs/<project>/<workspace>/<workspace-id>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` | Independent `copied` or sanitized `failed` result |
 | `state-runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Complete or partial scope manifest with explicit failures |
 | `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` | Settings export |
 | `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Complete scope record with serial, lineage and SHA-256 of copied state |
@@ -74,7 +73,7 @@ holds a secret.
   can consume the ten-minute timer budget. Monitor total duration and check
   the manifests after deploying the complete job package.
 - Workspace freshness counts only create-success log entries under the
-  `copied` and `no-state` result paths. A `failed` result remains useful
+  `copied` result paths. A `failed` result remains useful
   evidence but cannot satisfy the freshness alert.
 - The HCP team token sees only its own team's settings, so the team lists in the
   export can be incomplete.

@@ -23,6 +23,11 @@ from render_catalogue import (  # noqa: E402
 
 
 class RegistryTests(unittest.TestCase):
+    def test_unsafe_registry_values(self):
+        for char in ("\x1b", "\x07", "\b", "\x9b", "\u202e", "\u2066"):
+            self.registry["org"] = "a"+char
+            self.assertEqual(validate_registry(self.registry), ["Registry contains unsafe control or format characters"])
+
     def setUp(self) -> None:
         self.marker = {
             "schema_version": "1.0",

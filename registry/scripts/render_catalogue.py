@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import pathlib
 import re
+import unicodedata
 import sys
 from typing import Any
 
@@ -160,6 +161,14 @@ def _check_public_value(errors: list[str], label: str, value: Any) -> None:
         errors.append(f"{label}: email address is not allowed in the public registry")
 
 
+def _unsafe_scalar(value):
+    if isinstance(value, dict):
+        return any(_unsafe_scalar(k) or _unsafe_scalar(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_unsafe_scalar(item) for item in value)
+    return isinstance(value, str) and any(unicodedata.category(c) in {"Cc", "Cf", "Zl", "Zp"} for c in value)
+
+
 def validate_registry(
     data: dict[str, Any],
     *,
@@ -167,6 +176,8 @@ def validate_registry(
     selected_region: str | None = DEFAULT_AZURE_REGION,
 ) -> list[str]:
     errors: list[str] = []
+    if _unsafe_scalar(data):
+        return ["Registry contains unsafe control or format characters"]
     if set(data) - TOP_KEYS:
         errors.append("Unexpected top-level registry key(s)")
     if data.get("org") != EXPECTED_ORG:
@@ -246,6 +257,8 @@ def validate_registry(
                 val = env.get(req)
                 if not val:
                     errors.append(f"{name}/{env_name}: missing required field '{req}'")
+                elif req == "workspace" and (not isinstance(val, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", val)):
+                    errors.append("Invalid workspace name")
                 elif public:
                     _check_public_value(errors, f"{name}/{env_name}.{req}", val)
 

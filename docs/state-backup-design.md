@@ -122,11 +122,11 @@ Terraform code is in Git and is not copied again.
 
 ### Object layout and encryption
 
-- State: `<project>/<workspace>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate`,
+- State: `<project>/<workspace>/<workspace-id>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate`,
   stored exactly as HCP returns it.
 - Workspace result:
-  `workspace-runs/<project>/<workspace>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`,
-  written after every attempt with a `copied`, `no-state`, or sanitized
+  `workspace-runs/<project>/<workspace>/<workspace-id>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`,
+  written after every attempt with a `copied` or sanitized
   `failed` status.
 - State-run manifest: `state-runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json`,
   written for complete and partial scope runs with explicit failures.
@@ -162,7 +162,7 @@ Terraform code is in Git and is not copied again.
 The job is a Python Azure Function on the Flex Consumption plan, joined to its
 own virtual network. Storage and Key Vault allow only that subnet, through
 service endpoints. The platform timer runs first with an explicit allowlist;
-the later workload timer processes every other visible workspace. Each timer
+the later workload timer processes every other approved workspace. Each timer
 starts a fresh Python subprocess per selected workspace and enforces a
 120-second wall timeout. Each outcome is recorded independently, and a partial
 state-run manifest retains successful sibling metadata. Any failure suppresses
@@ -188,7 +188,7 @@ reach firewalled storage).
 ## Verification and restore drill
 
 1. Verify the two scheduled invocations cover every expected workspace, create
-   both scope records, and log successful `copied` or `no-state` result writes
+   both scope records, and log successful `copied` result writes
    in `log-lz-pilot-platform-aue`.
 2. Confirm that the job identity cannot read, overwrite or delete a blob, and
    that immutability refuses deletion of a protected snapshot.
@@ -200,7 +200,7 @@ reach firewalled storage).
 
 One email alert requires complete records from both scopes within 26 hours. A
 separate inventory-backed alert reports any expected workspace without a
-successful `copied` or `no-state` result, including a workspace omitted from
+successful `copied` result, including a workspace omitted from
 HCP discovery entirely.
 
 ## Rollout sequence

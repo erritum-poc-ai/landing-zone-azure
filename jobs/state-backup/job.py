@@ -59,6 +59,12 @@ def run(environment, now, scope, client=None, workspace_runner=None):
     platform_workspaces = _workspace_map(environment, "PLATFORM_WORKSPACES", projects)
     if any(not platform_workspaces[project] <= expected_workspaces[project] for project in projects):
         raise RuntimeError("PLATFORM_WORKSPACES must be included in EXPECTED_WORKSPACES")
+    hcp.bindings = json.loads(environment["WORKSPACE_BINDINGS"])
+    for project in projects:
+        for name in expected_workspaces[project]:
+            binding = hcp.bindings[f"{project}/{name}"]
+            if not binding["id"] or not binding["lineage"]:
+                raise RuntimeError("incomplete workspace binding")
     prefixes = _parse_csv(environment.get("EXPORT_APP_NAME_PREFIXES") or environment["EXPORT_APP_NAME_PREFIX"])
     if not prefixes:
         raise RuntimeError("no Entra app name prefixes configured")

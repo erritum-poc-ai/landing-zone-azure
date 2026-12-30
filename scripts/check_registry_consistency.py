@@ -62,9 +62,9 @@ def main(argv=None):
     reg_mod = _load_module("render_catalogue", REPO_ROOT / "registry" / "scripts" / "render_catalogue.py")
     try:
         registry_data = reg_mod.parse_registry_yaml(args.registry.read_text(encoding="utf-8"))
-        errors = reg_mod.validate_registry(registry_data)
+        errors = reg_mod.validate_registry(registry_data, public=True)
         if errors:
-            print("Registry validation failed:", "; ".join(errors), file=sys.stderr)
+            print("Registry validation failed:", ascii("; ".join(errors)), file=sys.stderr)
             return 2
 
         if args.workspaces_json:
@@ -86,9 +86,9 @@ def main(argv=None):
 
     ok, missing = check_consistency(registry_data, reg_mod.APPROVED_STAGES, names)
     for repo_name, env_name, ws_name in ok:
-        print(f"OK: {repo_name}/{env_name} -> workspace '{ws_name}' found")
+        print(f"OK: {repo_name}/{env_name} -> workspace {ws_name!a} found")
     for repo_name, env_name, ws_name in missing:
-        print(f"MISSING: {repo_name}/{env_name} expects workspace '{ws_name}' (not visible)")
+        print(f"MISSING: {repo_name}/{env_name} expects workspace {ws_name!a} (not visible)")
 
     if not ok and not missing:
         print("No approved public entries found in registry.")

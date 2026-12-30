@@ -13,7 +13,7 @@ non-secret workspace variables as code.
   the live workspace map and `github_app_installation_id` only through HCP
   Terraform workspace variables (or an approved private repository).
 - **Hard execution guardrails:** Input validation rejects any workspace with
-  `auto_apply = true` or `speculative_enabled = true`. VCS-triggered plans for
+  `auto_apply = true` or `speculative_enabled = true`. Only ordinary managed targets may use VCS. Plans for
   merged commits on the protected branch remain available for review.
 - **Secrets stay out of Git and state:** `non_sensitive_variables` rejects
   secret-like variable names (`TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, etc.).
@@ -24,14 +24,19 @@ non-secret workspace variables as code.
 
 ## One-time bootstrap & adoption workflow
 
-1. **Seed workspace (manual, once):** Create a dedicated `hcp-admin` workspace
-   in HCP Terraform (`auto-apply: false`, `speculative-enabled: false`,
-   Terraform `1.17.3`, working directory `terraform/hcp-admin`).
-2. **Scoped admin credential:** Supply a short-lived/rotated HCP admin token as
-   a sensitive environment variable `TFE_TOKEN` (note: attaching a GitHub App
-   VCS repo requires a GitHub-linked user token rather than an org token, and
-   new private repos must be added to the Terraform Cloud GitHub App
-   installation once in GitHub).
+1. Keep the administrative workspace API-driven with no VCS connection,
+   automatic applies, speculative runs, inherited write tokens or standing
+   admin variables. Disconnect existing links and revoke historical credentials
+   at their issuer. Inspect run history before resuming operations.
+2. Use a narrow read-only identity for refresh. Approve the exact commit and
+   locked provider hashes offline. Reject new modules, provider binaries,
+   provisioners and external programs. Upload only that verified snapshot to
+   an isolated runner with egress restricted to HCP and approved providers.
+   Authorize one operation at a time with a short-lived scoped credential.
+   Keep project/workspace lifecycle and team-access changes in separate runs
+   with separate identities and approvals. Reject plans outside the approved
+   resource set. Revoke each credential immediately even on failure. Never
+   expose an administrative token to a VCS-triggered plan.
 3. **Adopt existing resources without writes:** Record the plan in the private
    operations journal first. Adopt existing projects, teams, and workspaces
    using temporary `import {}` blocks in a private branch/override, verify an
