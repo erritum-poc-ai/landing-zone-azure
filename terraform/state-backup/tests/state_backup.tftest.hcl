@@ -103,7 +103,7 @@ run "build_immutable_restricted_backup_storage" {
       azapi_resource.backup_storage_account.body.properties.immutableStorageWithVersioning.enabled == true &&
       azapi_resource.backup_storage_account.body.properties.networkAcls.defaultAction == "Deny" &&
       azapi_resource.backup_storage_account.body.properties.networkAcls.bypass == "None" &&
-      [for rule in azapi_resource.backup_storage_account.body.properties.networkAcls.virtualNetworkRules : rule.id] == ["${azapi_resource.backup_vnet.id}/subnets/snet-backup-job"]
+      [for rule in azapi_resource.backup_storage_account.body.properties.networkAcls.virtualNetworkRules : rule.id] == ["${azapi_resource.backup_vnet.id}/subnets/snet-backup-job", "${azapi_resource.backup_vnet.id}/subnets/snet-backup-aca"]
     )
     error_message = "Backup Storage Account must be Entra-only, HTTPS/TLS 1.2+, version-level immutable, default-deny and open only to the job subnet."
   }
@@ -188,9 +188,9 @@ run "build_locked_down_backup_job" {
       azapi_resource.key_vault.body.properties.enablePurgeProtection == true &&
       azapi_resource.key_vault.body.properties.networkAcls.defaultAction == "Deny" &&
       azapi_resource.key_vault.body.properties.networkAcls.bypass == "None" &&
-      [for rule in azapi_resource.key_vault.body.properties.networkAcls.virtualNetworkRules : rule.id] == [lower("${azapi_resource.backup_vnet.id}/subnets/snet-backup-job")]
+      [for rule in azapi_resource.key_vault.body.properties.networkAcls.virtualNetworkRules : rule.id] == [lower("${azapi_resource.backup_vnet.id}/subnets/snet-backup-job"), lower("${azapi_resource.backup_vnet.id}/subnets/snet-backup-aca")]
     )
-    error_message = "The token vault must use RBAC and purge protection and allow only the job subnet."
+    error_message = "The token vault must use RBAC and purge protection and allow only the two backup subnets."
   }
 
   assert {
@@ -480,5 +480,23 @@ run "keep_existing_alert_during_migration" {
       azapi_resource.platform_missing_backup_alert.body.properties.enabled
     )
     error_message = "The migration must preserve the legacy rule and create a distinct platform rule."
+  }
+}
+
+run "preserve_rollback_and_separate_jobs" {
+  command = plan
+  variables {
+    retain_rollback_package = true
+  }
+  assert {
+    condition = (
+      azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.value == "https://${azapi_resource.host_storage_account.name}.blob.core.windows.net/app-package" &&
+      length(azapi_resource.backup_vnet.body.properties.subnets) == 2 &&
+      azapi_resource.backup_vnet.body.properties.subnets[1].properties.addressPrefix == "10.20.0.32/27" &&
+      azapi_resource.backup_vnet.body.properties.subnets[1].properties.delegations[0].properties.serviceName == "Microsoft.App/environments" &&
+      azapi_resource.backup_vnet.body.properties.subnets[1].properties.networkSecurityGroup.id == azapi_resource.job_nsg.id &&
+      [for endpoint in azapi_resource.backup_vnet.body.properties.subnets[1].properties.serviceEndpoints : endpoint.service] == ["Microsoft.KeyVault", "Microsoft.Storage"]
+    )
+    error_message = "Keep the rollback Function intact and delegate a separate protected subnet to Container Apps."
   }
 }

@@ -1,4 +1,14 @@
 # Encrypted HCP Terraform state backup (`state-backup`)
+## Container Apps migration for the existing pilot
+
+Use the owner-operated release in [the backup job directory](../../jobs/state-backup/CONTAINER.md).
+Set `retain_rollback_package = true` in the migrated workspace. Keep the
+legacy Function stopped after cutover with its original package and settings.
+The Function deployment and timer instructions below describe the legacy
+path. Never run both schedulers together. The VNet now includes a separate
+Container Apps subnet with Key Vault and Storage service endpoints. Only
+the original subnet can access Function host and ZIP storage.
+
 
 Implements the backup storage and the daily job's infrastructure from the
 [state backup design](../../docs/state-backup-design.md) (tracking
