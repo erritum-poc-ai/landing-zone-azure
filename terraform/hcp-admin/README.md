@@ -100,8 +100,15 @@ staging Worker and publishes it through a separate owner-approved plan.
 Keep both operations there. Neither `hcp-admin` nor `github-admin` needs
 the issued token, its state or a copy of the provider credentials.
 Follow the linked runbook for rotation and verify the [staging workflow](https://github.com/erritum-poc-ai/app-status-dashboard/actions/workflows/deploy-staging.yml)
-after cutover. The [post-merge deployment](https://github.com/erritum-poc-ai/app-status-dashboard/actions/runs/52847826230)
-verified the handoff for dashboard PR #49.
+after cutover.
+
+[Cloudflare PR #9](https://github.com/erritum-poc-ai/landing-zone-cloudflare/pull/9) extended `cloudflare-credentials` to manage
+the exact dashboard staging Access application, Service Auth policy and
+90-day service token. The [HCP Terraform apply](https://app.terraform.io/app/erritum-poc-ai/workspaces/cloudflare-credentials/runs/run-PFHgmFZZVTLLibbK) also published two staging secrets and
+`STAGING_URL`. The shared wildcard and owner Allow policy remain in
+`cloudflare-apps`. Keep `staging_smoke_enabled` in the credentials workspace.
+The [staging run](https://github.com/erritum-poc-ai/app-status-dashboard/actions/runs/52853464137) for `5812514` passed four signed-out and five authenticated
+checks on 30 December 2026 UTC. See the [verification checklist](https://github.com/erritum-poc-ai/app-status-dashboard/blob/main/docs/operations/deploy-runbook.md#staging-verification).
 
 ### Optional workspace Write access
 
