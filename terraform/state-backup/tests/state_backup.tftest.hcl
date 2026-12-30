@@ -211,11 +211,14 @@ run "build_locked_down_backup_job" {
       toset([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.name]) == toset([
         "AzureWebJobsStorage__accountName", "AzureWebJobsStorage__credential", "AzureWebJobsStorage__clientId",
         "AZURE_CLIENT_ID", "BACKUP_BLOB_ENDPOINT", "BACKUP_CONTAINER", "HCP_TOKEN_SECRET_URI",
-        "HCP_ORGANIZATION", "HCP_PROJECT", "EXPORT_SUBSCRIPTION_IDS", "EXPORT_APP_NAME_PREFIX",
+        "HCP_ORGANIZATION", "HCP_PROJECT", "EXPECTED_WORKSPACES", "PLATFORM_WORKSPACES",
+        "EXPORT_SUBSCRIPTION_IDS", "EXPORT_APP_NAME_PREFIX",
       ]) &&
-      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_SUBSCRIPTION_IDS"]) == "00000000-0000-0000-0000-000000000003,00000000-0000-0000-0000-000000000002"
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_SUBSCRIPTION_IDS"]) == "00000000-0000-0000-0000-000000000003,00000000-0000-0000-0000-000000000002" &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPECTED_WORKSPACES"]) == jsonencode(var.expected_workspaces) &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "PLATFORM_WORKSPACES"]) == jsonencode(var.platform_workspaces)
     )
-    error_message = "The job must receive exactly its documented settings, including both subscriptions for the export."
+    error_message = "The job must receive exactly its documented settings, explicit inventory and trust-scope routing."
   }
 
   assert {
@@ -234,12 +237,32 @@ run "build_locked_down_backup_job" {
       azapi_resource.missing_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
       strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "ago(26h)") &&
       strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/runs/") &&
+      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "-platform.json") &&
+      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "-workload.json") &&
+      strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, "dcount(Scope)") &&
       strcontains(azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].query, var.storage_account_name) &&
       azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].operator == "LessThan" &&
-      azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].threshold == 1 &&
+      azapi_resource.missing_backup_alert.body.properties.criteria.allOf[0].threshold == 2 &&
       length(azapi_resource.alert_action_group.body.properties.emailReceivers) == 1
     )
-    error_message = "An email alert must fire when no successful run was recorded in 26 hours."
+    error_message = "The aggregate alert must require complete records from both isolated scopes within 26 hours."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.missing_workspace_backup_alert.body.properties.enabled == true &&
+      azapi_resource.missing_workspace_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "ExpectedWorkspaces = datatable") &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "\"azure-pilot\", \"governance\"") &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/workspace-runs/") &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "Status in (\"copied\", \"no-state\")") &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "join kind=leftanti") &&
+      azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].operator == "GreaterThan" &&
+      azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].threshold == 0 &&
+      [for d in azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].dimensions : d.name] == ["Project", "Workspace"] &&
+      azapi_resource.missing_workspace_backup_alert.body.properties.actions.actionGroups == [azapi_resource.alert_action_group.id]
+    )
+    error_message = "The workspace alert must compare successful per-workspace writes with the explicit expected inventory."
   }
 }
 
@@ -337,16 +360,26 @@ run "support_multiple_hcp_projects_and_prefixes" {
   command = plan
 
   variables {
-    hcp_projects             = ["azure-pilot", "lz-workloads"]
+    hcp_projects = ["azure-pilot", "lz-workloads"]
+    expected_workspaces = {
+      azure-pilot  = ["governance", "management"]
+      lz-workloads = ["app-dev"]
+    }
+    platform_workspaces = {
+      azure-pilot  = ["governance", "management"]
+      lz-workloads = []
+    }
     export_app_name_prefixes = ["app-azure-pilot-", "app-lz-"]
   }
 
   assert {
     condition = (
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "HCP_PROJECT"]) == "azure-pilot,lz-workloads" &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPECTED_WORKSPACES"]) == jsonencode(var.expected_workspaces) &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "PLATFORM_WORKSPACES"]) == jsonencode(var.platform_workspaces) &&
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_APP_NAME_PREFIX"]) == "app-azure-pilot-,app-lz-"
     )
-    error_message = "Multiple HCP projects and Entra prefixes must join into comma-separated job app settings."
+    error_message = "Multiple projects must preserve inventory, routing and Entra export settings."
   }
 }
 
@@ -358,4 +391,34 @@ run "reject_empty_hcp_projects" {
   }
 
   expect_failures = [var.hcp_projects]
+}
+
+run "reject_missing_project_inventory" {
+  command = plan
+
+  variables {
+    hcp_projects = ["azure-pilot", "lz-workloads"]
+  }
+
+  expect_failures = [var.expected_workspaces]
+}
+
+run "reject_platform_name_missing_from_inventory" {
+  command = plan
+
+  variables {
+    expected_workspaces = {
+      azure-pilot = ["management", "state-backup"]
+    }
+  }
+
+  expect_failures = [var.platform_workspaces]
+}
+
+override_resource {
+  override_during = plan
+  target          = azapi_resource.alert_action_group
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Insights/actionGroups/ag-backup"
+  }
 }

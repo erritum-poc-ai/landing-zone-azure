@@ -9,8 +9,9 @@ This document does not authorize provisioning, role assignments, or a Terraform 
 ## Context
 
 HCP Terraform stores and versions remote state for every workspace in the
-`azure-pilot` project (`governance`, `management`, and future workload
-workspaces). Maintaining an independent, encrypted backup copy of each
+`azure-pilot` project. Platform-owned workspaces and lower-trust application
+workspaces share that project but are backed up by separate scheduled
+invocations. Maintaining an independent, encrypted backup copy of each
 workspace's latest state version in Azure Blob Storage provides cloud-native
 disaster recovery, portability, and protection against accidental workspace
 deletion or SaaS unavailability.
@@ -40,10 +41,13 @@ deletion or SaaS unavailability.
 
 ```mermaid
 flowchart LR
-  HCP["HCP Terraform (azure-pilot workspaces)"] -->|Read-only team token| Job["Daily Azure Function (own virtual network)"]
-  Vault["Key Vault"] -->|HCP token| Job
-  Settings["Microsoft Graph and Azure Resource Manager"] -->|Read-only settings| Job
-  Job -->|Managed identity, add only| Blob["Backup storage (australiaeast, versioned, immutable)"]
+  HCP["HCP Terraform (azure-pilot workspaces)"] -->|Read-only team token| Platform["16:30 platform invocation"]
+  HCP -->|Read-only team token| Workload["17:00 workload invocation"]
+  Vault["Key Vault"] -->|HCP token| Platform
+  Vault -->|HCP token| Workload
+  Settings["Microsoft Graph and Azure Resource Manager"] -->|Read-only settings| Platform
+  Platform -->|Managed identity, add only| Blob["Backup storage (australiaeast, versioned, immutable)"]
+  Workload -->|Managed identity, add only| Blob
   Blob -->|Diagnostic logs| LAW["Protected platform Log Analytics (log-lz-pilot-platform-aue)"]
 ```
 
@@ -120,9 +124,16 @@ Terraform code is in Git and is not copied again.
 
 - State: `<project>/<workspace>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate`,
   stored exactly as HCP returns it.
+- Workspace result:
+  `workspace-runs/<project>/<workspace>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`,
+  written after every attempt with a `copied`, `no-state`, or sanitized
+  `failed` status.
+- State-run manifest: `state-runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json`,
+  written for complete and partial scope runs with explicit failures.
 - Settings export: `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`.
-- Success record: `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`, written only when the
-  whole run succeeds.
+- Complete scope record: `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json`, written
+  only when that scope succeeds. A daily cycle is complete only when both
+  `platform` and `workload` records exist.
 - Encryption in transit: TLS 1.2 or later.
 - Encryption at rest: Azure Storage service-side encryption. There is no extra
   client-side encryption, because a restore would then also depend on keeping
@@ -150,10 +161,12 @@ Terraform code is in Git and is not copied again.
 
 The job is a Python Azure Function on the Flex Consumption plan, joined to its
 own virtual network. Storage and Key Vault allow only that subnet, through
-service endpoints. The timer starts a fresh Python subprocess for each
-workspace and enforces a 120-second wall timeout, so the parent can
-continue after a crash or timeout within the shared ten-minute timer. Any failure
-still suppresses the run's success records.
+service endpoints. The platform timer runs first with an explicit allowlist;
+the later workload timer processes every other visible workspace. Each timer
+starts a fresh Python subprocess per selected workspace and enforces a
+120-second wall timeout. Each outcome is recorded independently, and a partial
+state-run manifest retains successful sibling metadata. Any failure suppresses
+only its scope's complete record and raises an error.
 
 State downloads are capped at 64 MiB and streamed into an anonymous `0600`
 temporary file while SHA-256 and Content-MD5 are calculated. A bounded parser
@@ -174,9 +187,9 @@ reach firewalled storage).
 
 ## Verification and restore drill
 
-1. Verify a scheduled run creates a new blob for each workspace in the project,
-   writes its success record and logs `StorageWrite` events in
-   `log-lz-pilot-platform-aue`.
+1. Verify the two scheduled invocations cover every expected workspace, create
+   both scope records, and log successful `copied` or `no-state` result writes
+   in `log-lz-pilot-platform-aue`.
 2. Confirm that the job identity cannot read, overwrite or delete a blob, and
    that immutability refuses deletion of a protected snapshot.
 3. Perform a non-destructive dry-run inspection: download one snapshot into an
@@ -185,8 +198,10 @@ reach firewalled storage).
    state or running `terraform apply`. This needs temporary network and read
    access, removed afterwards.
 
-An email alert fires when no success record has been written in 26 hours, so it
-covers both a failed run and a run that never started.
+One email alert requires complete records from both scopes within 26 hours. A
+separate inventory-backed alert reports any expected workspace without a
+successful `copied` or `no-state` result, including a workspace omitted from
+HCP discovery entirely.
 
 ## Rollout sequence
 

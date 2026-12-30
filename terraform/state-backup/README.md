@@ -50,9 +50,14 @@ Backup job (`job.tf`):
   locks only), with the same network rule.
 - Flex Consumption plan and Python 3.13 function app (512 MB, at most one
   instance, identity-only deployment, basic publishing credentials off,
-  `FunctionAppLogs` to protected platform Log Analytics).
-- Email alert when no successful run was recorded under `runs/` in 26 hours. It
-  also fires before the first run, which proves that the email arrives.
+  `FunctionAppLogs` to protected platform Log Analytics). Its 16:30 UTC timer
+  handles explicitly named platform workspaces; its 17:00 UTC timer handles
+  every other visible workspace.
+- Aggregate email alert that requires complete `platform` and `workload`
+  records under `runs/` within 26 hours.
+- Separate workspace-freshness alert that compares successful `copied` or
+  `no-state` result writes with the explicit `expected_workspaces` inventory.
+  Failed and partial records cannot satisfy either alert.
 
 The job code is deployed separately from `jobs/state-backup/`.
 
@@ -72,6 +77,9 @@ The job code is deployed separately from `jobs/state-backup/`.
   rejects the workload compatibility output.
   `subscription_id` is the backup subscription; the workspace ID stays in the
   pilot subscription.
+- Review `expected_workspaces` against HCP before every inventory change. Put
+  only platform-owned names in `platform_workspaces`; all remaining and newly
+  discovered names route to the later workload invocation.
 - The plan and apply identities get `Reader` on the backup subscription only.
   The apply identity also gets a custom role limited to these writes:
   - `Microsoft.Resources/subscriptions/resourceGroups/write`
@@ -106,7 +114,23 @@ identity never needs permission to grant access.
 | Job | `Key Vault Secrets User` | Token vault |
 | Job | Custom role that reads role assignments and definitions | Pilot and backup subscriptions |
 | Job | Microsoft Graph `Application.Read.All` (owner consent) | Tenant |
-| Alert rule | `Log Analytics Reader` | `log-lz-pilot-platform-aue` |
+| Both alert rules | `Log Analytics Reader` | `log-lz-pilot-platform-aue` |
+
+## Migration from the single daily invocation
+
+Deploy the infrastructure and matching function package as one reviewed
+change. The existing top-level `workspace-runs/`, `state-runs/`, `settings/`
+and `runs/` prefixes remain, but new workspace results add a status directory
+and state/complete records add a `-platform` or `-workload` suffix. Existing
+immutable objects are retained.
+
+The aggregate query intentionally ignores legacy unsuffixed complete records,
+so it remains active until both new timers finish successfully. The workspace
+query also remains active until every configured name has a fresh `copied` or
+`no-state` result. Grant each new alert identity access, verify the 16:30 UTC
+platform result before the 17:00 UTC workload result, then confirm both alerts
+resolve. Do not silence either alert or treat a partial state-run manifest as a
+complete record during the transition.
 
 ## Accepted limits
 

@@ -148,9 +148,11 @@ resolve them before the backup window through the approved process.
      plan after confirming the cause in Activity Logs / CloudTrail-equivalent
      audit logs and recording any manual action in the private operations
      journal.
-4. **State backup checks:** Verify the daily `state-backup` job writes
-   `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`. A missing-backup email alert fires
-   if no successful run appears in 26 hours.
+4. **State backup checks:** Verify the daily `state-backup` job writes both
+   `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-platform.json` and
+   `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-workload.json`. The aggregate alert fires
+   if either scope is incomplete; the separate workspace alert fires when any
+   expected workspace lacks a successful result for 26 hours.
 
 ## Safe rollback
 

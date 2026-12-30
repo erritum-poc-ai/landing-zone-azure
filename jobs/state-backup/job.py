@@ -17,11 +17,31 @@ def _parse_csv(raw):
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def _workspace_map(environment, name, projects):
+    """Parse a required project-to-workspace inventory from app settings."""
+    try:
+        document = json.loads(environment[name])
+    except (KeyError, TypeError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"invalid {name} configuration") from error
+    if not isinstance(document, dict) or set(document) != set(projects):
+        raise RuntimeError(f"invalid {name} configuration")
+    for project, workspaces in document.items():
+        if (
+            not isinstance(workspaces, list)
+            or any(not isinstance(item, str) or not item for item in workspaces)
+            or len(workspaces) != len(set(workspaces))
+        ):
+            raise RuntimeError(f"invalid {name} configuration")
+    return {project: set(workspaces) for project, workspaces in document.items()}
+
+
 def encode(document):
     return json.dumps(document, indent=2, sort_keys=True).encode()
 
 
-def run(environment, now, client=None, workspace_runner=None):
+def run(environment, now, scope, client=None, workspace_runner=None):
+    if scope not in ("platform", "workload"):
+        raise RuntimeError("invalid backup scope")
     client = client or Client()
     identity = ManagedIdentity(
         client,
@@ -35,41 +55,71 @@ def run(environment, now, client=None, workspace_runner=None):
     projects = _parse_csv(environment.get("HCP_PROJECTS") or environment["HCP_PROJECT"])
     if not projects:
         raise RuntimeError("no HCP projects configured")
+    expected_workspaces = _workspace_map(environment, "EXPECTED_WORKSPACES", projects)
+    platform_workspaces = _workspace_map(environment, "PLATFORM_WORKSPACES", projects)
+    if any(not platform_workspaces[project] <= expected_workspaces[project] for project in projects):
+        raise RuntimeError("PLATFORM_WORKSPACES must be included in EXPECTED_WORKSPACES")
     prefixes = _parse_csv(environment.get("EXPORT_APP_NAME_PREFIXES") or environment["EXPORT_APP_NAME_PREFIX"])
     if not prefixes:
         raise RuntimeError("no Entra app name prefixes configured")
     date, time = stamp(now)
 
     workspace_runner = workspace_runner or SubprocessWorkspaceRunner(environment)
-    workspaces, state_failures = back_up_projects(hcp, writer, projects, now, workspace_runner)
-    if not state_failures:
-        # Written whenever all state copies succeeded, even if a settings export
-        # section fails later, so operators can distinguish the two.
+    workspaces, state_failures = back_up_projects(
+        hcp,
+        writer,
+        projects,
+        now,
+        scope,
+        expected_workspaces,
+        platform_workspaces,
+        workspace_runner,
+    )
+    # This record is also written for partial state runs. Successful workspace
+    # entries remain usable recovery evidence when one sibling is malformed.
+    try:
         writer.create(
-            f"state-runs/{date}/{time}.json",
-            encode({"finished": now.isoformat(), "projects": projects, "workspaces": workspaces}),
+            f"state-runs/{date}/{time}-{scope}.json",
+            encode(
+                {
+                    "complete": not state_failures,
+                    "failures": state_failures,
+                    "finished": now.isoformat(),
+                    "projects": projects,
+                    "scope": scope,
+                    "workspaces": workspaces,
+                }
+            ),
         )
+    except Exception as error:  # noqa: BLE001 - settings remain independently useful
+        log.error("State-run record failed for %s: %s", scope, describe(error))
+        state_failures.append(f"state-run:{scope}")
 
     settings = {}
     settings_failures = []
-    subscriptions = _parse_csv(environment["EXPORT_SUBSCRIPTION_IDS"])
-    for section, export in (
-        ("entra", lambda: export_entra(client, identity, prefixes)),
-        ("azureRbac", lambda: export_rbac(client, identity, subscriptions)),
-        ("hcp", lambda: export_hcp_projects(hcp, projects)),
-    ):
-        try:
-            settings[section] = export()
-        except Exception as error:  # noqa: BLE001 - keep the other sections
-            log.error("Settings export failed for %s: %s", section, describe(error))
-            settings_failures.append(f"settings:{section}")
-    if settings:
-        writer.create(f"settings/{date}/{time}.json", encode(settings))
+    if scope == "platform":
+        subscriptions = _parse_csv(environment["EXPORT_SUBSCRIPTION_IDS"])
+        for section, export in (
+            ("entra", lambda: export_entra(client, identity, prefixes)),
+            ("azureRbac", lambda: export_rbac(client, identity, subscriptions)),
+            ("hcp", lambda: export_hcp_projects(hcp, projects)),
+        ):
+            try:
+                settings[section] = export()
+            except Exception as error:  # noqa: BLE001 - keep the other sections
+                log.error("Settings export failed for %s: %s", section, describe(error))
+                settings_failures.append(f"settings:{section}")
+        if settings:
+            writer.create(f"settings/{date}/{time}.json", encode(settings))
 
     failures = state_failures + settings_failures
     if failures:
         raise RuntimeError(f"backup incomplete: {', '.join(failures)}")
 
-    # Written only when everything succeeded. The alert watches for it.
-    writer.create(f"runs/{date}/{time}.json", encode({"finished": now.isoformat(), "workspaces": workspaces}))
-    log.info("Backup run complete: %d workspaces", len(workspaces))
+    # Written only when this isolated scope succeeded. Partial state-run and
+    # failed workspace records live under different prefixes and cannot count.
+    writer.create(
+        f"runs/{date}/{time}-{scope}.json",
+        encode({"finished": now.isoformat(), "scope": scope, "workspaces": workspaces}),
+    )
+    log.info("Backup %s run complete: %d workspaces", scope, len(workspaces))
