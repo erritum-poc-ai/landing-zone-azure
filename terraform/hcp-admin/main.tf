@@ -264,12 +264,12 @@ resource "tfe_variable" "non_sensitive" {
 
 output "project_keys" {
   description = "Names of HCP Terraform projects managed by this root."
-  value       = sort(keys(var.projects))
+  value       = sort(concat(keys(var.projects), tfe_project.platform[*].name))
 }
 
 output "workspace_keys" {
   description = "Names of HCP Terraform workspaces managed by this root."
-  value       = sort(keys(var.workspaces))
+  value       = sort(concat(keys(var.workspaces), keys(tfe_workspace.platform)))
 }
 
 output "team_keys" {

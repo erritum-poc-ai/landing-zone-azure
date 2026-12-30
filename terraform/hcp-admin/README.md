@@ -52,3 +52,68 @@ terraform -chdir=terraform/hcp-admin validate
 terraform -chdir=terraform/hcp-admin test
 tflint --chdir=terraform/hcp-admin
 ```
+
+## Isolated administration workspaces
+
+Set `enable_platform_admin_workspaces = true` in the private, API-driven
+`hcp-admin` workspace to manage these resources alongside the existing maps.
+
+| Workspace | Working directory in its own reviewed configuration archive |
+| --- | --- |
+| `cloudflare-credentials` | `terraform/cloudflare-credentials` |
+| `github-admin` | `terraform/github-admin` |
+
+Both use the dedicated `platform-administration` project. The root owns
+workspace settings and optional workspace access. No provider credentials, repository links, project
+grants or target configurations are installed by this switch. Keep repository
+identifiers in the private operations inventory. Do not duplicate these names
+in the general input maps. Once created, leave the switch enabled.
+Deletion protection rejects accidental removal.
+
+1. Reconcile the private inventory against live metadata. Remove obsolete
+   `vcs_repo` entries for already disconnected applications and supply the
+   verified private `trusted_cloudflare_repository` for the platform link.
+   Do not disconnect or reconnect live repositories in this operation.
+2. Follow the immutable bundle and short-lived identity procedure above.
+   Use the existing reviewed root and lock file. First request a plan-only
+   run with the switch enabled. Verify the only additions are
+   `tfe_project.platform[0]`, two `tfe_workspace.platform` instances and
+   two `tfe_workspace_settings.platform` instances. The project and workspace
+   name outputs should include the additions. Stop on any other resource
+   changes, imports or drift.
+3. Before a standard run, persist the verified private inputs, including the
+   switch. Use a short-lived provider identity authorized to create the project
+   and its workspaces and read existing managed resources. Permission to queue
+   an HCP run alone does not grant those provider permissions. Review the
+   saved plan again before manual approval.
+4. Verify both workspaces use remote execution, have no state consumers and
+   have automatic applies and speculative execution disabled. Review inherited
+   organization access, variable sets and backup access before adding any
+   privileged credentials. Commission the two workspaces separately. Keep
+   credential delivery in a single workspace to avoid sharing token state.
+
+### Dashboard staging handoff
+
+The [Cloudflare credential root](https://github.com/erritum-poc-ai/landing-zone-cloudflare/tree/main/terraform/cloudflare-credentials)
+runs in `cloudflare-credentials`. It issues a grant for the existing dashboard
+staging Worker and publishes it through a separate owner-approved plan.
+Keep both operations there. Neither `hcp-admin` nor `github-admin` needs
+the issued token, its state or a copy of the provider credentials.
+Follow the linked runbook for rotation and verify the [staging workflow](https://github.com/erritum-poc-ai/app-status-dashboard/actions/workflows/deploy-staging.yml)
+after cutover. The [post-merge deployment](https://github.com/erritum-poc-ai/app-status-dashboard/actions/runs/52847826230)
+verified the handoff for dashboard PR #49.
+
+### Optional workspace Write access
+
+In a separate run after provisioning, verify the existing team in the HCP
+organization and set `platform_writer_team_id` as a sensitive Terraform
+variable in `hcp-admin`. Leave HCL parsing disabled. The default grants
+nothing. The team ID will be present in restricted administrative state.
+
+Expect exactly two `tfe_team_access.platform_writer` additions, one for
+`cloudflare-credentials` and one for `github-admin`. Stop on any unrelated
+change. If either grant already exists, import it before applying. Verify
+the resulting access with the team identity. Write includes the ability to
+queue applies, edit variables and access state. Treat team membership and
+configuration uploads as privileged. Removing the input plans revocation of
+both grants. No project role or team membership is managed by this option.
