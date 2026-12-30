@@ -129,7 +129,7 @@ operations journal (never in chat or this public repository):
 
    Stop if import fails or the next plan proposes creation or replacement.
 6. Review the management plan for the exact existing setting, destination
-   `log-lz-pilot-aue`, the service default destination type, and only
+   `log-lz-pilot-aue`, `logAnalyticsDestinationType = Dedicated`, and only
    `ContainerAppConsoleLogs` plus `ContainerAppSystemLogs`; approve that
    platform plan separately.
 7. After all historical workload grants are removed, regenerate both primary

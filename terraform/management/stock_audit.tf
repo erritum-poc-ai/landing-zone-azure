@@ -31,11 +31,20 @@ resource "azapi_resource" "stock_compare_dev_environment_logs" {
   parent_id = "${local.subscription_scope}/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.App/managedEnvironments/cae-stock-compare-dev-aue"
   body = {
     properties = {
-      # Managed environments route to resource-specific tables and return a null destination type.
-      workspaceId = azapi_resource.log_analytics.id
+      workspaceId                 = azapi_resource.log_analytics.id
+      logAnalyticsDestinationType = "Dedicated"
       logs = [
-        { category = "ContainerAppConsoleLogs", enabled = true },
-        { category = "ContainerAppSystemLogs", enabled = true }
+        # Azure returns the full category list, including disabled entries.
+        for category in [
+          "ContainerAppConsoleLogs", "ContainerAppSystemLogs", "ContainerAppHTTPLogs",
+          "AppEnvSpringAppConsoleLogs", "AppEnvSessionConsoleLogs",
+          "AppEnvSessionPoolEventLogs", "AppEnvSessionLifeCycleLogs",
+          ] : {
+          category        = category
+          categoryGroup   = null
+          enabled         = contains(["ContainerAppConsoleLogs", "ContainerAppSystemLogs"], category)
+          retentionPolicy = { days = 0, enabled = false }
+        }
       ]
     }
   }

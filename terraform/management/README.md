@@ -90,10 +90,10 @@ terraform -chdir=terraform/management import \
 
 Stop if import fails or the next plan proposes creation or replacement. The
 reviewed plan must preserve the exact source and name, target
-`azapi_resource.log_analytics.id` and enable only `ContainerAppConsoleLogs`
-and `ContainerAppSystemLogs`. Azure returns a null destination type for this
-managed environment. Omit that field and verify fresh records in both
-resource-specific tables after generating app and system events.
+`azapi_resource.log_analytics.id`, set `logAnalyticsDestinationType` to
+`Dedicated`, and enable only `ContainerAppConsoleLogs` and
+`ContainerAppSystemLogs`. Keep the other five service categories explicitly
+disabled. Verify delivery in both resource-specific tables after deployment.
 
 After removing every historical Stock Compare key-retrieval assignment, rotate
 both primary and secondary keys of `log-lz-pilot-aue` without listing them.
