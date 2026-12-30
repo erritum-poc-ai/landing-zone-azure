@@ -27,7 +27,10 @@ apply. This is not a full audit of historic, deleted, or inaccessible data.
   `LinkedAuthorizationFailed`: the diagnostic-setting write was authorized at
   the source, but the linked Log Analytics workspace required
   `Microsoft.OperationalInsights/workspaces/sharedKeys/action`. Verify the
-  source and destination separately; avoid granting persistent broad access.
+  source and destination separately. A platform-owned root may receive that
+  action at its reviewed destination. An identity executing application-owned
+  Terraform must be denied it on every shared, platform, audit and backup
+  workspace; use platform-owned diagnostics instead.
 - **Subscription placement:** Two apply attempts returned `BadRequest` during
   subscription placement and included role-assignment information. The log
   alone does not establish the exact missing grant or guarantee that granting
@@ -45,10 +48,13 @@ apply. This is not a full audit of historic, deleted, or inaccessible data.
 ## Automated checks and their limits
 
 `scripts/permission_preflight.py` compares a **manually prepared, independently
-reviewed** evidence checklist against two narrow incident-derived requirements.
+reviewed** evidence checklist against three narrow incident-derived scenarios.
 Its unit tests run offline in PR CI, including wrong-principal, wrong-scope,
-missing, denied, unknown, wildcard and duplicate cases. Synthetic fixtures do
-not inspect deployed RBAC or workspace settings.
+missing, expected-denial, unknown, wildcard and duplicate cases. Synthetic
+fixtures do not inspect deployed RBAC or workspace settings. The Stock Compare
+regression assertion covers both workload principals, all four protected
+workspace classes, and only `sharedKeys/action`; metadata read is intentionally
+outside that negative check.
 
 The checker is deliberately **not an Azure RBAC evaluator**. It cannot validate
 the real principal or scope behind an alias, inherited assignments, group
@@ -60,15 +66,16 @@ apply, or grant. Independently verify effective access and current scope before
 an owner approves the exact HCP plan. Treat missing or inaccessible evidence as
 unknown and stop; do not run `sharedKeys/action` to test it, since that action
 can expose keys. The permissions needed by a new workload require their own
-review rather than assuming these two scenarios are complete.
+review rather than assuming these three scenarios are complete.
 
 ### Using the checklist privately
 
-1. For the exact planned change, independently determine the actual apply
-   identity and each actual target scope. Inspect approved read-only evidence of
-   effective access, deny assignments, conditions and inheritance; escalate if
-   it is incomplete. Confirm prerequisites and propagation at the time of the
-   change. Do not copy real IDs or role inventories into this public repository.
+1. For the exact planned change, independently determine every actual plan and
+   apply identity and each actual target scope. Inspect approved read-only
+   evidence of effective access, deny assignments, conditions and inheritance;
+   escalate if it is incomplete. Confirm prerequisites and propagation at the
+   time of the change. Do not copy real IDs or role inventories into this public
+   repository.
 2. In an approved private location, independently prepare a context JSON file
    with the exact HCP `run_id`, scenario, and the real identity and scope
    bindings. Keep it separate from the evidence file. For example, using only
@@ -112,18 +119,38 @@ review rather than assuming these two scenarios are complete.
    evidence of an operation. The other scenario, `governance-root-create`, uses
    principal `governance-apply`, scope `new-management-group`, and operation
    `Microsoft.Management/managementGroups/read`.
+   The `stock-compare-log-isolation` scenario instead requires
+   `sharedKeys/action` to be `denied` for both `stock-compare-plan` and
+   `stock-compare-apply` at each of these aliases:
+
+   - `shared-workload-log-analytics-workspace`
+   - `platform-log-analytics-workspace`
+   - `backup-log-analytics-workspace`
+   - `audit-log-analytics-workspace`
+
+   Bind every alias to the exact approved scope in private context, even when
+   two roles currently resolve to the same workspace. A workspace name is
+   insufficient. Do not add `workspaces/read`: metadata access is not a reusable
+   credential and this negative gate does not require its denial.
 3. Run `python scripts/permission_preflight.py --scenario
    workload-smoke-blob-diagnostics --context <private-context-file> --evidence
    <private-evidence-file>` from a trusted checkout. Missing, denied, unknown,
-   duplicate or malformed assessments block comparison. Context mismatch, future
-   timestamps and evidence over 30 minutes old also block it. This comparison
-   verifies only that the files match: neither the timestamp nor either file is
-   independently authenticated, and evidence can become stale immediately if
-   access or the plan changes. Recheck actual access and the exact plan before
-   approval. Do not copy private files or findings into public CI.
-4. If access is insufficient, stop. Propose only a narrowly scoped,
-   time-limited grant if necessary, get separate approval, and verify its removal
-   after use. The checklist neither creates nor removes any grants.
+   duplicate or malformed assessments block that positive-prerequisite
+   comparison. Context mismatch, future timestamps and evidence over 30 minutes
+   old also block it. This comparison verifies only that the files match:
+   neither the timestamp nor either file is independently authenticated, and
+   evidence can become stale immediately if access or the plan changes. Recheck
+   actual access and the exact plan before approval. Do not copy private files
+   or findings into public CI.
+
+   For Stock Compare, run `python scripts/permission_preflight.py --scenario
+   stock-compare-log-isolation --context <private-context-file> --evidence
+   <private-evidence-file>`; all eight principal/scope assessments must be
+   `denied`.
+4. If access is insufficient, stop. A platform identity may receive a separately
+   approved narrow grant for the platform-owned diagnostic setting. Do not grant
+   `sharedKeys/action` to either application identity. The checklist neither
+   creates nor removes any grants.
 
 For live verification, the existing [pilot operations runbook](pilot-operations-runbook.md)
 and [state-backup prerequisites](../terraform/state-backup/README.md) remain

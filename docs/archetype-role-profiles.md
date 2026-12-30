@@ -20,7 +20,9 @@ Every workload root under `infra/<env>/` in an app repository must satisfy:
   `terraform/hcp-admin/`), `prevent_destroy = true` on persistent resources,
   explicit private storage settings (`allowBlobPublicAccess = false`,
   `publicNetworkAccess = "Disabled"`), and diagnostic logs routed only to an
-  approved workload workspace, never the protected platform workspace.
+  an approved destination by platform-owned automation whenever the route
+  crosses the workload boundary. An application-controlled identity never
+  receives `sharedKeys/action` on a Log Analytics workspace.
 - **Registry consistency:** For public repositories, match the exact HCP
   workspace name in `registry/repos.yaml` and run:
   ```console
@@ -38,7 +40,7 @@ Actions). Grant all roles at the **narrowest workload resource group** scope
 | Archetype | `plan` identity (read-only + refresh) | `apply` identity (write on target RG only) | Known refresh/cross-scope gotchas |
 | --- | --- | --- | --- |
 | `static-web` (Azure Static Web Apps) | `Reader` on workload RG | Custom role: `Microsoft.Web/staticSites/*`, `Microsoft.Resources/deployments/read`, `tags/read`, `tags/write` | Use `eastasia` control-plane exception matching `lz-audit-location`; keep deployment tokens out of Git. |
-| `api-container` (Container Apps + optional Key Vault) | `Reader` on workload RG + narrow custom role granting `Microsoft.App/containerApps/listSecrets/action` only | Custom role: `Microsoft.App/containerApps/*`, `managedEnvironments/*`, `Microsoft.OperationalInsights/workspaces/read`, `Microsoft.Insights/diagnosticSettings/*`, `tags/write` | **Plan refresh fails** with plain `Reader` without `listSecrets/action`. Creating Container App Env / diagnostics needs temporary single-resource `workspaces/sharedKeys/action` on its workload LAW only (remove immediately after apply); never grant access to platform LAW. Keep Key Vault data access on the app's Managed Identity only. |
+| `api-container` (Container Apps + optional Key Vault) | `Reader` on workload RG + narrow custom role granting `Microsoft.App/containerApps/listSecrets/action` only | Custom role on the workload RG: `Microsoft.App/containerApps/*`, `managedEnvironments/*`, `tags/write` | **Plan refresh fails** with plain `Reader` without `listSecrets/action`. Use Container Apps `azure-monitor` mode without a workspace ID, and let platform-owned automation manage cross-scope diagnostic settings. Keep Key Vault data access on the app's Managed Identity only. |
 | `worker` (Functions / scheduled job + Storage) | `Reader` on workload RG | Custom role: `Microsoft.Web/serverfarms/*`, `Microsoft.Web/sites/*`, `Microsoft.Storage/storageAccounts/*`, `Microsoft.ManagedIdentity/userAssignedIdentities/*`, `Microsoft.Insights/diagnosticSettings/*`, `actionGroups/*`, `scheduledQueryRules/*` | Separate host-storage RBAC (`Storage Blob Data Owner` for leases) from data-container least-privilege roles. Never run SQLite WAL on Azure Files (SMB corruption risk). |
 
 ## 3. Secrets & variable placement
@@ -46,7 +48,7 @@ Actions). Grant all roles at the **narrowest workload resource group** scope
 | Data type | Where it lives |
 | --- | --- |
 | Archetype, region, tags, workspace settings, `auto_apply = false` | Git (`infra/<env>/`, `registry/repos.yaml` for public repos) and `hcp-admin` non-secret variables |
-| Azure `tenant_id`, `subscription_id`, workload-only `log_analytics_workspace_id`, `owner_tag` | Target workspace **sensitive** HCP Terraform variables (never Git) |
+| Azure `tenant_id`, `subscription_id`, `owner_tag`, and archetype-approved resource IDs | Target workspace **sensitive** HCP Terraform variables (never Git); an `api-container` root does not receive a Log Analytics workspace ID |
 | App runtime secrets & third-party API keys | Target Key Vault (read via Managed Identity) or runtime platform secret store |
 | Temporary operator/setup tokens | Short-lived, deleted locally after use, revoked server-side |
 

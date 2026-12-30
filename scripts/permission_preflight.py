@@ -10,9 +10,19 @@ import json
 import re
 import sys
 from datetime import datetime, timedelta, timezone
+from itertools import product
 from pathlib import Path
 
 # Narrow incident-derived checks, not a complete set of prerequisites.
+STOCK_COMPARE_WORKLOAD_PRINCIPALS = ("stock-compare-plan", "stock-compare-apply")
+STOCK_COMPARE_PROTECTED_WORKSPACES = (
+    "shared-workload-log-analytics-workspace",
+    "platform-log-analytics-workspace",
+    "backup-log-analytics-workspace",
+    "audit-log-analytics-workspace",
+)
+SHARED_KEYS_ACTION = "Microsoft.OperationalInsights/workspaces/sharedKeys/action"
+
 REQUIREMENTS = {
     "governance-root-create": (
         ("governance-apply", "new-management-group", "Microsoft.Management/managementGroups/read"),
@@ -21,7 +31,18 @@ REQUIREMENTS = {
         ("workload-smoke-apply", "source-blob-service", "Microsoft.Insights/diagnosticSettings/write"),
         ("workload-smoke-apply", "destination-log-analytics-workspace", "Microsoft.OperationalInsights/workspaces/sharedKeys/action"),
     ),
+    "stock-compare-log-isolation": tuple(
+        (principal, scope, SHARED_KEYS_ACTION)
+        for principal, scope in product(STOCK_COMPARE_WORKLOAD_PRINCIPALS, STOCK_COMPARE_PROTECTED_WORKSPACES)
+    ),
 }
+# These operations must be denied. Every other requirement above must be
+# confirmed. The distinction prevents a checklist from treating dangerous
+# cross-workload access as a prerequisite for application deployment.
+DENIED_REQUIREMENTS = frozenset(
+    ("stock-compare-log-isolation", principal, scope, operation.casefold())
+    for principal, scope, operation in REQUIREMENTS["stock-compare-log-isolation"]
+)
 MAX_AGE = timedelta(minutes=30)
 
 
@@ -49,6 +70,11 @@ def valid_context(context, scenario):
             raise ValueError("invalid bindings")
         if any(not isinstance(v, str) or not v.strip() or len(v) > 2048 for v in bindings.values()):
             raise ValueError("invalid binding value")
+
+
+def expected_result(scenario, principal, scope, operation):
+    requirement = (scenario, principal, scope, operation.casefold())
+    return "denied" if requirement in DENIED_REQUIREMENTS else "confirmed"
 
 
 def compare(scenario, evidence, expected_context, *, now=None):
@@ -90,7 +116,7 @@ def compare(scenario, evidence, expected_context, *, now=None):
     results = []
     for principal, scope, operation in REQUIREMENTS[scenario]:
         result = observed.get((principal, scope, operation.casefold()), "missing")
-        if result != "confirmed":
+        if result != expected_result(scenario, principal, scope, operation):
             results.append((principal, scope, operation, result))
     return results
 
@@ -110,8 +136,9 @@ def main(argv=None):
         return 2
     if gaps:
         for principal, scope, operation, result in gaps:
-            print(f"{principal} / {scope} / {operation}: {result}")
-        print("Stop: one or more documented prerequisites remain unconfirmed.")
+            expected = expected_result(args.scenario, principal, scope, operation)
+            print(f"{principal} / {scope} / {operation}: {result} (expected {expected})")
+        print("Stop: one or more documented permission boundaries are not satisfied.")
         return 1
     print("Checklist comparison passed. This does not establish Azure authorization or approve an apply.")
     return 0

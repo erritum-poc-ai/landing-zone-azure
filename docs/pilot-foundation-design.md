@@ -75,7 +75,7 @@ principals (see [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)).
 | Workspace | Working directory | Manages | Scope |
 | --- | --- | --- | --- |
 | `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, `lz-pilot`), pilot subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & `lz-pilot` |
-| `management` | `terraform/management` | Independently capped platform and workload Log Analytics workspaces (`australiaeast`, 90-day retention), subscription Activity Log diagnostic setting, and monthly budget alert | Pilot subscription & `rg-lz-pilot-management-aue` |
+| `management` | `terraform/management` | Independently capped platform and workload Log Analytics workspaces (`australiaeast`, 90-day retention), platform-owned subscription and Stock Compare diagnostic settings, and monthly budget alert | Pilot subscription, `rg-lz-pilot-management-aue`, and approved diagnostic sources |
 | `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to workload Log Analytics | `rg-lz-pilot-workload-smoke-aue` only |
 
 Workspaces do not share Terraform state. Only non-secret resource IDs needed
@@ -171,10 +171,13 @@ Root Group) in two gated stages (see
 
 ## Observability and cost posture
 
-- **Capacity-isolated Log Analytics workspaces:** Workload diagnostics use
-  `log-lz-pilot-aue`; platform, security, and backup-health signals use
-  `log-lz-pilot-platform-aue`. Both are deployed in `australiaeast` using the
-  `PerGB2018` SKU with **90-day retention** and independent 0.5 GB daily caps.
+- **Capacity-isolated Log Analytics workspaces:** Platform-controlled workload
+  smoke, baseline routes, and the Stock Compare managed-environment diagnostic
+  setting use `log-lz-pilot-aue`; platform, security, and backup-health signals
+  use `log-lz-pilot-platform-aue`. Both are deployed in `australiaeast` using
+  the `PerGB2018` SKU with **90-day retention** and independent 0.5 GB daily
+  caps. Application-controlled identities receive no workspace-key retrieval
+  access; the management root owns Stock Compare's cross-scope diagnostic route.
   The ASD Essentials set no retention period; 90 days is the owner's choice.
   Analytics tables include 31 days, so billable tables incur a small retention
   charge beyond that.

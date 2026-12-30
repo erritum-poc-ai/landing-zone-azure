@@ -6,7 +6,15 @@ This root implements the Phase 1 `management` layer defined in the
 - Resource group `rg-lz-pilot-management-aue` in `australiaeast` with required
   pilot tags (`owner`, `environment`, `cost-centre`, `data-classification`).
 - Workload Log Analytics workspace `log-lz-pilot-aue` (`PerGB2018`, 90-day
-  retention, 0.5 GB daily safety cap) for workload-controlled diagnostics.
+  retention, 0.5 GB daily safety cap) for existing platform-controlled smoke
+  and baseline diagnostics, the platform-owned Stock Compare route, and other
+  explicitly reviewed shared routes.
+- Opt-in platform ownership of the existing
+  `diag-stock-dev-logs-to-workload-law` setting on
+  `cae-stock-compare-dev-aue`. It targets `log-lz-pilot-aue`, uses dedicated
+  tables, and enables only Container Apps console and system logs. The
+  application workspace receives no Log Analytics workspace ID or shared-key
+  permission.
 - Protected platform Log Analytics workspace `log-lz-pilot-platform-aue` with
   the same retention and an independent 0.5 GB cap for platform and backup
   telemetry.
@@ -37,10 +45,11 @@ This root implements the Phase 1 `management` layer defined in the
 - Action group `ag-lz-management` and separate scheduled query alerts for the
   workload and platform workspaces, each warning at 0.4 GB (80% of its 0.5 GB
   daily cap) before capped ingestion can silently drop diagnostic logs.
-- Use `workload_log_analytics_workspace_id` for workload diagnostics and
-  `platform_log_analytics_workspace_id` for state backup. The retained
-  `log_analytics_workspace_id` output is a compatibility alias for the workload
-  workspace and must not be supplied to state backup.
+- Use `workload_log_analytics_workspace_id` only for separately reviewed
+  platform-controlled routes and `platform_log_analytics_workspace_id` for
+  state backup. The retained `log_analytics_workspace_id` output is a
+  compatibility alias for the workload workspace and must not be supplied to
+  Stock Compare or state backup.
 
 ## Prerequisites for a live plan
 
@@ -52,10 +61,44 @@ This root implements the Phase 1 `management` layer defined in the
   alerts, the apply identity needs `Microsoft.Insights/actionGroups/write` and
   `Microsoft.Insights/scheduledQueryRules/write` on `rg-lz-pilot-management-aue`,
   and after apply assign each alert rule's system-assigned identity `Log Analytics
-  Reader` on its corresponding workspace).
+  Reader` on its corresponding workspace). For the Stock Compare setting, only
+  this platform apply identity receives the reviewed diagnostic-setting write
+  at the managed environment and linked-workspace permission at
+  `log-lz-pilot-aue`.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `budget_amount`,
   `budget_start_date`, and `budget_alert_emails` in HCP Terraform only (never in
   Git). Keep `auto-apply: false` and `speculative-enabled: false`.
+
+## Stock Compare log-isolation migration
+
+The application root uses Container Apps `azure-monitor` mode and has no
+`log_analytics_workspace_id`. Before either workload identity runs, use the
+`stock-compare-log-isolation` permission preflight to establish denied effective
+`sharedKeys/action` for both plan and apply principals across shared, platform,
+backup and audit workspaces. The negative gate deliberately does not require
+denial of metadata `workspaces/read`.
+
+An operator has already created the exact setting. Set the private management
+input `enable_stock_compare_dev_diagnostics = true`, then import it before any
+apply:
+
+```console
+terraform -chdir=terraform/management import \
+  'azapi_resource.stock_compare_dev_environment_logs[0]' \
+  '/subscriptions/<SUBSCRIPTION_ID>/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.App/managedEnvironments/cae-stock-compare-dev-aue/providers/Microsoft.Insights/diagnosticSettings/diag-stock-dev-logs-to-workload-law'
+```
+
+Stop if import fails or the next plan proposes creation or replacement. The
+reviewed plan must preserve the exact source and name, target
+`azapi_resource.log_analytics.id`, set `logAnalyticsDestinationType` to
+`Dedicated`, and enable only `ContainerAppConsoleLogs` and
+`ContainerAppSystemLogs`.
+
+After removing every historical Stock Compare key-retrieval assignment, rotate
+both primary and secondary keys of `log-lz-pilot-aue` without listing them.
+Record the preflight, import and rotation privately; verify both previous keys
+are rejected and that the separately owned workload-smoke, baseline and Stock
+Compare diagnostic routes still deliver.
 
 ## Local checks (no Azure credentials)
 
@@ -65,4 +108,11 @@ terraform -chdir=terraform/management init -backend=false -input=false -lockfile
 terraform -chdir=terraform/management validate
 terraform -chdir=terraform/management test
 tflint --chdir=terraform/management
+python -m unittest tests.permissions.test_permission_preflight
 ```
+
+The management test asserts opt-in behavior and the exact diagnostic source,
+destination, destination type and categories. The permission test asserts all
+eight workload principal/scope key-retrieval denials and excludes metadata read
+from that negative gate. These tests do not prove live import, RBAC, key rotation
+or log delivery.
