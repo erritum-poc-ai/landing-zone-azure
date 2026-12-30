@@ -92,6 +92,17 @@ Deletion protection rejects accidental removal.
    privileged credentials. Commission the two workspaces separately. Keep
    credential delivery in a single workspace to avoid sharing token state.
 
+### Dashboard staging handoff
+
+The [Cloudflare credential root](https://github.com/erritum-poc-ai/landing-zone-cloudflare/tree/main/terraform/cloudflare-credentials)
+runs in `cloudflare-credentials`. It issues a grant for the existing dashboard
+staging Worker and publishes it through a separate owner-approved plan.
+Keep both operations there. Neither `hcp-admin` nor `github-admin` needs
+the issued token, its state or a copy of the provider credentials.
+Follow the linked runbook for rotation and verify the [staging workflow](https://github.com/erritum-poc-ai/app-status-dashboard/actions/workflows/deploy-staging.yml)
+after cutover. The [post-merge deployment](https://github.com/erritum-poc-ai/app-status-dashboard/actions/runs/52847826230)
+verified the handoff for dashboard PR #49.
+
 ### Optional workspace Write access
 
 In a separate run after provisioning, verify the existing team in the HCP
