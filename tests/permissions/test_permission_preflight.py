@@ -70,6 +70,26 @@ class PermissionRegressionTests(unittest.TestCase):
         evidence["assessments"][1]["scope"] = "source-blob-service"
         self.assertEqual(compare(scenario, evidence), [(*destination, "missing")])
 
+    def test_stock_compare_workload_identities_cannot_retrieve_workspace_keys(self):
+        scenario = "stock-compare-log-isolation"
+        requirements = preflight.REQUIREMENTS[scenario]
+        expected = {
+            (principal, scope, preflight.SHARED_KEYS_ACTION)
+            for principal in preflight.STOCK_COMPARE_WORKLOAD_PRINCIPALS
+            for scope in preflight.STOCK_COMPARE_PROTECTED_WORKSPACES
+        }
+        self.assertEqual(set(requirements), expected)
+        self.assertFalse(any(requirement[2].endswith("/read") for requirement in requirements))
+        self.assertTrue(all(preflight.expected_result(scenario, *requirement) == "denied" for requirement in requirements))
+
+        evidence = confirmed(scenario)
+        self.assertEqual(compare(scenario, evidence), [(*requirement, "confirmed") for requirement in requirements])
+        for assessment in evidence["assessments"]:
+            assessment["result"] = "denied"
+        self.assertEqual(compare(scenario, evidence), [])
+        evidence["assessments"][3]["result"] = "unknown"
+        self.assertEqual(compare(scenario, evidence), [(*requirements[3], "unknown")])
+
     def test_missing_unknown_and_wrong_principal_do_not_pass(self):
         scenario = "workload-smoke-blob-diagnostics"
         expected = preflight.REQUIREMENTS[scenario][1]

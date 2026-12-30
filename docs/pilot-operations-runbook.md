@@ -185,17 +185,33 @@ Terraform or the private operations journal.
 
 ## Log isolation rollout
 
-1. Review the management plan for in-place diagnostic rerouting, independent
-   platform and optional Stock Compare vault audit workspaces and alerts.
-   Keep the existing workload workspace and historical data. Review aggregate
-   ingestion, retention and query costs before approving the apply.
-2. Give each alert identity Log Analytics Reader on its own workspace.
-   Keep workload identities and shared keys away from platform and audit logs.
-   Check subscription activity and policy delivery on the platform workspace,
-   and verify vault AuditEvent arrival on `log-lz-stock-audit-aue` if enabled.
-3. Set the private state-backup HCP variable `log_analytics_workspace_id` from
-   management's `platform_log_analytics_workspace_id` output before planning
-   state-backup. Review cross-subscription permissions, apply after approval
-   and check backup health, missed-run alerts and action group delivery.
-   Keep application diagnostics on `log-lz-pilot-aue`. Its cap is shared by
-   applications and does not guarantee availability between tenants.
+1. Keep Stock Compare in Container Apps `azure-monitor` mode without a workspace
+   ID. Set `enable_stock_compare_dev_diagnostics = true` only in the platform
+   management workspace, import the operator-created
+   `diag-stock-dev-logs-to-workload-law`, and stop if the next plan proposes to
+   create or replace it. Review the exact import command in
+   [the management root README](../terraform/management/README.md).
+2. Before either Stock Compare plan or apply, remove historical key-retrieval
+   grants and run the `stock-compare-log-isolation` preflight. Require denied
+   effective `sharedKeys/action` for both workload identities across shared,
+   platform, backup and audit workspaces. Do not require metadata read denial.
+   Only the platform management identity may have the reviewed source-write and
+   destination-link permissions needed for this diagnostic setting.
+3. Review the management plan for the exact managed-environment source,
+   `log-lz-pilot-aue` destination, dedicated-table destination type, and only
+   `ContainerAppConsoleLogs` plus `ContainerAppSystemLogs`. This application
+   route is platform-owned but shares workload capacity; the separately gated
+   `workload-smoke` and baseline routes remain distinct platform-controlled
+   diagnostics on the same workspace.
+4. Give each alert identity Log Analytics Reader on its own workspace. Check
+   subscription activity and policy delivery on the protected platform
+   workspace, and verify vault `AuditEvent` arrival on
+   `log-lz-stock-audit-aue` if enabled. Set state-backup's private
+   `log_analytics_workspace_id` from management's
+   `platform_log_analytics_workspace_id`, then verify backup health and alert
+   delivery after its separately approved apply.
+5. After removing every historical workload assignment, regenerate both primary
+   and secondary keys of `log-lz-pilot-aue` without listing them. Verify both
+   previous keys are rejected and confirm platform-owned smoke, baseline and
+   Stock Compare diagnostics still arrive. Keep import, preflight, rotation and
+   delivery evidence in the private operations journal.

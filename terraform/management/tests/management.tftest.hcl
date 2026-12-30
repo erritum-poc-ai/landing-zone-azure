@@ -1,8 +1,33 @@
-run "vault_audit_disabled_by_default" {
+run "stock_compare_diagnostics_disabled_by_default" {
   command = plan
   assert {
-    condition     = length(azapi_resource.stock_compare_dev_vault_audit) == 0 && length(azapi_resource.stock_audit_logs) == 0 && length(azapi_resource.stock_audit_cap_alert) == 0
-    error_message = "Vault logging must be opt-in."
+    condition = (
+      length(azapi_resource.stock_compare_dev_environment_logs) == 0 &&
+      length(azapi_resource.stock_compare_dev_vault_audit) == 0 &&
+      length(azapi_resource.stock_audit_logs) == 0 &&
+      length(azapi_resource.stock_audit_cap_alert) == 0
+    )
+    error_message = "Stock Compare application and vault diagnostics must be opt-in."
+  }
+}
+
+run "stock_compare_platform_owned_application_logs" {
+  command = plan
+  variables {
+    enable_stock_compare_dev_diagnostics = true
+  }
+  assert {
+    condition = (
+      azapi_resource.stock_compare_dev_environment_logs[0].name == "diag-stock-dev-logs-to-workload-law" &&
+      azapi_resource.stock_compare_dev_environment_logs[0].parent_id == "/subscriptions/${var.subscription_id}/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.App/managedEnvironments/cae-stock-compare-dev-aue" &&
+      azapi_resource.stock_compare_dev_environment_logs[0].body.properties.workspaceId == azapi_resource.log_analytics.id &&
+      azapi_resource.stock_compare_dev_environment_logs[0].body.properties.logAnalyticsDestinationType == "Dedicated" &&
+      length(azapi_resource.stock_compare_dev_environment_logs[0].body.properties.logs) == 2 &&
+      [for log in azapi_resource.stock_compare_dev_environment_logs[0].body.properties.logs : log.category if log.enabled] == [
+        "ContainerAppConsoleLogs", "ContainerAppSystemLogs",
+      ]
+    )
+    error_message = "Platform management must own the exact Stock Compare managed-environment log route and only its two approved categories."
   }
 }
 
