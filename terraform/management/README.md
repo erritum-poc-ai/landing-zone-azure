@@ -116,3 +116,12 @@ destination, destination type and categories. The permission test asserts all
 eight workload principal/scope key-retrieval denials and excludes metadata read
 from that negative gate. These tests do not prove live import, RBAC, key rotation
 or log delivery.
+
+## Routine management role
+
+Deny shared key retrieval for every automatic identity. Require independent
+owner approval and limited-duration operator access for any linked-resource
+operation that needs a key. Remove access first, check inherited roles, rotate
+both keys without displaying values and confirm delivery at the intended
+workspace. Record the two successful rotation events privately. Never retain
+an old key for testing.

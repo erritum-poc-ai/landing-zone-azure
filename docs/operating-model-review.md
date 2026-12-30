@@ -9,8 +9,7 @@ approval.
 
 Keep HCP Terraform as the sole Terraform execution and state boundary for Azure
 and HCP resources. Use GitHub Actions for source validation, tests, security
-checks, and carefully scoped read-only automation. Prefer HCP Terraform's native
-GitHub App/VCS integration for commit-to-run linkage. Do not add an independent
+checks, and carefully scoped read-only automation. Limit VCS execution to approved platform roots. Require owner-reviewed API uploads for workloads. Do not add an independent
 GitHub Actions-to-Azure apply path.
 
 Adopt Microsoft's Cloud Adoption Framework (CAF) Azure landing-zone design
@@ -50,7 +49,7 @@ model have started to serve multiple workloads.
 | Security | Policies cover location, tags, and storage exposure; security CI runs workflow, IaC/dependency, and secret checks. | Add explicit control ownership, exception expiry, identity review, and evidence criteria. Static checks are not evidence of live policy/RBAC enforcement. |
 | Management | Capacity-isolated platform and workload Log Analytics, budgets, diagnostics, and independent state backup are defined. | Add service ownership and SLO/alert runbooks. Confirm current backup coverage and alert delivery from live evidence; a design or historical restore drill alone is insufficient. |
 | Governance | Policy roots and a seven-tag workload baseline exist. `policy.tf` assigns shared `lz-land-*` policies at `lz-landing-zones`; the older `lz-pilot` assignments remain in code. | Reconcile old and shared policy scopes and effects against live Azure. Policy names and comments still say “pilot” in places, which makes current enforcement hard to understand. |
-| Platform automation and DevOps | HCP workspaces are VCS-connected and `auto_apply = false`; two workflows perform offline checks. | Make this the documented single path: app PR → checks → HCP VCS run → human review of exact plan → explicit apply confirmation. Define onboarding automation separately. |
+| Platform automation and DevOps | Workloads use API-driven execution and `auto_apply = false`; two workflows perform offline checks. | Make this the documented single path: app PR → checks → reviewed API plan → human review of exact plan → explicit apply confirmation. Define onboarding automation separately. |
 
 Sources: [CAF landing-zone design areas](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-areas), [resource organization](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org), [governance](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/governance), and [platform automation and DevOps](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/platform-automation-devops).
 
@@ -71,7 +70,7 @@ complexity.
 | `scripts/hcp_run_triage.py` and consistency checker | Read-only HCP workspace/run summaries and public registry comparison. | Keep read-only and fail-closed. Consider scheduled Actions only after token scope, secret exposure, output redaction, and private-workload exclusion are reviewed. Do not put HCP tokens in PR jobs. |
 | `scripts/offboard_preflight.py` and `permission_preflight.py` | Operator preflight/report helpers, not cloud mutations. | Keep as human-invoked safety checks until their inputs and live read permissions can be safely automated. Do not convert a preflight result into approval. |
 | `jobs/state-backup/` | Deployed backup service implementation. | Keep as application code, not as a GitHub workflow. HCP read-only and Azure add-only boundaries remain separate from CI. |
-| HCP Terraform VCS integration | Associates workspace working directories and branches with runs and commit status. | Keep as the authoritative run trigger. Make path filters explicit for each workspace; keep `auto-apply` off and require the owner to confirm every exact apply plan. |
+| HCP Terraform VCS integration | Associates workspace working directories and branches with runs and commit status. | Restrict triggers to approved platform roots. Make path filters explicit for each workspace; keep `auto-apply` off and require the owner to confirm every exact apply plan. |
 
 The target automation boundary is:
 

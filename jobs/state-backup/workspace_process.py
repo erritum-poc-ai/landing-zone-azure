@@ -44,13 +44,14 @@ class SubprocessWorkspaceRunner:
         self._popen = popen
         self._worker_path = worker_path or pathlib.Path(__file__).with_name("workspace_worker.py")
 
-    def __call__(self, _hcp, _writer, project, workspace_id, name, date, time):
+    def __call__(self, _hcp, _writer, project, workspace_id, name, date, time, approved_lineage):
         # Workspace identifiers are sent over stdin. Credentials stay in the
         # worker environment and never appear in argv or worker output.
         payload = json.dumps(
             {
                 "project": project,
                 "workspaceId": workspace_id,
+                "approvedLineage": approved_lineage,
                 "workspace": name,
                 "date": date,
                 "time": time,

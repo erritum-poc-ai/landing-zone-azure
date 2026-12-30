@@ -57,9 +57,9 @@ restore, grant yourself the minimum temporary read access:
    - Parse it as JSON.
    - Verify the computed SHA-256 matches `sha256`.
    - Verify `serial` and `lineage` match the JSON fields in the state file.
-4. Download `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` at the matching platform
+4. Download `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` at the matching scope
    timestamp, parse it as JSON, and confirm it contains only the expected
-   sections (`azureRbac`, `entra`, `hcp`) with no secrets, tokens, or private
+   sections (platform `azureRbac`, `entra`, `hcp` and workload `hcp` only) with no secrets, tokens, or private
    keys.
 
 ## Migration to isolated schedules
@@ -92,7 +92,7 @@ For an actual recovery:
    workspace (keeping `auto-apply` off).
 4. Queue a speculative or normal **plan** to verify the restored state matches
    live Azure resources before allowing any apply.
-5. Use `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` as reference when rebuilding
+5. Use `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` as reference when rebuilding
    Entra apps, Azure RBAC assignments, or HCP workspace settings that state does
    not store.
 
@@ -132,3 +132,8 @@ records before changing the binding. Quarantine unrecognized names. New
 workspaces must establish their first state before enrollment. Retain old
 evidence under the original ID. During migration verify legacy records using
 independent historical inventory and exclude them from freshness checks.
+
+Each timer exports HCP metadata only for its own bound workspace IDs.
+The platform settings file includes Entra and Azure RBAC. Use the matching
+workload settings file for application recovery. Verify both scope markers
+independently. Reject missing state or mismatched lineage before blob creation.

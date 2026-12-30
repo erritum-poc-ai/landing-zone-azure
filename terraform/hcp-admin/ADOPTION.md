@@ -18,10 +18,10 @@ Terraform `1.17.3`, `execution_mode = remote`, `auto_apply = false`,
 | `workload-smoke` | `terraform/workload-smoke` | `landing-zone-azure` (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
 | `tag-smoke` | `terraform/pilot-smoke` | (none) | `project_key = azure-pilot`, no `vcs_repo` |
 | `cloudflare-apps` | `terraform/cloudflare-apps` | Private repo (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
-| `pucca-avatar-studio` | `infra/dev` | `pucca-avatar-studio` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = []` |
-| `stock-compare-dev` | `infra/dev` | `stock-compare` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/dev]` |
-| `abs-explorer-staging` | `infra/staging` | `abs-explorer` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/staging]` |
-| `abs-explorer-prod` | `infra/prod` | `abs-explorer` (`main`) | `project_key = azure-pilot`, `trigger_prefixes = [infra/prod]` |
+| `pucca-avatar-studio` | `infra/dev` | API only | Platform approval of immutable configuration before plan |
+| `stock-compare-dev` | `infra/dev` | API only | Platform approval of immutable configuration before plan |
+| `abs-explorer-staging` | `infra/staging` | API only | Platform approval of immutable configuration before plan |
+| `abs-explorer-prod` | `infra/prod` | API only | Platform approval of immutable configuration before plan |
 
 ## Private-input template (apply in HCP, never commit)
 
@@ -73,28 +73,33 @@ Set these as sensitive HCP workspace variables in the `hcp-admin` workspace
   pucca-avatar-studio = {
     project_key       = "azure-pilot"
     working_directory = "infra/dev"
-    vcs_repo = { identifier = "erritum-poc-ai/pucca-avatar-studio", branch = "main" }
   }
   stock-compare-dev = {
     project_key       = "azure-pilot"
     working_directory = "infra/dev"
-    trigger_prefixes  = ["infra/dev"]
-    vcs_repo = { identifier = "erritum-poc-ai/stock-compare", branch = "main" }
   }
   abs-explorer-staging = {
     project_key       = "azure-pilot"
     working_directory = "infra/staging"
-    trigger_prefixes  = ["infra/staging"]
-    vcs_repo = { identifier = "erritum-poc-ai/abs-explorer", branch = "main" }
   }
   abs-explorer-prod = {
     project_key       = "azure-pilot"
     working_directory = "infra/prod"
-    trigger_prefixes  = ["infra/prod"]
-    vcs_repo = { identifier = "erritum-poc-ai/abs-explorer", branch = "main" }
   }
 }
 ```
+
+## Application execution boundary
+
+Remove application VCS links before adoption. Omit application trigger settings
+and set the private `trusted_cloudflare_repository` input to the verified
+platform repository before retaining its link. Never set this input to a
+workload repo. Only platform operators may upload configuration and queue
+credentialed plans. Verify the approved full commit, archive digest, provider
+checksums, module sources and complete working directory before uploading.
+Use an isolated runner with egress limited to approved services. Reject
+unreviewed executables, provisioners and external data sources. Keep plan and
+apply identities separate. Confirm the exact saved plan before applying.
 
 ## Adoption sequence
 

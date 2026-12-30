@@ -116,21 +116,24 @@ def export_rbac(client, identity, subscription_ids):
     return result
 
 
-def export_hcp_projects(hcp, projects):
+def export_hcp_projects(hcp, projects, selected):
     """Export one project in the original shape, or a list under `projects`."""
     if len(projects) == 1:
-        return export_hcp(hcp, projects[0])
-    return {"projects": [export_hcp(hcp, project) for project in projects]}
+        return export_hcp(hcp, projects[0], selected[projects[0]])
+    return {"projects": [export_hcp(hcp, project, selected[project]) for project in projects]}
 
 
-def export_hcp(hcp, project):
+def export_hcp(hcp, project, names):
     project_id = hcp.project_id(project)
     workspaces = []
-    for workspace in hcp.workspaces(project_id):
+    # Resolve by pinned ID. Never enumerate an unrelated trust scope here.
+    for name in sorted(names):
+        binding = hcp.bindings[f"{project}/{name}"]
+        workspace = hcp.get(f"/workspaces/{binding['id']}")["data"]
         attributes = workspace["attributes"]
-        binding = hcp.bindings.get(f"{project}/{attributes['name']}")
-        if not binding or binding["id"] != workspace["id"]:
-            continue
+        if (binding["id"] != workspace["id"] or attributes["name"] != name
+                or workspace["relationships"]["project"]["data"]["id"] != project_id):
+            raise RuntimeError("untrusted workspace metadata")
         repo = attributes.get("vcs-repo") or {}
         workspaces.append(
             {

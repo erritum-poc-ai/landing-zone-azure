@@ -35,12 +35,12 @@ run "configures_projects_teams_and_workspaces" {
       }
     }
     workspaces = {
-      example-vcs-app = {
+      management = {
         project_key       = "platform-pilot"
-        working_directory = "infra/dev"
-        trigger_prefixes  = ["infra/dev"]
+        working_directory = "terraform/management"
+        trigger_prefixes  = ["terraform/management"]
         vcs_repo = {
-          identifier = "example-org/example-app"
+          identifier = "erritum-poc-ai/landing-zone-azure"
           branch     = "main"
         }
       }
@@ -58,7 +58,7 @@ run "configures_projects_teams_and_workspaces" {
     }
     non_sensitive_variables = {
       example-env = {
-        workspace_key = "example-vcs-app"
+        workspace_key = "management"
         key           = "environment_tag"
         value         = "dev"
       }
@@ -70,11 +70,11 @@ run "configures_projects_teams_and_workspaces" {
       length(output.project_keys) == 1 &&
       length(output.workspace_keys) == 2 &&
       length(output.team_keys) == 1 &&
-      tfe_workspace.managed["example-vcs-app"].auto_apply == false &&
-      tfe_workspace.managed["example-vcs-app"].terraform_version == "1.17.3" &&
-      tfe_workspace.managed["example-vcs-app"].speculative_enabled == false &&
-      tfe_workspace.managed["example-vcs-app"].queue_all_runs == false &&
-      tfe_workspace_settings.managed["example-vcs-app"].execution_mode == "remote" &&
+      tfe_workspace.managed["management"].auto_apply == false &&
+      tfe_workspace.managed["management"].terraform_version == "1.17.3" &&
+      tfe_workspace.managed["management"].speculative_enabled == false &&
+      tfe_workspace.managed["management"].queue_all_runs == false &&
+      tfe_workspace_settings.managed["management"].execution_mode == "remote" &&
       tfe_team_project_access.managed["backup-read"].access == "read" &&
       tfe_variable.non_sensitive["example-env"].sensitive == false
     )
@@ -140,10 +140,11 @@ run "reject_vcs_workspace_without_github_app_installation_id" {
       platform-pilot = {}
     }
     workspaces = {
-      vcs-missing-app = {
-        project_key = "platform-pilot"
+      management = {
+        working_directory = "terraform/management"
+        project_key       = "platform-pilot"
         vcs_repo = {
-          identifier = "example-org/example-app"
+          identifier = "erritum-poc-ai/landing-zone-azure"
         }
       }
     }
@@ -187,7 +188,7 @@ run "reject_both_trigger_prefixes_and_patterns" {
     workspaces = {
       both-triggers = {
         project_key      = "platform-pilot"
-        trigger_prefixes = ["infra/dev"]
+        trigger_prefixes = ["terraform/management"]
         trigger_patterns = ["infra/dev/**"]
       }
     }
@@ -204,6 +205,21 @@ run "deny_vcs_admin" {
       hcp-admin = {
         project_key = "pilot"
         vcs_repo    = { identifier = "sample/config" }
+      }
+    }
+  }
+  expect_failures = [var.workspaces]
+}
+
+run "deny_application_vcs_even_with_speculation_disabled" {
+  command = plan
+  variables {
+    projects = { pilot = {} }
+    workspaces = {
+      stock-compare-dev = {
+        project_key       = "pilot"
+        working_directory = "infra/dev"
+        vcs_repo          = { identifier = "erritum-poc-ai/stock-compare" }
       }
     }
   }

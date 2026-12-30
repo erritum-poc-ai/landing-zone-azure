@@ -10,7 +10,7 @@ from hcp import Hcp
 from http_client import Client
 from workspace_process import MAX_WORKER_MESSAGE_BYTES
 
-_INPUT_FIELDS = {"project", "workspaceId", "workspace", "date", "time"}
+_INPUT_FIELDS = {"project", "workspaceId", "workspace", "date", "time", "approvedLineage"}
 
 
 def _read_payload():
@@ -49,6 +49,7 @@ def _copy(payload):
         payload["workspace"],
         payload["date"],
         payload["time"],
+        payload["approvedLineage"],
     )
 
 

@@ -157,3 +157,13 @@ and [state-backup prerequisites](../terraform/state-backup/README.md) remain
 separate from this offline comparison. Integrating trustworthy live preflight
 into onboarding needs a reviewed identity, authorization model and negative
 security tests; it is not implemented here.
+
+## Routine identity isolation
+
+Use `--scenario routine-identity-isolation` with independent evidence of
+effective denial at the target resources, including inherited assignments,
+wildcards, groups and data actions. Block the run on any unknown result.
+Reject every Function write, package pointer update and managed identity
+binding change from a routine workspace. Check that the normal plan can
+still read the Function and that only an independent release principal can
+publish an approved package. Never retrieve secrets to test permissions.
