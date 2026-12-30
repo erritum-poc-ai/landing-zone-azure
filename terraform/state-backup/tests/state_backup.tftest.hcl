@@ -492,7 +492,7 @@ run "preserve_rollback_and_separate_jobs" {
     condition = (
       azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.value == "https://${azapi_resource.host_storage_account.name}.blob.core.windows.net/app-package" &&
       azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.type == "BlobContainer" &&
-      azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.authentication.userAssignedIdentityResourceId == replace(azapi_resource.job_identity.id, "/resourceGroups/", "/resourcegroups/") &&
+      azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.authentication.userAssignedIdentityResourceId == "/subscriptions/00000000-0000-0000-0000-000000000002/resourcegroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-lz-state-backup-job" &&
       length(azapi_resource.backup_vnet.body.properties.subnets) == 2 &&
       azapi_resource.backup_vnet.body.properties.subnets[1].properties.addressPrefix == "10.20.0.32/27" &&
       azapi_resource.backup_vnet.body.properties.subnets[1].properties.delegations[0].properties.serviceName == "Microsoft.App/environments" &&

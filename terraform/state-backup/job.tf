@@ -475,7 +475,7 @@ resource "azapi_resource" "backup_job" {
             value = "https://${local.rollback_storage_name}.blob.core.windows.net/${local.deployment_container_name}"
             authentication = {
               type                           = "UserAssignedIdentity"
-              userAssignedIdentityResourceId = var.retain_rollback_package ? replace(azapi_resource.job_identity.id, "/resourceGroups/", "/resourcegroups/") : azapi_resource.job_identity.id
+              userAssignedIdentityResourceId = var.retain_rollback_package ? replace(azapi_resource.job_identity.id, "resourceGroups", "resourcegroups") : azapi_resource.job_identity.id
             }
           }
         }
@@ -566,7 +566,8 @@ resource "azapi_resource" "platform_missing_backup_alert" {
 
   # The rule reads the protected platform workspace with its own identity.
   identity {
-    type = "SystemAssigned"
+    type         = "SystemAssigned"
+    identity_ids = []
   }
 
   body = {
@@ -583,7 +584,7 @@ resource "azapi_resource" "platform_missing_backup_alert" {
       criteria = {
         allOf = [
           {
-            query               = local.missing_backup_query
+            query               = chomp(local.missing_backup_query)
             timeAggregation     = "Total"
             metricMeasureColumn = "CompletedScopes"
             operator            = "LessThan"

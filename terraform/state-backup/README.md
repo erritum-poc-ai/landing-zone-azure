@@ -1,8 +1,11 @@
 # Encrypted HCP Terraform state backup (`state-backup`)
+
 ## Container Apps migration for the existing pilot
 
 Use the owner-operated release in [the backup job directory](../../jobs/state-backup/CONTAINER.md).
-Set `retain_rollback_package = true` in the migrated workspace. Keep the
+Set `retain_rollback_package = true` in the migrated workspace. For the pilot's
+existing operator-created aggregate alert, set `adopt_platform_backup_alert = true`
+after checking the rule, identity, and workspace scope. Keep the
 legacy Function stopped after cutover with its original package and settings.
 The Function deployment and timer instructions below describe the legacy
 path. Never run both schedulers together. The VNet now includes a separate

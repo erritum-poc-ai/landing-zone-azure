@@ -73,3 +73,18 @@ resource "azapi_resource" "missing_backup_alert" {
     prevent_destroy = true
   }
 }
+
+# The pilot's operator already provisioned the platform rule and granted its
+# managed identity access. Adopt the resource without replacing that identity.
+variable "adopt_platform_backup_alert" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "Import the operator-created platform rule in the existing pilot only."
+}
+
+import {
+  for_each = var.adopt_platform_backup_alert ? toset(["pilot"]) : toset([])
+  to       = azapi_resource.platform_missing_backup_alert
+  id       = "${local.subscription_scope}/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Insights/scheduledQueryRules/alert-lz-state-backup-platform-missing?api-version=2023-12-01"
+}
