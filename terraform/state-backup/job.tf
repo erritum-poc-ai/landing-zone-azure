@@ -108,7 +108,17 @@ variable "export_app_name_prefixes" {
   }
 }
 
+variable "retain_rollback_package" {
+  description = "Keep the pre-migration Function on its original host package while Container Apps runs backups."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 locals {
+  aca_subnet_name       = "snet-backup-aca"
+  aca_subnet_id         = "${azapi_resource.backup_vnet.id}/subnets/${local.aca_subnet_name}"
+  rollback_storage_name = var.retain_rollback_package ? local.host_storage_name : local.package_storage_name
   # Globally unique names, derived so no extra private variables are needed.
   name_suffix          = substr(sha256(lower(var.subscription_id)), 0, 10)
   key_vault_name       = "kv-lzbk-${local.name_suffix}"
@@ -221,6 +231,21 @@ resource "azapi_resource" "backup_vnet" {
               { service = "Microsoft.Storage" },
             ]
           }
+        },
+        {
+          name = local.aca_subnet_name
+          properties = {
+            addressPrefix        = "10.20.0.32/27"
+            networkSecurityGroup = { id = azapi_resource.job_nsg.id }
+            delegations = [{
+              name       = "container-apps"
+              properties = { serviceName = "Microsoft.App/environments" }
+            }]
+            serviceEndpoints = [
+              { service = "Microsoft.KeyVault" },
+              { service = "Microsoft.Storage" },
+            ]
+          }
         }
       ]
     }
@@ -262,6 +287,7 @@ resource "azapi_resource" "key_vault" {
         # Key Vault stores this ID in lowercase. Matching it avoids false changes.
         virtualNetworkRules = [
           { id = lower(local.job_subnet_id) },
+          { id = lower(local.aca_subnet_id) },
         ]
       }
     }
@@ -444,7 +470,7 @@ resource "azapi_resource" "backup_job" {
         deployment = {
           storage = {
             type  = "blobContainer"
-            value = "https://${local.package_storage_name}.blob.core.windows.net/${local.deployment_container_name}"
+            value = "https://${local.rollback_storage_name}.blob.core.windows.net/${local.deployment_container_name}"
             authentication = {
               type                           = "UserAssignedIdentity"
               userAssignedIdentityResourceId = azapi_resource.job_identity.id

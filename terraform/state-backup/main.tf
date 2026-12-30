@@ -302,12 +302,13 @@ resource "azapi_resource" "backup_storage_account" {
           state = "Locked"
         }
       }
-      # Only the backup job's subnet can reach the backups.
+      # Keep the rollback subnet until the old Function is retired.
       networkAcls = {
         bypass        = "None"
         defaultAction = "Deny"
         virtualNetworkRules = [
           { id = local.job_subnet_id },
+          { id = local.aca_subnet_id },
         ]
       }
     }
