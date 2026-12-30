@@ -529,9 +529,9 @@ resource "azapi_resource" "alert_action_group" {
   }
 }
 
-resource "azapi_resource" "missing_backup_alert" {
+resource "azapi_resource" "platform_missing_backup_alert" {
   type      = "Microsoft.Insights/scheduledQueryRules@2023-12-01"
-  name      = "alert-lz-state-backup-missing"
+  name      = "alert-lz-state-backup-platform-missing"
   parent_id = azapi_resource.backup_rg.id
   location  = var.location
   tags      = local.common_tags
@@ -543,7 +543,7 @@ resource "azapi_resource" "missing_backup_alert" {
 
   body = {
     properties = {
-      displayName         = "State backup missing"
+      displayName         = "Platform and workload backup completion missing"
       description         = "One or both isolated backup scopes have no complete record in the last 26 hours."
       severity            = 1
       enabled             = true
@@ -656,7 +656,13 @@ resource "azapi_resource" "storage_write_audit" {
     properties = {
       workspaceId                 = var.log_analytics_workspace_id
       logAnalyticsDestinationType = "Dedicated"
-      logs                        = [for category in ["StorageWrite", "StorageDelete"] : { category = category, enabled = true }]
+      # Azure returns disabled read logging alongside the enabled audit categories.
+      logs = [
+        for category in ["StorageWrite", "StorageDelete", "StorageRead"] : {
+          category = category
+          enabled  = category != "StorageRead"
+        }
+      ]
     }
   }
 }

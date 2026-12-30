@@ -92,7 +92,8 @@ Stop if import fails or the next plan proposes creation or replacement. The
 reviewed plan must preserve the exact source and name, target
 `azapi_resource.log_analytics.id`, set `logAnalyticsDestinationType` to
 `Dedicated`, and enable only `ContainerAppConsoleLogs` and
-`ContainerAppSystemLogs`.
+`ContainerAppSystemLogs`. Keep the other five service categories explicitly
+disabled. Verify delivery in both resource-specific tables after deployment.
 
 After removing every historical Stock Compare key-retrieval assignment, rotate
 both primary and secondary keys of `log-lz-pilot-aue` without listing them.

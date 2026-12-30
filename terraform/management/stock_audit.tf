@@ -34,8 +34,17 @@ resource "azapi_resource" "stock_compare_dev_environment_logs" {
       workspaceId                 = azapi_resource.log_analytics.id
       logAnalyticsDestinationType = "Dedicated"
       logs = [
-        { category = "ContainerAppConsoleLogs", enabled = true },
-        { category = "ContainerAppSystemLogs", enabled = true }
+        # Azure returns the full category list, including disabled entries.
+        for category in [
+          "ContainerAppConsoleLogs", "ContainerAppSystemLogs", "ContainerAppHTTPLogs",
+          "AppEnvSpringAppConsoleLogs", "AppEnvSessionConsoleLogs",
+          "AppEnvSessionPoolEventLogs", "AppEnvSessionLifeCycleLogs",
+          ] : {
+          category        = category
+          categoryGroup   = null
+          enabled         = contains(["ContainerAppConsoleLogs", "ContainerAppSystemLogs"], category)
+          retentionPolicy = { days = 0, enabled = false }
+        }
       ]
     }
   }
