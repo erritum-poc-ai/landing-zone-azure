@@ -31,8 +31,8 @@ resource "azapi_resource" "stock_compare_dev_environment_logs" {
   parent_id = "${local.subscription_scope}/resourceGroups/rg-stock-compare-dev-aue/providers/Microsoft.App/managedEnvironments/cae-stock-compare-dev-aue"
   body = {
     properties = {
-      workspaceId                 = azapi_resource.log_analytics.id
-      logAnalyticsDestinationType = "Dedicated"
+      # Managed environments route to resource-specific tables and return a null destination type.
+      workspaceId = azapi_resource.log_analytics.id
       logs = [
         { category = "ContainerAppConsoleLogs", enabled = true },
         { category = "ContainerAppSystemLogs", enabled = true }
