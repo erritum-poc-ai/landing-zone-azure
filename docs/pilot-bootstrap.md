@@ -1,3 +1,5 @@
+> Historical procedure. The pilot is retired. Do not replay these steps. See [the retirement notes](../terraform/pilot-smoke/README.md).
+
 # Azure pilot bootstrap
 
 **Status:** Proposed. This document and its PR do not authorize a live change.
