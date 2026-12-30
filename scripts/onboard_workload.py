@@ -219,7 +219,7 @@ def build_manifest(
                 "isolation_mode": mode,
                 "resource_group": f"rg-{repo}-{env}-aue",
                 "hcp_workspace": ws,
-                "hcp_vcs_working_directory": f"infra/{env}",
+                "hcp_working_directory": f"infra/{env}",
                 "auto_apply": False,
                 "subscription_alias": PUBLIC_ALIAS_PLACEHOLDER,
                 "subscription_id": PUBLIC_SUBSCRIPTION_PLACEHOLDER,
@@ -376,7 +376,7 @@ def _render_readme_section(manifest: dict[str, Any]) -> str:
             "",
             f"- **Declared environments:** {env_list}",
             "- **Membership marker:** `.landing-zone.json`",
-            "- **Proposed workload Terraform:** `infra/<env>/` (native HCP VCS and Entra OIDC require separate setup and review)",
+            "- **Proposed workload Terraform:** `infra/<env>/` (API-only HCP execution and Entra OIDC require separate setup and review)",
             "- **Onboarding guide:** https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/self-service-onboarding.md",
             "- **Public catalogue:** https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/registry/catalogue.md",
             "",
@@ -423,7 +423,7 @@ def _render_hcp_snippet(manifest: dict[str, Any]) -> str:
             "",
             "- [ ] Enroll HCP workspace(s) in `state-backup` coverage.",
             "- [ ] Route diagnostic logs to the workload-only `log-lz-pilot-aue`; never use `log-lz-pilot-platform-aue`; verify cap-alert coverage.",
-            "- [ ] Separately review workspace creation, RBAC and native GitHub VCS scoped to `infra/<env>/`.",
+            "- [ ] Separately review workspace creation, RBAC and platform-approved API runs scoped to `infra/<env>/`.",
             "- [ ] Keep auto-apply and automatic speculative plans disabled; owner approves every exact apply plan.",
             "- [ ] If GitHub OIDC artifact deployment is proposed, separately verify environment branch restrictions and approvals; environment subjects do not encode branches.",
             "- [ ] Record live bindings in the private inventory and update the private operations journal.",
@@ -546,7 +546,7 @@ locals {{
 
 Proposed starter scaffold for archetype `{manifest['archetype']}`; RBAC profile `{manifest['rbac_profile']}` is not implemented or approved.
 
-- HCP Terraform native GitHub VCS integration and Entra ID OIDC require separately reviewed setup (`run_phase:plan` / `run_phase:apply`).
+- API-only HCP plans of approved immutable configurations and Entra ID OIDC require separately reviewed setup (`run_phase:plan` / `run_phase:apply`).
 - Do **not** store HCP API tokens, tenant IDs, subscription IDs, or static Azure credentials in Git or GitHub Actions secrets.
 - Apply `local.required_tags` to every resource deployed into `var.resource_group_name`.
 - Keep all Storage accounts private (`allow_nested_items_to_be_public = false`, `public_network_access_enabled = false`, HTTPS-only, TLS 1.2+).

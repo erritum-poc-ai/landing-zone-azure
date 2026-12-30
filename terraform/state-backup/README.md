@@ -87,19 +87,23 @@ The job code is deployed separately from `jobs/state-backup/`.
   - `Microsoft.Network/virtualNetworks/write`, `.../subnets/write`,
     `.../subnets/join/action`, `.../subnets/joinViaServiceEndpoint/action`
   - `Microsoft.Network/networkSecurityGroups/write`, `.../join/action`
-  - `Microsoft.ManagedIdentity/userAssignedIdentities/write`,
-    `.../assign/action`
-  - `Microsoft.KeyVault/vaults/write`
-  - `Microsoft.Web/serverfarms/write`, `.../join/action`,
-    `Microsoft.Web/sites/write`,
-    `.../basicPublishingCredentialsPolicies/write`
   - `Microsoft.Insights/diagnosticSettings/write`, `actionGroups/write`,
     `scheduledQueryRules/write`
   - `Microsoft.Consumption/budgets/write`
-- Creating a diagnostic setting or the alert against
-  `log-lz-pilot-platform-aue` needs a
-  temporary grant on it (`workspaces/read` and `sharedKeys/action`), removed
-  straight after verification.
+- Before each apply require denied effective access for every operation
+  in `scripts/permission_preflight.py --scenario routine-identity-isolation`.
+  Stop on missing, inherited or unknown grants. Reject routine plans changing
+  the Function, its package pointer, runtime identity, credentials or identity
+  bindings. Neither plan nor routine apply may assign identities, modify
+  Function configuration or publish packages. Keep administrative changes
+  behind a separately approved, short-lived bootstrap operation. Require
+  independent review of the immutable package, target and identity binding.
+  Keep the release principal separate from identity administration.
+- Never grant workspace keys to Terraform. For unavoidable linked-resource
+  setup use a one-shot operator on the exact destination. Remove access,
+  verify denial, rotate both keys without logging values and verify fresh
+  diagnostic delivery before closing the change. Prefer private ingestion
+  where supported after verifying connectivity for every source.
 
 ## Access granted after the apply
 

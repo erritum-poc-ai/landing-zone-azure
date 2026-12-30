@@ -103,20 +103,26 @@ def run(environment, now, scope, client=None, workspace_runner=None):
 
     settings = {}
     settings_failures = []
+    selected = {
+        project: platform_workspaces[project] if scope == "platform"
+        else expected_workspaces[project] - platform_workspaces[project]
+        for project in projects
+    }
+    exports = [("hcp", lambda: export_hcp_projects(hcp, projects, selected))]
     if scope == "platform":
         subscriptions = _parse_csv(environment["EXPORT_SUBSCRIPTION_IDS"])
-        for section, export in (
+        exports.extend([
             ("entra", lambda: export_entra(client, identity, prefixes)),
             ("azureRbac", lambda: export_rbac(client, identity, subscriptions)),
-            ("hcp", lambda: export_hcp_projects(hcp, projects)),
-        ):
-            try:
-                settings[section] = export()
-            except Exception as error:  # noqa: BLE001 - keep the other sections
-                log.error("Settings export failed for %s: %s", section, describe(error))
-                settings_failures.append(f"settings:{section}")
-        if settings:
-            writer.create(f"settings/{date}/{time}.json", encode(settings))
+        ])
+    for section, export in exports:
+        try:
+            settings[section] = export()
+        except Exception as error:  # noqa: BLE001 - keep independent sections
+            log.error("Settings export failed for %s: %s", section, describe(error))
+            settings_failures.append(f"settings:{section}")
+    if settings:
+        writer.create(f"settings/{date}/{time}-{scope}.json", encode(settings))
 
     failures = state_failures + settings_failures
     if failures:

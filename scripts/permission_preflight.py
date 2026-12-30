@@ -24,6 +24,17 @@ STOCK_COMPARE_PROTECTED_WORKSPACES = (
 SHARED_KEYS_ACTION = "Microsoft.OperationalInsights/workspaces/sharedKeys/action"
 
 REQUIREMENTS = {
+    "routine-identity-isolation": (
+        ("stock-compare-plan", "application-group", "Microsoft.App/containerApps/listSecrets/action"),
+        ("state-backup-apply", "backup-function", "Microsoft.Web/sites/write"),
+        ("state-backup-apply", "backup-function", "Microsoft.Web/sites/config/write"),
+        ("state-backup-apply", "backup-function", "Microsoft.Web/sites/publish/action"),
+        ("state-backup-apply", "backup-identity", "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action"),
+        ("state-backup-apply", "backup-identity", "Microsoft.ManagedIdentity/userAssignedIdentities/write"),
+        ("state-backup-apply", "backup-identity", "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write"),
+        ("state-backup-apply", "platform-log-workspace", SHARED_KEYS_ACTION),
+        ("state-backup-apply", "package-container", "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write"),
+    ),
     "governance-root-create": (
         ("governance-apply", "new-management-group", "Microsoft.Management/managementGroups/read"),
     ),
@@ -40,8 +51,9 @@ REQUIREMENTS = {
 # confirmed. The distinction prevents a checklist from treating dangerous
 # cross-workload access as a prerequisite for application deployment.
 DENIED_REQUIREMENTS = frozenset(
-    ("stock-compare-log-isolation", principal, scope, operation.casefold())
-    for principal, scope, operation in REQUIREMENTS["stock-compare-log-isolation"]
+    (scenario, principal, scope, operation.casefold())
+    for scenario in ("stock-compare-log-isolation", "routine-identity-isolation")
+    for principal, scope, operation in REQUIREMENTS[scenario]
 )
 MAX_AGE = timedelta(minutes=30)
 

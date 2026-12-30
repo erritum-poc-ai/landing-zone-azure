@@ -25,6 +25,10 @@ changes, without storing static cloud credentials in GitHub or HCP Terraform.
 4. Use **GitHub Actions** for [source and security checks](../security-testing.md)
    and scheduled finding triage, with no Azure or HCP credentials.
 
+5. Application-controlled code never starts a credentialed plan on push.
+   Require platform review of the immutable bundle and its dependencies
+   before API upload. Keep plan identities free of secret retrieval.
+
 ## Consequences
 
 - **Positive:** Eliminates long-lived client secrets, enforces least-privilege

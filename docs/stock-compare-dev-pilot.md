@@ -18,8 +18,7 @@ private operations journal.
 1. **Apply identity:** a custom role on `rg-stock-compare-dev-aue` covering
    Container Apps and environments, user-assigned identities and Key Vault vault
    management. No `Contributor`, role assignment or secret data access.
-2. **Plan identity:** `Reader` on the group, plus a custom role with only
-   `Microsoft.App/containerApps/listSecrets/action` (needed to refresh state).
+2. **Plan identity:** `Reader` only. Deny secret listing. If provider refresh needs secret access, isolate it in an owner-run platform root. Never elevate the application plan identity.
 3. **Application logs:** keep the application root in Container Apps
    `azure-monitor` mode with no `log_analytics_workspace_id`. The platform-owned
    `terraform/management` root manages the diagnostic setting on
@@ -59,8 +58,8 @@ private operations journal.
    exemptions. Revisit Azure Static Web Apps only if a separate exception is
    approved later.
 5. **Approval & execution:** Preserve [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)
-   — HCP Terraform native GitHub VCS integration (scoped to `infra/dev/` in
-   `stock-compare`), separate Entra ID OIDC `plan`/`apply` identities,
+   with API-only plans of a platform-approved immutable `infra/dev/` bundle,
+   separate Entra ID OIDC `plan`/`apply` identities,
    `auto-apply: false`, and manual owner approval of every exact plan. Zero HCP
    API tokens in app GitHub Actions secrets.
 6. **Edge & DNS:** Use the default Azure Container Apps HTTPS FQDN for the
@@ -138,7 +137,7 @@ operations journal (never in chat or this public repository):
    previous keys are rejected and that platform-owned smoke, baseline and Stock
    Compare diagnostics still arrive. Record the evidence privately.
 8. Scaffold `stock-compare`'s `.landing-zone.json` and `infra/dev/` via
-   `scripts/onboard_workload.py`, connect HCP native VCS, and review/approve
+   `scripts/onboard_workload.py`, keep VCS disconnected, and approve the configuration before queuing
    the first saved plan.
 9. Verify health, the two approved dedicated-table log categories, budget
    filtering, Key Vault access, and absence of Stock Compare application logs in

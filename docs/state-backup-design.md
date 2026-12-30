@@ -130,7 +130,7 @@ Terraform code is in Git and is not copied again.
   `failed` status.
 - State-run manifest: `state-runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json`,
   written for complete and partial scope runs with explicit failures.
-- Settings export: `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json`.
+- Settings export: `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json`.
 - Complete scope record: `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json`, written
   only when that scope succeeds. A daily cycle is complete only when both
   `platform` and `workload` records exist.
@@ -217,3 +217,8 @@ HCP discovery entirely.
    applies it.
 6. Grant the job its access, store the HCP token in Key Vault, deploy the code
    from `main`, then run the first backup and restore test.
+
+Each timer exports HCP metadata only for its own bound workspace IDs.
+The platform settings file includes Entra and Azure RBAC. Use the matching
+workload settings file for application recovery. Verify both scope markers
+independently. Reject missing state or mismatched lineage before blob creation.

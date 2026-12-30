@@ -51,6 +51,18 @@ def compare(scenario, evidence):
 
 
 class PermissionRegressionTests(unittest.TestCase):
+    def test_routine_access_fails_closed(self):
+        scenario = "routine-identity-isolation"
+        evidence = confirmed(scenario)
+        for row in evidence["assessments"]:
+            row["result"] = "denied"
+        self.assertEqual(compare(scenario, evidence), [])
+        for row in evidence["assessments"]:
+            for result in ("confirmed", "unknown"):
+                row["result"] = result
+                self.assertTrue(compare(scenario, evidence))
+            row["result"] = "denied"
+
     def test_management_group_read_after_create_is_not_omitted(self):
         scenario = "governance-root-create"
         expected = ("governance-apply", "new-management-group", "Microsoft.Management/managementGroups/read")

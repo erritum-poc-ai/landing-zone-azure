@@ -119,7 +119,7 @@ def back_up_state(
             if (workspace["id"] != binding["id"] or workspace["attributes"]["name"] != name
                     or workspace["relationships"]["project"]["data"]["id"] != project_id):
                 raise RuntimeError("workspace identity mismatch")
-            result = workspace_runner(hcp, writer, project, workspace["id"], name, date, time)
+            result = workspace_runner(hcp, writer, project, workspace["id"], name, date, time, binding["lineage"])
             if result["status"] != "copied" or result["lineage"] != binding["lineage"]:
                 raise RuntimeError("state continuity check failed")
             entry = {**result, "project": project}
@@ -158,7 +158,7 @@ def describe(error):
     return type(error).__name__
 
 
-def back_up_workspace(hcp, writer, project, workspace_id, name, date, time):
+def back_up_workspace(hcp, writer, project, workspace_id, name, date, time, approved_lineage):
     """Stream, validate and copy one workspace state."""
     try:
         version = hcp.get(f"/workspaces/{workspace_id}/current-state-version")["data"]
@@ -178,7 +178,7 @@ def back_up_workspace(hcp, writer, project, workspace_id, name, date, time):
             raise ValueError("invalid Terraform state JSON")
         with mmap.mmap(state_file.fileno(), streamed.size, access=mmap.ACCESS_READ) as state:
             serial, lineage = read_state_metadata(state)
-        if serial != version["attributes"]["serial"]:
+        if lineage != approved_lineage or serial != version["attributes"]["serial"]:
             raise ValueError("downloaded state does not match its state version")
 
         entry = {

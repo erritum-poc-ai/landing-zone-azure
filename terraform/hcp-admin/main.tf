@@ -73,6 +73,14 @@ variable "teams" {
   }
 }
 
+variable "trusted_cloudflare_repository" {
+  description = "Exact owner/repository of the private platform-controlled Cloudflare root. Leave unset to disable its VCS link."
+  type        = string
+  sensitive   = true
+  default     = ""
+  nullable    = false
+}
+
 variable "workspaces" {
   description = "Map of HCP Terraform workspaces keyed by workspace name. Keep private repository names out of public Git; supply live inventory via private HCP variables. Automatic speculative runs must remain disabled."
   type = map(object({
@@ -99,7 +107,16 @@ variable "workspaces" {
     condition = alltrue([
       for k, w in var.workspaces :
       can(regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$", k)) &&
-      (w.vcs_repo == null || (lower(k) != "hcp-admin" && !can(regex("(^|/)hcp-admin/?$", lower(w.working_directory))))) &&
+      # Application roots and administrative execution are API-only.
+      (w.vcs_repo == null ? true : (
+        w.vcs_repo.branch == "main" && (
+          (contains(["governance", "management", "state-backup", "workload-smoke"], k) &&
+            w.working_directory == "terraform/${k}" &&
+          w.vcs_repo.identifier == "erritum-poc-ai/landing-zone-azure") ||
+          (k == "cloudflare-apps" && w.working_directory == "terraform/cloudflare-apps" &&
+          w.vcs_repo.identifier == var.trusted_cloudflare_repository)
+        )
+      )) &&
       contains(keys(var.projects), w.project_key) &&
       can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", w.terraform_version)) &&
       contains(["remote", "local", "agent"], w.execution_mode) &&
@@ -108,7 +125,7 @@ variable "workspaces" {
       (length(w.trigger_prefixes) == 0 || length(w.trigger_patterns) == 0) &&
       (w.vcs_repo == null || can(regex("^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", w.vcs_repo.identifier)))
     ])
-    error_message = "Each workspace needs a valid name, a declared project_key, pinned X.Y.Z terraform_version, valid execution_mode, auto_apply = false, speculative_enabled = false, at most one of trigger_prefixes or trigger_patterns, and valid owner/repo vcs_repo.identifier when VCS-connected."
+    error_message = "Only approved platform roots may connect VCS. Each workspace needs a valid name, a declared project_key, pinned X.Y.Z terraform_version, valid execution_mode, auto_apply = false, speculative_enabled = false, at most one of trigger_prefixes or trigger_patterns, and valid owner/repo vcs_repo.identifier when VCS-connected."
   }
 }
 

@@ -221,7 +221,7 @@ class JobTest(unittest.TestCase):
                 cloud.run(environment={**ENVIRONMENT, "WORKSPACE_BINDINGS": json.dumps(bindings)})
             self.assertEqual(cloud.paths("runs/"), [])
             self.assertEqual(len(cloud.paths("azure-pilot/governance/")), 1)
-            if "id" in change:
+            if change:
                 self.assertEqual(cloud.paths("azure-pilot/management/"), [])
 
     def test_scheduled_scopes_route_platform_first_and_workloads_later(self):
@@ -241,8 +241,28 @@ class JobTest(unittest.TestCase):
         workload.run(environment=environment, scope="workload")
         self.assertEqual(workload.paths("azure-pilot/governance/"), [])
         self.assertEqual(len(workload.paths("azure-pilot/management/")), 1)
-        self.assertEqual(workload.paths("settings/"), [])
+        self.assertTrue(workload.paths("settings/")[0].endswith("-workload.json"))
+        self.assertNotIn("governance", workload.blobs[workload.paths("settings/")[0]][1].decode())
         self.assertTrue(workload.paths("runs/")[0].endswith("-workload.json"))
+
+    def test_large_workload_variables_cannot_break_platform_completion(self):
+        env = {**ENVIRONMENT, "PLATFORM_WORKSPACES": json.dumps({"azure-pilot": ["governance"]})}
+        cloud = FakeCloud()
+        original = cloud._hcp
+        queried = []
+        def answer(path):
+            if path.endswith("/management/vars"):
+                queried.append(path)
+                return reply({"data": [{}] * 201})
+            return original(path)
+        cloud._hcp = answer
+        cloud.run(environment=env)
+        self.assertFalse(queried)
+        self.assertEqual(len(cloud.paths("runs/")), 1)
+        with self.assertRaisesRegex(RuntimeError, "settings:hcp"):
+            cloud.run(environment=env, scope="workload")
+        self.assertTrue(queried)
+        self.assertEqual(len(cloud.paths("runs/")), 1)
 
     def test_new_workspace_routes_to_workload_and_requires_inventory_update(self):
         environment = {
@@ -274,11 +294,11 @@ class JobTest(unittest.TestCase):
                 cloud = FakeCloud()
                 attempted = []
 
-                def runner(hcp, writer, project, workspace_id, name, date, time):
+                def runner(hcp, writer, project, workspace_id, name, date, time, approved_lineage):
                     attempted.append(name)
                     if name == "governance":
                         raise workspace_process.WorkspaceProcessError(failure)
-                    return backup.back_up_workspace(hcp, writer, project, workspace_id, name, date, time)
+                    return backup.back_up_workspace(hcp, writer, project, workspace_id, name, date, time, approved_lineage)
 
                 with self.assertLogs("state-backup", "ERROR"), self.assertRaisesRegex(RuntimeError, "governance"):
                     cloud.run(workspace_runner=runner)
@@ -551,8 +571,10 @@ class WorkspaceProcessTest(unittest.TestCase):
             ENVIRONMENT, worker_path=pathlib.Path(__file__).with_name("fake_worker.py")
         )
         with self.assertRaisesRegex(workspace_process.WorkspaceProcessError, "ValueError"):
-            runner(None, None, "azure-pilot", "invalid", "invalid", "2026/01/02", "163000Z")
-        entry = runner(None, None, "azure-pilot", "management", "management", "2026/01/02", "163000Z")
+            runner(None, None, "azure-pilot", "invalid", "invalid", "2026/01/02", "163000Z", "line-1")
+        with self.assertRaisesRegex(workspace_process.WorkspaceProcessError, "ValueError"):
+            runner(None, None, "azure-pilot", "management", "management", "2026/01/02", "163000Z", "wrong-lineage")
+        entry = runner(None, None, "azure-pilot", "management", "management", "2026/01/02", "163000Z", "line-1")
         self.assertEqual(entry["sha256"], hashlib.sha256(STATE).hexdigest())
         self.assertEqual(entry["workspace"], "management")
 
@@ -574,7 +596,7 @@ class WorkspaceProcessTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z"),
+            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z", "line-1"),
             entry,
         )
 
@@ -588,7 +610,7 @@ class WorkspaceProcessTest(unittest.TestCase):
         runner = workspace_process.SubprocessWorkspaceRunner(ENVIRONMENT, popen=popen)
 
         with self.assertRaisesRegex(workspace_process.WorkspaceProcessError, "timed out"):
-            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z")
+            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z", "line-1")
 
         command = popen.call_args.args[0]
         self.assertNotIn("HCP-TOKEN", " ".join(command))
@@ -604,7 +626,7 @@ class WorkspaceProcessTest(unittest.TestCase):
             popen=mock.Mock(return_value=process),
         )
         with self.assertRaisesRegex(workspace_process.WorkspaceProcessError, "crashed"):
-            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z")
+            runner(None, None, "azure-pilot", "governance", "governance", "2026/01/02", "163000Z", "line-1")
 
 
 class MultiProjectAndPartialFailureTest(unittest.TestCase):

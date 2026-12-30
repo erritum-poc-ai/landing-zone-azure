@@ -35,7 +35,7 @@ keep their scope incomplete until the inventory is reconciled.
 | `<project>/<workspace>/<workspace-id>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate` | State exactly as HCP returned it |
 | `workspace-runs/<project>/<workspace>/<workspace-id>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` | Independent `copied` or sanitized `failed` result |
 | `state-runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Complete or partial scope manifest with explicit failures |
-| `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` | Settings export |
+| `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Settings export |
 | `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Complete scope record with serial, lineage and SHA-256 of copied state |
 
 Times are UTC. The job only creates new files; it never reads, overwrites or
@@ -89,3 +89,8 @@ python -m unittest discover -s jobs/state-backup/tests -v
 ```
 
 The function runs on Python 3.13.
+
+Each timer exports HCP metadata only for its own bound workspace IDs.
+The platform settings file includes Entra and Azure RBAC. Use the matching
+workload settings file for application recovery. Verify both scope markers
+independently. Reject missing state or mismatched lineage before blob creation.
