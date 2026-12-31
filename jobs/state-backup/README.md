@@ -33,7 +33,7 @@ keep their scope incomplete until the inventory is reconciled.
 | Path in the container | Content |
 | --- | --- |
 | `<project>/<workspace>/<workspace-id>/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<state-version-id>.tfstate` | State exactly as HCP returned it |
-| `workspace-runs/<project>/<workspace>/<workspace-id>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` | Independent `copied` or sanitized `failed` result |
+| `workspace-runs/<project>/<workspace>/<workspace-id>/<status>/<YYYY>/<MM>/<DD>/<HHMMSS>Z.json` | Independent `copied`, `awaiting-first-state` or sanitized `failed` result |
 | `state-runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Complete or partial scope manifest with explicit failures |
 | `settings/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Settings export |
 | `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-<scope>.json` | Complete scope record with serial, lineage and SHA-256 of copied state |

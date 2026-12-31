@@ -1,5 +1,7 @@
 # HCP Terraform control-plane root (`hcp-admin`)
 
+See [platform administration backup rollout and verification](../../docs/platform-backups.md).
+
 Minimal, data-driven `hashicorp/tfe` root for managing HCP Terraform projects,
 teams, workspaces, workspace execution settings, team-to-project access, and
 non-secret workspace variables as code.

@@ -8,6 +8,9 @@ This document does not authorize provisioning, role assignments, or a Terraform 
 
 ## Context
 
+The optional [platform administration inventory](platform-backups.md) adds
+`cloudflare-credentials` and `github-admin` to the platform job only.
+
 HCP Terraform stores and versions remote state for every workspace in the
 `azure-pilot` project. Platform-owned workspaces and lower-trust application
 workspaces share that project but are backed up by separate scheduled

@@ -41,6 +41,9 @@ restore, grant yourself the minimum temporary read access:
 
 ## 2. Download and verify a backup run
 
+For [platform administration](platform-backups.md), an `awaiting-first-state`
+entry has no restore point. Only `copied` entries are recoverable.
+
 1. For a complete daily recovery point, download both
    `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-platform.json` and
    `runs/<YYYY>/<MM>/<DD>/<HHMMSS>Z-workload.json`. Each file is written

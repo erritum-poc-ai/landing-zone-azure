@@ -119,11 +119,19 @@ def back_up_state(
             if (workspace["id"] != binding["id"] or workspace["attributes"]["name"] != name
                     or workspace["relationships"]["project"]["data"]["id"] != project_id):
                 raise RuntimeError("workspace identity mismatch")
-            result = workspace_runner(hcp, writer, project, workspace["id"], name, date, time, binding["lineage"])
-            if result["status"] != "copied" or result["lineage"] != binding["lineage"]:
-                raise RuntimeError("state continuity check failed")
-            entry = {**result, "project": project}
-            log.info("Copied state for workspace %s", name)
+            if binding["lineage"] is None:
+                if (project != "platform-administration" or name != "github-admin"
+                        or workspace["attributes"]["permissions"]["can-read-state-versions"] is not True
+                        or workspace["relationships"]["current-state-version"]["data"] is not None):
+                    raise RuntimeError("cannot confirm uninitialised workspace")
+                entry = {"project": project, "workspace": name, "status": "awaiting-first-state"}
+                log.info("Awaiting first state for workspace %s", name)
+            else:
+                result = workspace_runner(hcp, writer, project, workspace["id"], name, date, time, binding["lineage"])
+                if result["status"] != "copied" or result["lineage"] != binding["lineage"]:
+                    raise RuntimeError("state continuity check failed")
+                entry = {**result, "project": project}
+                log.info("Copied state for workspace %s", name)
         except Exception as error:  # noqa: BLE001 - report all, then fail the run
             missing = isinstance(error, HttpError) and error.status == 404
             detail = "workspace not visible" if missing else describe(error)

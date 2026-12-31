@@ -530,3 +530,62 @@ run "preserve_rollback_and_separate_jobs" {
     error_message = "Keep the rollback Function intact and delegate a separate protected subnet to Container Apps."
   }
 }
+
+run "administration_overlay" {
+  command = plan
+  variables {
+    administration_bindings = {
+      cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
+      github-admin           = { id = "ws-testGH", lineage = null }
+    }
+  }
+  assert {
+    condition = (
+      local.backup_projects == tolist(["azure-pilot", "platform-administration"]) &&
+      local.backup_inventory["azure-pilot"] == var.expected_workspaces["azure-pilot"] &&
+      local.backup_platform["platform-administration"] == tolist(["cloudflare-credentials", "github-admin"]) &&
+      local.backup_bindings["platform-administration/cloudflare-credentials"].lineage == "line-a" &&
+      strcontains(local.missing_workspace_query, "ws-testCF") && strcontains(local.missing_workspace_query, "ws-testGH") &&
+      strcontains(local.missing_workspace_query, "awaiting-first-state")
+    )
+    error_message = "Extend platform routing, pinned bindings and alert coverage together."
+  }
+}
+run "reject_admin_id_collision" {
+  command = plan
+  variables {
+    administration_bindings = {
+      cloudflare-credentials = { id = "ws-test0", lineage = "line-a" }
+      github-admin           = { id = "ws-testGH", lineage = "line-b" }
+    }
+  }
+  expect_failures = [var.administration_bindings]
+}
+run "reject_missing_credentials_lineage" {
+  command = plan
+  variables {
+    administration_bindings = {
+      cloudflare-credentials = { id = "ws-testCF", lineage = null }
+      github-admin           = { id = "ws-testGH", lineage = "line-b" }
+    }
+  }
+  expect_failures = [var.administration_bindings]
+}
+
+run "both_administration_states_required_after_initialisation" {
+  command = plan
+  variables {
+    administration_bindings = {
+      cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
+      github-admin           = { id = "ws-testGH", lineage = "line-b" }
+    }
+  }
+  assert {
+    condition = (
+      !strcontains(local.missing_workspace_query, "awaiting-first-state") &&
+      jsondecode(local.job_app_settings.WORKSPACE_BINDINGS)["platform-administration/github-admin"].lineage == "line-b" &&
+      jsondecode(local.job_app_settings.EXPECTED_WORKSPACES)["platform-administration"][1] == "github-admin"
+    )
+    error_message = "Require copies once github-admin has a lineage."
+  }
+}
