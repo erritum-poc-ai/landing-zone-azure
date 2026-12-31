@@ -218,10 +218,13 @@ The owner approved these architecture defaults on 2026-12-27:
 3. Decide staging and test placement per workload based on classification,
    dependencies, exposure, recovery, and cost rather than the environment label.
 
+4. The platform owner (`@erritum`) is accountable for HCP workspace changes,
+   backup coverage and monitoring throughout the workspace lifecycle.
+   Workload owners verify their own applications. Follow the
+   [handoff checklist](platform-operations.md#workspace-handoff).
+
 Still to decide:
 
-4. Who owns HCP workspace onboarding/offboarding and ongoing backup/monitor
-   enrollment after app PRs merge?
 5. Which read-only checks may use GitHub Actions secrets, and which must remain
    operator-invoked/private?
 
