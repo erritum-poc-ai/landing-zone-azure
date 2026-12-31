@@ -2,7 +2,10 @@
 
 See [platform administration backup rollout and verification](../../docs/platform-backups.md).
 
-For existing deployments, [pin the current project inventory and Entra prefixes](../../README.md#azure-platform-operations) before planning. Changing these defaults can redirect backups or omit app registrations.
+The backup defaults retain `azure-pilot` for the HCP project, workspace
+inventory keys and cost centre, and `app-azure-pilot-` for Entra exports.
+Keep existing workspace bindings and overrides in place. The Azure Platform
+naming update requires no backup configuration changes.
 
 ## Container Apps migration for the existing deployment
 
@@ -83,7 +86,7 @@ The job code is deployed separately from `jobs/state-backup/`.
   `Microsoft.Insights`, `Microsoft.Network`, `Microsoft.ManagedIdentity`,
   `Microsoft.KeyVault`, `Microsoft.Web` and `Microsoft.App` on it (the provider
   skips registration).
-- Separate owner approval to create the `azure-platform / state-backup` HCP
+- Separate owner approval to create the `azure-pilot / state-backup` HCP
   workspace (`auto-apply: false`, `speculative-enabled: false`,
   `terraform/state-backup/**` trigger) and least-privilege Entra OIDC identities.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,

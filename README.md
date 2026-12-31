@@ -7,12 +7,13 @@ with phase-specific Entra ID OIDC identities.
 ## Azure platform operations
 
 Start with the [CAF design areas and review checklist](docs/platform-operations.md).
-New configurations use `azure-platform` for the HCP project and cost centre.
-Before planning against existing infrastructure, pin `cost_centre_tag` to its
-current value in each affected workspace. In `state-backup`, explicitly set
-`hcp_projects`, `expected_workspaces`, `platform_workspaces` and
-`export_app_name_prefixes` to match the deployed inventory and existing
-`workspace_bindings`. Keep existing OIDC subjects and backup paths until the
+The target HCP project name is `azure-platform`. The management and workload
+smoke roots use it as their default cost centre. Set `cost_centre_tag` to
+the existing value in those workspaces to avoid retagging resources.
+
+The [state backup configuration](terraform/state-backup/README.md) keeps its
+current project, workspace inventory, cost centre and Entra export prefix.
+Keep existing OIDC subjects and backup paths until the
 [migration checks](docs/adr/0007-azure-platform-naming.md) pass.
 
 | Task | Start here |

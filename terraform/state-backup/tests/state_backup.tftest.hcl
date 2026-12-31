@@ -4,22 +4,22 @@ mock_provider "azapi" {
 
 variables {
   workspace_bindings = {
-    "azure-platform/governance"           = { id = "ws-test0", lineage = "example" }
-    "azure-platform/management"           = { id = "ws-test1", lineage = "example" }
-    "azure-platform/state-backup"         = { id = "ws-test2", lineage = "example" }
-    "azure-platform/workload-smoke"       = { id = "ws-test3", lineage = "example" }
-    "azure-platform/tag-smoke"            = { id = "ws-test4", lineage = "example" }
-    "azure-platform/cloudflare-apps"      = { id = "ws-test5", lineage = "example" }
-    "azure-platform/pucca-avatar-studio"  = { id = "ws-test6", lineage = "example" }
-    "azure-platform/stock-compare-dev"    = { id = "ws-test7", lineage = "example" }
-    "azure-platform/abs-explorer-staging" = { id = "ws-test8", lineage = "example" }
-    "azure-platform/abs-explorer-prod"    = { id = "ws-test9", lineage = "example" }
-    "lz-workloads/app-dev"                = { id = "ws-other", lineage = "example" }
+    "azure-pilot/governance"           = { id = "ws-test0", lineage = "example" }
+    "azure-pilot/management"           = { id = "ws-test1", lineage = "example" }
+    "azure-pilot/state-backup"         = { id = "ws-test2", lineage = "example" }
+    "azure-pilot/workload-smoke"       = { id = "ws-test3", lineage = "example" }
+    "azure-pilot/tag-smoke"            = { id = "ws-test4", lineage = "example" }
+    "azure-pilot/cloudflare-apps"      = { id = "ws-test5", lineage = "example" }
+    "azure-pilot/pucca-avatar-studio"  = { id = "ws-test6", lineage = "example" }
+    "azure-pilot/stock-compare-dev"    = { id = "ws-test7", lineage = "example" }
+    "azure-pilot/abs-explorer-staging" = { id = "ws-test8", lineage = "example" }
+    "azure-pilot/abs-explorer-prod"    = { id = "ws-test9", lineage = "example" }
+    "lz-workloads/app-dev"             = { id = "ws-other", lineage = "example" }
   }
 
   tenant_id                  = "00000000-0000-0000-0000-000000000001"
   subscription_id            = "00000000-0000-0000-0000-000000000002"
-  owner_tag                  = "platform-team"
+  owner_tag                  = "platform-pilot"
   storage_account_name       = "stlzpstatebak0001"
   budget_start_date          = "2026-12-01"
   budget_alert_emails        = ["alerts@example.com"]
@@ -80,7 +80,7 @@ run "build_immutable_restricted_backup_storage" {
       azapi_resource.backup_rg.name == "rg-lz-pilot-state-backup-aue" &&
       azapi_resource.backup_rg.location == "australiaeast" &&
       azapi_resource.backup_rg.tags["environment"] == "pilot" &&
-      azapi_resource.backup_rg.tags["cost-centre"] == "azure-platform" &&
+      azapi_resource.backup_rg.tags["cost-centre"] == "azure-pilot" &&
       azapi_resource.backup_rg.tags["data-classification"] == "restricted" &&
       azapi_resource.backup_rg.tags["org"] == "erritum-poc-ai" &&
       azapi_resource.backup_rg.tags["repo"] == "landing-zone-azure" &&
@@ -271,7 +271,7 @@ run "build_locked_down_backup_job" {
       azapi_resource.missing_workspace_backup_alert.body.properties.enabled == true &&
       azapi_resource.missing_workspace_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "ExpectedWorkspaces = datatable") &&
-      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "\"azure-platform\", \"governance\"") &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "\"azure-pilot\", \"governance\"") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/workspace-runs/") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "Status == \"copied\"") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "join kind=leftanti") &&
@@ -378,24 +378,24 @@ run "support_multiple_hcp_projects_and_prefixes" {
   command = plan
 
   variables {
-    hcp_projects = ["azure-platform", "lz-workloads"]
+    hcp_projects = ["azure-pilot", "lz-workloads"]
     expected_workspaces = {
-      azure-platform = ["governance", "management"]
-      lz-workloads   = ["app-dev"]
+      azure-pilot  = ["governance", "management"]
+      lz-workloads = ["app-dev"]
     }
     platform_workspaces = {
-      azure-platform = ["governance", "management"]
-      lz-workloads   = []
+      azure-pilot  = ["governance", "management"]
+      lz-workloads = []
     }
-    export_app_name_prefixes = ["app-azure-platform-", "app-lz-"]
+    export_app_name_prefixes = ["app-azure-pilot-", "app-lz-"]
   }
 
   assert {
     condition = (
-      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "HCP_PROJECT"]) == "azure-platform,lz-workloads" &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "HCP_PROJECT"]) == "azure-pilot,lz-workloads" &&
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPECTED_WORKSPACES"]) == jsonencode(var.expected_workspaces) &&
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "PLATFORM_WORKSPACES"]) == jsonencode(var.platform_workspaces) &&
-      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_APP_NAME_PREFIX"]) == "app-azure-platform-,app-lz-"
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_APP_NAME_PREFIX"]) == "app-azure-pilot-,app-lz-"
     )
     error_message = "Multiple projects must preserve inventory, routing and Entra export settings."
   }
@@ -415,7 +415,7 @@ run "reject_missing_project_inventory" {
   command = plan
 
   variables {
-    hcp_projects = ["azure-platform", "lz-workloads"]
+    hcp_projects = ["azure-pilot", "lz-workloads"]
   }
 
   expect_failures = [var.expected_workspaces]
@@ -426,7 +426,7 @@ run "reject_platform_name_missing_from_inventory" {
 
   variables {
     expected_workspaces = {
-      azure-platform = ["management", "state-backup"]
+      azure-pilot = ["management", "state-backup"]
     }
   }
 
@@ -541,8 +541,8 @@ run "administration_overlay" {
   }
   assert {
     condition = (
-      local.backup_projects == tolist(["azure-platform", "platform-administration"]) &&
-      local.backup_inventory["azure-platform"] == var.expected_workspaces["azure-platform"] &&
+      local.backup_projects == tolist(["azure-pilot", "platform-administration"]) &&
+      local.backup_inventory["azure-pilot"] == var.expected_workspaces["azure-pilot"] &&
       local.backup_platform["platform-administration"] == tolist(["cloudflare-credentials", "github-admin"]) &&
       local.backup_bindings["platform-administration/cloudflare-credentials"].lineage == "line-a" &&
       strcontains(local.missing_workspace_query, "ws-testCF") && strcontains(local.missing_workspace_query, "ws-testGH") &&
@@ -594,8 +594,8 @@ run "original_function_before_operator_release" {
   state_key = "receipt"
   command   = apply
   variables {
-    expected_workspaces     = { azure-platform = ["governance"] }
-    platform_workspaces     = { azure-platform = ["governance"] }
+    expected_workspaces     = { azure-pilot = ["governance"] }
+    platform_workspaces     = { azure-pilot = ["governance"] }
     retain_rollback_package = true
   }
 }
@@ -604,8 +604,8 @@ run "reject_unverified_inventory_change" {
   state_key = "receipt"
   command   = plan
   variables {
-    expected_workspaces     = { azure-platform = ["governance"] }
-    platform_workspaces     = { azure-platform = ["governance"] }
+    expected_workspaces     = { azure-pilot = ["governance"] }
+    platform_workspaces     = { azure-pilot = ["governance"] }
     retain_rollback_package = true
     administration_bindings = {
       cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
@@ -618,10 +618,10 @@ run "reject_unverified_inventory_change" {
 run "reject_partial_operator_receipt" {
   command = plan
   variables {
-    expected_workspaces       = { azure-platform = ["governance"] }
-    platform_workspaces       = { azure-platform = ["governance"] }
+    expected_workspaces       = { azure-pilot = ["governance"] }
+    platform_workspaces       = { azure-pilot = ["governance"] }
     retain_rollback_package   = true
-    verified_inventory_hashes = { HCP_PROJECT = sha256("azure-platform") }
+    verified_inventory_hashes = { HCP_PROJECT = sha256("azure-pilot") }
   }
   expect_failures = [azapi_resource.backup_job]
 }
@@ -630,19 +630,19 @@ run "verified_operator_release" {
   state_key = "receipt"
   command   = plan
   variables {
-    expected_workspaces     = { azure-platform = ["governance"] }
-    platform_workspaces     = { azure-platform = ["governance"] }
+    expected_workspaces     = { azure-pilot = ["governance"] }
+    platform_workspaces     = { azure-pilot = ["governance"] }
     retain_rollback_package = true
     administration_bindings = {
       cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
       github-admin           = { id = "ws-testGH", lineage = null }
     }
     verified_inventory_hashes = {
-      HCP_PROJECT = sha256("azure-platform,platform-administration")
-      EXPECTED_WORKSPACES = sha256(jsonencode(merge({ azure-platform = ["governance"] }, {
+      HCP_PROJECT = sha256("azure-pilot,platform-administration")
+      EXPECTED_WORKSPACES = sha256(jsonencode(merge({ azure-pilot = ["governance"] }, {
         platform-administration = ["cloudflare-credentials", "github-admin"]
       })))
-      PLATFORM_WORKSPACES = sha256(jsonencode(merge({ azure-platform = ["governance"] }, {
+      PLATFORM_WORKSPACES = sha256(jsonencode(merge({ azure-pilot = ["governance"] }, {
         platform-administration = ["cloudflare-credentials", "github-admin"]
       })))
       WORKSPACE_BINDINGS = sha256(jsonencode(merge(var.workspace_bindings, {
@@ -653,8 +653,8 @@ run "verified_operator_release" {
   }
   assert {
     condition = (
-      azapi_resource.backup_job.body.properties.siteConfig.appSettings[10].value == "azure-platform" &&
-      local.job_app_settings.HCP_PROJECT == "azure-platform,platform-administration" &&
+      azapi_resource.backup_job.body.properties.siteConfig.appSettings[10].value == "azure-pilot" &&
+      local.job_app_settings.HCP_PROJECT == "azure-pilot,platform-administration" &&
       strcontains(local.missing_workspace_query, "ws-testCF")
     )
     error_message = "Avoid a site write while retaining the intended inventory for alerts."

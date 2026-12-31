@@ -75,7 +75,7 @@ variable "environment_tag" {
 variable "cost_centre_tag" {
   description = "Value for the required cost-centre tag."
   type        = string
-  default     = "azure-platform"
+  default     = "azure-pilot"
   nullable    = false
 }
 

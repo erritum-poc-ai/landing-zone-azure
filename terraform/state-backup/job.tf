@@ -5,7 +5,7 @@
 variable "hcp_projects" {
   description = "HCP Terraform project names backed up by both daily trust-scope invocations."
   type        = list(string)
-  default     = ["azure-platform"]
+  default     = ["azure-pilot"]
   nullable    = false
 
   validation {
@@ -22,7 +22,7 @@ variable "expected_workspaces" {
   description = "Explicit project/workspace inventory monitored for a fresh successful result every day."
   type        = map(list(string))
   default = {
-    azure-platform = [
+    azure-pilot = [
       "governance",
       "management",
       "state-backup",
@@ -72,7 +72,7 @@ variable "platform_workspaces" {
   description = "Explicit platform-owned names backed up by the first invocation; other inventoried workspaces run later."
   type        = map(list(string))
   default = {
-    azure-platform = [
+    azure-pilot = [
       "governance",
       "management",
       "state-backup",
@@ -99,7 +99,7 @@ variable "platform_workspaces" {
 variable "export_app_name_prefixes" {
   description = "Entra app registration displayName prefixes included in the daily settings export."
   type        = list(string)
-  default     = ["app-azure-platform-"]
+  default     = ["app-azure-pilot-"]
   nullable    = false
 
   validation {
