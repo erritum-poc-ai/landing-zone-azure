@@ -52,8 +52,12 @@ class AdministrationTests(unittest.TestCase):
 
     def test_first_state_requires_approval(self):
         self.cloud.current = {"id": "sv-github-admin"}
-        with self.assertRaisesRegex(RuntimeError, "github-admin"):
-            self.cloud.run(environment=self.env)
+        with self.assertLogs("state-backup", level="WARNING") as captured:
+            with self.assertRaisesRegex(RuntimeError, "github-admin"):
+                self.cloud.run(environment=self.env)
+        self.assertCountEqual(captured.output, [
+            "ERROR:state-backup:Backup failed for workspace github-admin: RuntimeError",
+        ])
         self.assertFalse(self.cloud.paths("runs/"))
         self.assertTrue(self.cloud.paths(f"{ADMIN}/cloudflare-credentials/"))
         self.assertTrue(self.cloud.paths(f"workspace-runs/{ADMIN}/github-admin/github-admin/failed/"))
@@ -65,8 +69,12 @@ class AdministrationTests(unittest.TestCase):
 
     def test_hidden_state_is_not_empty(self):
         self.cloud.readable = False
-        with self.assertRaisesRegex(RuntimeError, "github-admin"):
-            self.cloud.run(environment=self.env)
+        with self.assertLogs("state-backup", level="WARNING") as captured:
+            with self.assertRaisesRegex(RuntimeError, "github-admin"):
+                self.cloud.run(environment=self.env)
+        self.assertCountEqual(captured.output, [
+            "ERROR:state-backup:Backup failed for workspace github-admin: RuntimeError",
+        ])
 
     def test_workload_skips_administration(self):
         self.cloud.run(environment=self.env, scope="workload")
