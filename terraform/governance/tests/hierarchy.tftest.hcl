@@ -281,3 +281,79 @@ run "reject_shared_prod_with_backup_subscription" {
 
   expect_failures = [var.prod_subscription_id]
 }
+
+run "no_backup_subscription_no_storage_audit" {
+  command = plan
+
+  assert {
+    condition = (
+      length(azapi_resource.backup_storage_audit_definition) == 0 &&
+      length(azapi_resource.backup_storage_audit_assignment) == 0
+    )
+    error_message = "Never fall back to the provider's pilot subscription when backup placement is absent."
+  }
+}
+
+run "audit_storage_only_in_the_backup_subscription" {
+  command = plan
+
+  variables {
+    backup_subscription_id = "00000000-0000-0000-0000-000000000003"
+    prod_subscription_id   = "00000000-0000-0000-0000-000000000004"
+  }
+
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.backup_storage_audit_definition[0]
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000003/providers/Microsoft.Authorization/policyDefinitions/lz-backup-storage-audit"
+    }
+  }
+
+  assert {
+    condition = (
+      length(azapi_resource.backup_storage_audit_definition) == 1 &&
+      length(azapi_resource.backup_storage_audit_assignment) == 1 &&
+      azapi_resource.backup_storage_audit_definition[0].parent_id == "/subscriptions/${var.backup_subscription_id}" &&
+      azapi_resource.backup_storage_audit_assignment[0].parent_id == "/subscriptions/${var.backup_subscription_id}" &&
+      azapi_resource.backup_storage_audit_assignment[0].body.properties.policyDefinitionId == azapi_resource.backup_storage_audit_definition[0].id &&
+      azapi_resource.backup_storage_audit_definition[0].body.properties.mode == "Indexed" &&
+      azapi_resource.backup_storage_audit_definition[0].body.properties.policyRule.then.effect == "audit" &&
+      azapi_resource.backup_storage_audit_assignment[0].body.properties.enforcementMode == "Default" &&
+      length(azapi_resource.backup_storage_audit_assignment[0].name) <= 24 &&
+      !can(azapi_resource.backup_storage_audit_assignment[0].body.properties.notScopes) &&
+      length(azapi_resource.backup_storage_audit_assignment[0].identity) == 0
+    )
+    error_message = "Use a single audit-only definition and assignment in the backup subscription without exclusions or identity."
+  }
+
+  assert {
+    condition = alltrue([
+      for definition in azapi_resource.backup_storage_audit_definition :
+      jsonencode(definition.body.properties.policyRule.if) == jsonencode({
+        allOf = [
+          { field = "type", equals = "Microsoft.Storage/storageAccounts" },
+          {
+            anyOf = [
+              { field = "Microsoft.Storage/storageAccounts/allowBlobPublicAccess", notEquals = false },
+              { field = "Microsoft.Storage/storageAccounts/allowSharedKeyAccess", notEquals = false },
+              {
+                allOf = [
+                  { field = "Microsoft.Storage/storageAccounts/publicNetworkAccess", notEquals = "Disabled" },
+                  {
+                    anyOf = [
+                      { field = "Microsoft.Storage/storageAccounts/networkAcls.defaultAction", notEquals = "Deny" },
+                      { field = "Microsoft.Storage/storageAccounts/networkAcls.bypass", notEquals = "None" },
+                      { count = { field = "Microsoft.Storage/storageAccounts/networkAcls.ipRules[*]" }, greater = 0 },
+                    ]
+                  },
+                ]
+              },
+            ]
+          },
+        ]
+      })
+    ])
+    error_message = "Require private data access and audit permissive firewall defaults, bypasses and IP exceptions on reachable endpoints."
+  }
+}

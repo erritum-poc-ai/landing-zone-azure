@@ -266,3 +266,59 @@ resource "azapi_resource" "landing_zones_audit_assignment" {
     }
   }
 }
+
+# The backup subscription is outside lz-landing-zones. Its job uses Storage
+# service endpoints, so selected networks are an intentional operating mode.
+resource "azapi_resource" "backup_storage_audit_definition" {
+  count     = length(azapi_resource.backup_subscription_placement)
+  type      = "Microsoft.Authorization/policyDefinitions@2023-04-01"
+  name      = "lz-backup-storage-audit"
+  parent_id = "/subscriptions/${azapi_resource.backup_subscription_placement[count.index].name}"
+  body = {
+    properties = {
+      displayName = "Backup: audit storage account access settings"
+      policyType  = "Custom"
+      mode        = "Indexed"
+      policyRule = {
+        if = {
+          allOf = [
+            { field = "type", equals = "Microsoft.Storage/storageAccounts" },
+            {
+              anyOf = [
+                { field = "Microsoft.Storage/storageAccounts/allowBlobPublicAccess", notEquals = false },
+                { field = "Microsoft.Storage/storageAccounts/allowSharedKeyAccess", notEquals = false },
+                {
+                  allOf = [
+                    { field = "Microsoft.Storage/storageAccounts/publicNetworkAccess", notEquals = "Disabled" },
+                    {
+                      anyOf = [
+                        { field = "Microsoft.Storage/storageAccounts/networkAcls.defaultAction", notEquals = "Deny" },
+                        { field = "Microsoft.Storage/storageAccounts/networkAcls.bypass", notEquals = "None" },
+                        { count = { field = "Microsoft.Storage/storageAccounts/networkAcls.ipRules[*]" }, greater = 0 },
+                      ]
+                    },
+                  ]
+                },
+              ]
+            },
+          ]
+        }
+        then = { effect = "audit" }
+      }
+    }
+  }
+}
+
+resource "azapi_resource" "backup_storage_audit_assignment" {
+  count     = length(azapi_resource.backup_storage_audit_definition)
+  type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
+  name      = "lz-backup-storage-audit"
+  parent_id = azapi_resource.backup_storage_audit_definition[count.index].parent_id
+  body = {
+    properties = {
+      displayName        = "Backup: audit storage account access settings"
+      policyDefinitionId = azapi_resource.backup_storage_audit_definition[count.index].id
+      enforcementMode    = "Default"
+    }
+  }
+}
