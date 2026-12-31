@@ -96,6 +96,36 @@ of the initial bootstrap plan criteria above.
   Individual assignments can be reverted to `DoNotEnforce` in a reviewed PR
   without deleting definitions or losing compliance history.
 
+## Backup storage audit
+
+The dedicated backup subscription sits under `lz-platform`, outside both
+landing-zone storage assignments. When `backup_subscription_id` is configured,
+`lz-backup-storage-audit` defines and assigns one custom policy directly in
+that subscription. With no backup placement the audit is absent. No other
+platform subscription inherits it.
+
+The audit flags storage accounts that allow anonymous blob access or shared
+keys. Unless public network access is disabled, it also flags a firewall that
+allows access by default, any bypass or any IP rule. This accommodates the
+backup job's service endpoints. A temporary recovery IP rule can generate a
+finding. Check the private journal and verify cleanup. Review subnet membership,
+HTTPS and minimum TLS separately. The audit does not block requests or change
+the accounts.
+
+1. Confirm the backup placement, existing assignments and exemptions,
+   Policy Insights registration, Storage policy aliases and scope-specific
+   permissions. Keep the plan identity read-only and auto-apply off. No role
+   changes are part of this rollout.
+2. Review a separate saved governance plan. Expect exactly two creates in
+   the backup subscription, one definition with effect `audit` and one
+   assignment with `Default` enforcement, no exclusions or remediation
+   identity. Reject any other changes. Require owner approval before apply.
+3. After an approved rollout, wait for fresh evaluation of the state, function
+   and package storage accounts. Check each result against live settings.
+   Missing evaluations leave coverage unverified. Verify the next backup cycle.
+   For rollback, review removal of just this assignment and definition in
+   that order. Keep the subscription placement and storage configuration intact.
+
 ## Local checks (no Azure credentials)
 
 ```sh
