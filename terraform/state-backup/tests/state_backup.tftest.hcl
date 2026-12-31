@@ -463,7 +463,7 @@ run "audit_storage_mutations_only" {
   }
 }
 
-run "keep_existing_alert_during_migration" {
+run "disable_only_the_retained_legacy_alert" {
   command = plan
   variables {
     retain_legacy_backup_alert = true
@@ -472,15 +472,43 @@ run "keep_existing_alert_during_migration" {
   assert {
     condition = (
       azapi_resource.missing_backup_alert[0].name == "alert-lz-state-backup-missing" &&
-      azapi_resource.missing_backup_alert[0].body.properties.enabled &&
+      !azapi_resource.missing_backup_alert[0].body.properties.enabled &&
+      azapi_resource.missing_backup_alert[0].identity[0].type == "SystemAssigned" &&
+      azapi_resource.missing_backup_alert[0].body.properties.actions.actionGroups == [azapi_resource.alert_action_group.id] &&
       azapi_resource.missing_backup_alert[0].body.properties.scopes == ["/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"] &&
       azapi_resource.missing_backup_alert[0].body.properties.criteria.allOf[0].threshold == 1 &&
       azapi_resource.platform_missing_backup_alert.name == "alert-lz-state-backup-platform-missing" &&
       azapi_resource.platform_missing_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
-      azapi_resource.platform_missing_backup_alert.body.properties.enabled
+      azapi_resource.platform_missing_backup_alert.body.properties.enabled &&
+      azapi_resource.missing_workspace_backup_alert.body.properties.enabled &&
+      azapi_resource.alert_action_group.body.properties.enabled
     )
-    error_message = "The migration must preserve the legacy rule and create a distinct platform rule."
+    error_message = "Keep the disabled legacy rule and identity while both replacement alerts and their notification group remain enabled."
   }
+}
+
+run "allow_explicit_legacy_alert_rollback" {
+  command = plan
+  variables {
+    retain_legacy_backup_alert = true
+    enable_legacy_backup_alert = true
+  }
+  assert {
+    condition = (
+      azapi_resource.missing_backup_alert[0].body.properties.enabled &&
+      azapi_resource.platform_missing_backup_alert.body.properties.enabled &&
+      azapi_resource.missing_workspace_backup_alert.body.properties.enabled
+    )
+    error_message = "Re-enabling the retained rule must preserve both platform alerts."
+  }
+}
+
+run "reject_legacy_rollback_without_retained_rule" {
+  command = plan
+  variables {
+    enable_legacy_backup_alert = true
+  }
+  expect_failures = [var.enable_legacy_backup_alert]
 }
 
 run "preserve_rollback_and_separate_jobs" {
