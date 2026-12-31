@@ -217,8 +217,16 @@ class JobTest(unittest.TestCase):
             cloud = FakeCloud(without_state=() if change else ("management",))
             bindings = json.loads(ENVIRONMENT["WORKSPACE_BINDINGS"])
             bindings["azure-pilot/management"].update(change)
-            with self.assertRaises(RuntimeError):
-                cloud.run(environment={**ENVIRONMENT, "WORKSPACE_BINDINGS": json.dumps(bindings)})
+            expected = ["Backup failed for workspace management: workspace not visible",
+                        "Settings export failed for hcp: GET app.terraform.io returned 404"]
+            if "lineage" in change:
+                expected = ["Backup failed for workspace management: ValueError"]
+            elif not change:
+                expected = ["Backup failed for workspace management: RuntimeError"]
+            with self.assertLogs("state-backup", level="WARNING") as captured:
+                with self.assertRaises(RuntimeError):
+                    cloud.run(environment={**ENVIRONMENT, "WORKSPACE_BINDINGS": json.dumps(bindings)})
+            self.assertCountEqual(captured.output, ["ERROR:state-backup:" + text for text in expected])
             self.assertEqual(cloud.paths("runs/"), [])
             self.assertEqual(len(cloud.paths("azure-pilot/governance/")), 1)
             if change:
@@ -259,8 +267,12 @@ class JobTest(unittest.TestCase):
         cloud.run(environment=env)
         self.assertFalse(queried)
         self.assertEqual(len(cloud.paths("runs/")), 1)
-        with self.assertRaisesRegex(RuntimeError, "settings:hcp"):
-            cloud.run(environment=env, scope="workload")
+        with self.assertLogs("state-backup", level="WARNING") as captured:
+            with self.assertRaisesRegex(RuntimeError, "settings:hcp"):
+                cloud.run(environment=env, scope="workload")
+        self.assertCountEqual(captured.output, [
+            "ERROR:state-backup:Settings export failed for hcp: RuntimeError",
+        ])
         self.assertTrue(queried)
         self.assertEqual(len(cloud.paths("runs/")), 1)
 
@@ -405,8 +417,13 @@ class JobTest(unittest.TestCase):
 
     def test_missing_expected_workspace_is_an_explicit_partial_failure(self):
         cloud = FakeCloud(workspaces=("governance",))
-        with self.assertRaisesRegex(RuntimeError, "missing:azure-pilot/management"):
-            cloud.run()
+        with self.assertLogs("state-backup", level="WARNING") as captured:
+            with self.assertRaisesRegex(RuntimeError, "missing:azure-pilot/management"):
+                cloud.run()
+        self.assertCountEqual(captured.output, [
+            "ERROR:state-backup:Backup failed for workspace management: workspace not visible",
+            "ERROR:state-backup:Settings export failed for hcp: GET app.terraform.io returned 404",
+        ])
         missing = cloud.paths("workspace-runs/azure-pilot/management/management/failed/")
         self.assertEqual(len(missing), 1)
         self.assertEqual(json.loads(cloud.blobs[missing[0]][1])["error"], "workspace not visible")
@@ -728,8 +745,13 @@ class DiscoveryLimits(unittest.TestCase):
 
     def test_deadline_reserves_manifest_time(self):
         cloud = FakeCloud()
-        with mock.patch.object(backup, "monotonic", return_value=float("inf")), self.assertRaises(RuntimeError):
-            cloud.run()
+        with self.assertLogs("state-backup", level="WARNING") as captured:
+            with mock.patch.object(backup, "monotonic", return_value=float("inf")), self.assertRaises(RuntimeError):
+                cloud.run()
+        self.assertCountEqual(captured.output, [
+            "ERROR:state-backup:Backup failed for workspace governance: TimeoutError",
+            "ERROR:state-backup:Backup failed for workspace management: TimeoutError",
+        ])
         self.assertEqual(len(cloud.paths("state-runs/")), 1)
         self.assertFalse(cloud.paths("runs/"))
 
