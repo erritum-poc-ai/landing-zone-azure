@@ -1,10 +1,22 @@
 # Azure rejects in-place changes to a scheduled query rule's workspace.
 # Keep the original resource at its existing state address during migration.
 variable "retain_legacy_backup_alert" {
-  description = "Set true only for the existing deployment with the original workload-scoped rule."
+  description = "Keep the original workload-scoped rule and identity in the existing deployment. The retained rule is disabled by default."
   type        = bool
   default     = false
   nullable    = false
+}
+
+variable "enable_legacy_backup_alert" {
+  description = "Temporarily re-enable the retained workload-scoped alert for an approved rollback."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.enable_legacy_backup_alert || var.retain_legacy_backup_alert
+    error_message = "Only a retained legacy alert can be re-enabled."
+  }
 }
 
 locals {
@@ -32,7 +44,7 @@ resource "azapi_resource" "missing_backup_alert" {
   location  = var.location
   tags      = local.common_tags
 
-  # Keep the existing scope and system identity while the new rule is verified.
+  # Preserve the original identity and immutable scope for rollback.
   identity {
     type = "SystemAssigned"
   }
@@ -42,7 +54,7 @@ resource "azapi_resource" "missing_backup_alert" {
       displayName         = "State backup missing"
       description         = "No successful state backup run in the last 26 hours. The job failed or did not run."
       severity            = 1
-      enabled             = true
+      enabled             = var.enable_legacy_backup_alert
       scopes              = [local.legacy_log_workspace_id]
       evaluationFrequency = "PT1H"
       windowSize          = "P2D"

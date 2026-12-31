@@ -136,20 +136,35 @@ identity never needs permission to grant access.
 
 ## Migration from the single daily invocation
 
-Azure does not support changing the existing scheduled query rule's scope.
-For the existing deployment set `retain_legacy_backup_alert = true` before
-planning. Review the move to `missing_backup_alert[0]` with no Azure changes
-to that rule. A new installation leaves the flag false. Stop if a plan would
-delete, replace or repoint the original alert.
+### Retire the original workload alert
 
-Grant the new `alert-lz-state-backup-platform-missing` identity Log Analytics
-Reader on the protected platform workspace. Verify its query and the
-per-workspace rule against fresh data. The old destination can stop receiving
-events during migration, so investigate notifications from the original rule
-separately. Retire it and its grants only in a separately reviewed cleanup
-after both scopes have completed successfully. The legacy resource has
-`prevent_destroy` enabled to guard against accidental removal.
+Blob diagnostics now go to the protected platform workspace. The original
+`alert-lz-state-backup-missing` still queries the workload workspace, where
+the absence of new events can produce a false alarm. Azure cannot change
+that rule's scope in place.
 
+1. For the existing pilot, keep `retain_legacy_backup_alert = true`. The
+   retained rule defaults to disabled. A fresh deployment leaves both legacy
+   flags false and creates no legacy rule.
+2. Before approving retirement, verify both replacement identities have Log
+   Analytics Reader on the platform workspace. Check the latest scheduled
+   platform and workload completion records and a fresh `copied` result for
+   each enrolled workspace within 26 hours. Verify both replacement queries
+   evaluate successfully, the alerts are healthy and the action group delivers
+   to the intended recipient. Record the evidence in the private journal.
+   Stop if any check fails or is unknown.
+3. Require a reviewed plan with just one in-place update to
+   `azapi_resource.missing_backup_alert[0]`, changing `enabled` to false.
+   Preserve its identity, scope, grants, action group and `prevent_destroy`.
+   After approval and apply, confirm only the legacy rule is disabled and
+   recheck the two active rules after the next scheduled cycle.
+4. For a reviewed rollback, set `enable_legacy_backup_alert = true` while
+   keeping retention on. Verify the existing rule is re-enabled in place.
+   The old rule can still fire while its workspace receives no events.
+   Remove the override to disable it again after verification. Permanent
+   removal of the rule and grants requires separate review.
+
+### Check scheduled coverage
 
 Deploy the infrastructure and matching function package as one reviewed
 change. The existing top-level `workspace-runs/`, `state-runs/`, `settings/`
