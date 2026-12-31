@@ -23,7 +23,7 @@ policy. Do not copy state into Git, tickets, terminal logs or workflow artifacts
    access. Verify project visibility, workspace identity, variable listing and
    state read permission as the backup team without logging response bodies.
 3. Independently verify IDs and current state lineages against trusted HCP
-   records. In [state-backup](../terraform/state-backup/README.md) set only
+   records. In [state-backup](../terraform/state-backup/README.md) set
    the additional sensitive Terraform variable `administration_bindings`
    with HCL enabled. Replace the example values privately.
 
@@ -36,9 +36,27 @@ policy. Do not copy state into Git, tickets, terminal logs or workflow artifacts
 
    Use null only when HCP explicitly shows no current state with read
    permission. If state exists, supply its approved lineage immediately.
-   Keep the original inventory and bindings intact. Review the app settings
-   and missing-workspace alert update. Reject unintended resource changes,
-   then obtain owner approval for the apply.
+   Keep the original inventory and bindings intact. Have the authorized
+   operator update the stopped Function and missing-workspace alert. Read
+   back the Function settings using the app settings list endpoint. Compare
+   the exact values to the reviewed release, without logging them. Set
+   `verified_inventory_hashes` in HCP as a sensitive Terraform map with HCL
+   enabled. Use these four keys and the lowercase SHA-256 hex digest of
+   each live UTF-8 value with no added newline.
+
+   - `EXPECTED_WORKSPACES`
+   - `HCP_PROJECT`
+   - `PLATFORM_WORKSPACES`
+   - `WORKSPACE_BINDINGS`
+
+   Run a fresh Terraform plan. Require zero pending changes before deployment.
+   Do not grant the routine apply identity Function write or settings-list
+   access. The site GET omits the values, so Terraform can retain old inventory
+   in state. The four lifecycle exclusions keep that cache out of the release
+   decision. A stored receipt proves the last check only. Recheck Azure
+   directly before every deployment and replace the receipt after any change.
+   Never restore inventory from the cached site body or use that body for
+   unrelated site updates. Use the reviewed operator settings instead.
 4. Follow the [operator release](../jobs/state-backup/CONTAINER.md) with
    the reviewed image digest. Re-render and redeploy **both** jobs because
    ARM reads the stopped Function settings at deployment. Run once in manual

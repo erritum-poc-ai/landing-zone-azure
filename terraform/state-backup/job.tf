@@ -490,6 +490,36 @@ resource "azapi_resource" "backup_job" {
     }
   }
 
+  lifecycle {
+    # Only these four values are released by the operator. Fail closed if the
+    # sorted list ever moves a different setting into one of these positions.
+    ignore_changes = [
+      body.properties.siteConfig.appSettings[6].value,
+      body.properties.siteConfig.appSettings[10].value,
+      body.properties.siteConfig.appSettings[12].value,
+      body.properties.siteConfig.appSettings[13].value,
+    ]
+    precondition {
+      condition = alltrue([
+        for name, slot in local.inventory_slots : try(keys(local.job_app_settings)[slot] == name, false)
+      ])
+      error_message = "Review the Function inventory positions before changing the settings list."
+    }
+    precondition {
+      condition     = var.verified_inventory_hashes == null ? true : var.retain_rollback_package && var.verified_inventory_hashes == local.desired_inventory_hashes
+      error_message = "The operator receipt must verify the complete intended inventory of the retained Function."
+    }
+    postcondition {
+      condition = alltrue([
+        for name, slot in local.inventory_slots : try(
+          self.body.properties.siteConfig.appSettings[slot].name == name &&
+          (var.verified_inventory_hashes != null || self.body.properties.siteConfig.appSettings[slot].value == local.job_app_settings[name]),
+        false)
+      ])
+      error_message = "Inventory changes require a verified operator release. Check the four settings on the live Function."
+    }
+  }
+
   depends_on = [
     azapi_resource.package_container,
     azapi_resource.package_versions,

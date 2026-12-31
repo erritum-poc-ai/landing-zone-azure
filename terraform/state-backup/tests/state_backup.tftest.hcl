@@ -589,3 +589,106 @@ run "both_administration_states_required_after_initialisation" {
     error_message = "Require copies once github-admin has a lineage."
   }
 }
+
+run "original_function_before_operator_release" {
+  state_key = "receipt"
+  command   = apply
+  variables {
+    expected_workspaces     = { azure-pilot = ["governance"] }
+    platform_workspaces     = { azure-pilot = ["governance"] }
+    retain_rollback_package = true
+  }
+}
+
+run "reject_unverified_inventory_change" {
+  state_key = "receipt"
+  command   = plan
+  variables {
+    expected_workspaces     = { azure-pilot = ["governance"] }
+    platform_workspaces     = { azure-pilot = ["governance"] }
+    retain_rollback_package = true
+    administration_bindings = {
+      cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
+      github-admin           = { id = "ws-testGH", lineage = null }
+    }
+  }
+  expect_failures = [azapi_resource.backup_job]
+}
+
+run "reject_partial_operator_receipt" {
+  command = plan
+  variables {
+    expected_workspaces       = { azure-pilot = ["governance"] }
+    platform_workspaces       = { azure-pilot = ["governance"] }
+    retain_rollback_package   = true
+    verified_inventory_hashes = { HCP_PROJECT = sha256("azure-pilot") }
+  }
+  expect_failures = [azapi_resource.backup_job]
+}
+
+run "verified_operator_release" {
+  state_key = "receipt"
+  command   = plan
+  variables {
+    expected_workspaces     = { azure-pilot = ["governance"] }
+    platform_workspaces     = { azure-pilot = ["governance"] }
+    retain_rollback_package = true
+    administration_bindings = {
+      cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
+      github-admin           = { id = "ws-testGH", lineage = null }
+    }
+    verified_inventory_hashes = {
+      HCP_PROJECT = sha256("azure-pilot,platform-administration")
+      EXPECTED_WORKSPACES = sha256(jsonencode(merge({ azure-pilot = ["governance"] }, {
+        platform-administration = ["cloudflare-credentials", "github-admin"]
+      })))
+      PLATFORM_WORKSPACES = sha256(jsonencode(merge({ azure-pilot = ["governance"] }, {
+        platform-administration = ["cloudflare-credentials", "github-admin"]
+      })))
+      WORKSPACE_BINDINGS = sha256(jsonencode(merge(var.workspace_bindings, {
+        "platform-administration/cloudflare-credentials" = { id = "ws-testCF", lineage = "line-a" }
+        "platform-administration/github-admin"           = { id = "ws-testGH", lineage = null }
+      })))
+    }
+  }
+  assert {
+    condition = (
+      azapi_resource.backup_job.body.properties.siteConfig.appSettings[10].value == "azure-pilot" &&
+      local.job_app_settings.HCP_PROJECT == "azure-pilot,platform-administration" &&
+      strcontains(local.missing_workspace_query, "ws-testCF")
+    )
+    error_message = "Avoid a site write while retaining the intended inventory for alerts."
+  }
+}
+
+override_resource {
+  override_during = apply
+  target          = azapi_resource.key_vault
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.KeyVault/vaults/testkey"
+  }
+}
+
+override_resource {
+  override_during = apply
+  target          = azapi_resource.package_storage_account
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testpackage"
+  }
+}
+
+override_resource {
+  override_during = apply
+  target          = azapi_resource.host_storage_account
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testhost"
+  }
+}
+
+override_resource {
+  override_during = apply
+  target          = azapi_resource.backup_job
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Web/sites/testbackup"
+  }
+}
