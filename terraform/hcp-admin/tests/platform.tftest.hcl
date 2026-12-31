@@ -5,7 +5,7 @@ mock_provider "tfe" {
 run "disabled_by_default" {
   command = plan
   assert {
-    condition     = length(tfe_project.platform) + length(tfe_workspace.platform) + length(tfe_workspace_settings.platform) == 0
+    condition     = length(tfe_project.platform) + length(tfe_workspace.platform) + length(tfe_workspace_settings.platform) + length(tfe_team_access.backup_reader) + length(tfe_team_project_access.backup_inventory) == 0
     error_message = "The feature must be opt-in."
   }
 }
@@ -112,4 +112,34 @@ run "reject_non_team_identifier" {
     platform_writer_team_id          = "ws-ExampleWorkspace"
   }
   expect_failures = [var.platform_writer_team_id]
+}
+
+run "backup_readers" {
+  command = plan
+  variables {
+    enable_platform_admin_workspaces = true
+    platform_backup_team_id          = "team-TestReader"
+  }
+  assert {
+    condition = (
+      toset(keys(tfe_team_access.backup_reader)) == toset(["github-admin", "cloudflare-credentials"]) &&
+      alltrue([for grant in tfe_team_access.backup_reader :
+        grant.permissions[0].state_versions == "read" && grant.permissions[0].variables == "read" &&
+        grant.permissions[0].runs == "read" && !grant.permissions[0].workspace_locking && !grant.permissions[0].run_tasks
+      ]) &&
+      tfe_team_project_access.backup_inventory[0].workspace_access[0].state_versions == "none" &&
+      tfe_team_project_access.backup_inventory[0].workspace_access[0].variables == "none"
+    )
+    error_message = "Limit backup reads to the two reviewed workspaces."
+  }
+}
+
+run "reject_shared_backup_writer" {
+  command = plan
+  variables {
+    enable_platform_admin_workspaces = true
+    platform_backup_team_id          = "team-TestWriter"
+    platform_writer_team_id          = "team-TestWriter"
+  }
+  expect_failures = [var.platform_backup_team_id]
 }

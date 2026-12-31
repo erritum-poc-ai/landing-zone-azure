@@ -59,11 +59,19 @@ def run(environment, now, scope, client=None, workspace_runner=None):
     platform_workspaces = _workspace_map(environment, "PLATFORM_WORKSPACES", projects)
     if any(not platform_workspaces[project] <= expected_workspaces[project] for project in projects):
         raise RuntimeError("PLATFORM_WORKSPACES must be included in EXPECTED_WORKSPACES")
+    admin = "platform-administration"
+    if admin in projects:
+        required = {"cloudflare-credentials", "github-admin"}
+        if expected_workspaces[admin] != required or platform_workspaces[admin] != required:
+            raise RuntimeError("invalid administration scope")
+        if scope == "workload":
+            projects.remove(admin)
     hcp.bindings = json.loads(environment["WORKSPACE_BINDINGS"])
     for project in projects:
         for name in expected_workspaces[project]:
             binding = hcp.bindings[f"{project}/{name}"]
-            if not binding["id"] or not binding["lineage"]:
+            pending = project == admin and name == "github-admin" and binding["lineage"] is None
+            if not binding["id"] or (not pending and not binding["lineage"]):
                 raise RuntimeError("incomplete workspace binding")
     prefixes = _parse_csv(environment.get("EXPORT_APP_NAME_PREFIXES") or environment["EXPORT_APP_NAME_PREFIX"])
     if not prefixes:

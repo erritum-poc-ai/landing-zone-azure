@@ -141,17 +141,17 @@ locals {
     BACKUP_CONTAINER                 = azapi_resource.backup_container.name
     HCP_TOKEN_SECRET_URI             = "https://${local.key_vault_name}.vault.azure.net/secrets/${local.token_secret_name}"
     HCP_ORGANIZATION                 = "erritum-poc-ai"
-    HCP_PROJECT                      = join(",", var.hcp_projects)
-    EXPECTED_WORKSPACES              = jsonencode(var.expected_workspaces)
-    WORKSPACE_BINDINGS               = jsonencode(var.workspace_bindings)
-    PLATFORM_WORKSPACES              = jsonencode(var.platform_workspaces)
+    HCP_PROJECT                      = join(",", local.backup_projects)
+    EXPECTED_WORKSPACES              = jsonencode(local.backup_inventory)
+    WORKSPACE_BINDINGS               = jsonencode(local.backup_bindings)
+    PLATFORM_WORKSPACES              = jsonencode(local.backup_platform)
     EXPORT_SUBSCRIPTION_IDS          = "${local.pilot_subscription_id},${var.subscription_id}"
     EXPORT_APP_NAME_PREFIX           = join(",", var.export_app_name_prefixes)
   }
 
   expected_workspace_rows = flatten([
-    for project, workspaces in var.expected_workspaces : [
-      for workspace in workspaces : "    \"${project}\", \"${workspace}\", \"${try(var.workspace_bindings["${project}/${workspace}"].id, "missing")}\""
+    for project, workspaces in local.backup_inventory : [
+      for workspace in workspaces : "    \"${project}\", \"${workspace}\", \"${try(local.backup_bindings["${project}/${workspace}"].id, "missing")}\""
     ]
   ])
 
@@ -168,8 +168,7 @@ locals {
     | summarize CompletedScopes = dcount(Scope)
   KQL
 
-  # Failed outcomes have a status-qualified path too, but only copied and
-  # no-state results prove that a workspace was successfully observed.
+  # Only the explicitly uninitialised workspace accepts an observation instead of a copy.
   missing_workspace_query = <<-KQL
     let ExpectedWorkspaces = datatable(Project:string, Workspace:string, WorkspaceId:string) [
     ${join(",\n", local.expected_workspace_rows)}
@@ -180,7 +179,7 @@ locals {
     | where OperationName == "PutBlob" and toint(StatusCode) == 201
     | where Uri contains "/tfstate-backups/workspace-runs/"
     | parse Uri with * "/tfstate-backups/workspace-runs/" Project:string "/" Workspace:string "/" WorkspaceId:string "/" Status:string "/" *
-    | where Status == "copied"
+    | where Status == "copied"${local.pending_filter}
     | distinct Project, Workspace, WorkspaceId;
     ExpectedWorkspaces
     | join kind=leftanti FreshWorkspaces on Project, Workspace, WorkspaceId

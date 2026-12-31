@@ -1,5 +1,7 @@
 # Encrypted HCP Terraform state backup (`state-backup`)
 
+See [platform administration backup rollout and verification](../../docs/platform-backups.md).
+
 ## Container Apps migration for the existing pilot
 
 Use the owner-operated release in [the backup job directory](../../jobs/state-backup/CONTAINER.md).

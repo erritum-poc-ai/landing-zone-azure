@@ -1,5 +1,7 @@
 # Pilot backup jobs
 
+See [platform administration backup rollout and verification](../../docs/platform-backups.md).
+
 Use a separate operator for release. Routine Terraform must have no job write,
 start, secret-list, registry push or identity assignment permission. Terraform
 tracks the backup network and destinations. The operator owns the registry,
