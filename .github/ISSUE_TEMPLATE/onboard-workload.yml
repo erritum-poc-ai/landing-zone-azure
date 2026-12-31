@@ -81,7 +81,7 @@ body:
     id: notes
     attributes:
       label: Additional non-sensitive notes
-      description: Known policy exceptions (e.g., global/non-Australia East services), outbound HTTPS FQDNs, or target pilot date. Do not include secrets, emails, or live IDs.
+      description: Known policy exceptions (e.g., global/non-Australia East services), outbound HTTPS FQDNs, or target rollout date. Do not include secrets, emails, or live IDs.
       placeholder: Outbound HTTPS only to public data APIs. No database required.
     validations:
       required: false

@@ -1,9 +1,9 @@
-# Pilot governance: management group hierarchy and subscription placement
+# Platform governance: management group hierarchy and subscription placement
 
 This governance root defines six baseline management groups (`lz-root`,
 `lz-platform`, `lz-landing-zones`, `lz-pilot`, `lz-nonprod`, `lz-prod`) and
-places the approved pilot subscription under `lz-pilot`, as defined in the
-[pilot design](../../docs/pilot-foundation-design.md) and
+places the approved initial subscription under `lz-pilot`, as defined in the
+[foundation design](../../docs/foundation-design.md) and
 [ADR-0006](../../docs/adr/0006-governance-policy-and-finops.md). It defines and
 assigns baseline Azure Policy at `lz-pilot` (all four Phase 1 rules promoted in
 place from Audit to Deny after compliance verification, plus two extended-tag
@@ -29,7 +29,7 @@ moves a subscription. Confirm inherited policies and access on both groups
 after creation, including any grants Azure gives the creator. Keep real
 subscription IDs and operator evidence in the private journal.
 
-Follow the [placement preflight](../../docs/pilot-subscription-placement.md)
+Follow the [placement preflight](../../docs/subscription-placement.md)
 before separately approving each direction of the drill. Use only a dedicated
 empty sandbox. Verify both groups are empty before a separate cleanup PR.
 Keep protection on all baseline groups and placements.
@@ -44,7 +44,7 @@ Keep protection on all baseline groups and placements.
   Verify required permissions at the parent scope and review any access granted
   to the creator by Azure. Do not grant persistent tenant-root write access to
   the HCP apply identity. If creating `lz-root` requires broader access than the
-  pilot can justify, stop and design a separate bootstrap and reviewed import.
+  deployment can justify, stop and design a separate bootstrap and reviewed import.
 - In the approved `governance` HCP Terraform workspace, use separate plan and
   apply Entra workload identities. Configure the verified `tenant_id` and
   `subscription_id` as sensitive workspace inputs, not repository values. The
@@ -56,7 +56,7 @@ Keep protection on all baseline groups and placements.
   not moved, and verify any temporary access was removed.
 
 For subscription placement, follow the separate
-[placement runbook](../../docs/pilot-subscription-placement.md). For a policy
+[placement runbook](../../docs/subscription-placement.md). For a policy
 rollout on the existing foundation, use the acceptance criteria below instead
 of the initial bootstrap plan criteria above.
 
@@ -64,7 +64,7 @@ of the initial bootstrap plan criteria above.
 
 - Verify the subscription association is already managed by Terraform under
   `lz-pilot`. Inventory inherited policies, exemptions, and deny assignments.
-  Verify `Microsoft.PolicyInsights` registration for the pilot subscription
+  Verify `Microsoft.PolicyInsights` registration for the initial subscription
   before rollout so compliance can be checked after apply.
 - The four custom definitions and assignments cover Australia East placement,
   missing or empty resource and resource-group tags, and storage public access.

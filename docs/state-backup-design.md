@@ -1,8 +1,8 @@
 # Encrypted HCP Terraform state backup to Azure Blob Storage
 
-**Status:** The pilot backup was deployed and an initial restore drill was
+**Status:** The initial backup was deployed and an initial restore drill was
 completed in December 2026 (see [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7)).
-Use the [operations runbook](pilot-operations-runbook.md) to check current job
+Use the [operations runbook](operations-runbook.md) to check current job
 and alert health; the deployment and drill do not prove a recent backup.
 This document does not authorize provisioning, role assignments, or a Terraform apply.
 
@@ -12,7 +12,7 @@ The optional [platform administration inventory](platform-backups.md) adds
 `cloudflare-credentials` and `github-admin` to the platform job only.
 
 HCP Terraform stores and versions remote state for every workspace in the
-`azure-pilot` project. Platform-owned workspaces and lower-trust application
+configured Azure platform project. Platform-owned workspaces and lower-trust application
 workspaces share that project but are backed up by separate scheduled
 invocations. Maintaining an independent, encrypted backup copy of each
 workspace's latest state version in Azure Blob Storage provides cloud-native
@@ -24,7 +24,7 @@ deletion or SaaS unavailability.
 ### Goals
 
 - Store immutable, versioned, encrypted snapshots of HCP Terraform state files
-  for all `azure-pilot` workspaces in a dedicated Azure Storage Account in
+  for all configured workspaces in a dedicated Azure Storage Account in
   `australiaeast`.
 - Enforce least privilege: a read-only HCP Terraform Team API token (zero apply
   or state-write permissions) paired with an Entra OIDC or Managed Identity
@@ -44,7 +44,7 @@ deletion or SaaS unavailability.
 
 ```mermaid
 flowchart LR
-  HCP["HCP Terraform (azure-pilot workspaces)"] -->|Read-only team token| Platform["16:30 platform invocation"]
+  HCP["HCP Terraform (platform and application workspaces)"] -->|Read-only team token| Platform["16:30 platform invocation"]
   HCP -->|Read-only team token| Workload["17:00 workload invocation"]
   Vault["Key Vault"] -->|HCP token| Platform
   Vault -->|HCP token| Workload
@@ -58,10 +58,10 @@ flowchart LR
 
 | Control | Setting |
 | --- | --- |
-| Subscription | Dedicated backup subscription, separate from the pilot subscription |
+| Subscription | Dedicated backup subscription, separate from the initial subscription |
 | Region | `australiaeast` |
 | Resource group | `rg-lz-pilot-state-backup-aue` |
-| Redundancy | `Standard_LRS` for the pilot (`Standard_ZRS` supported) |
+| Redundancy | `Standard_LRS` for the deployment (`Standard_ZRS` supported) |
 | Network access | Deny by default; only the job's subnet is allowed |
 | Authentication | `allowSharedKeyAccess = false` (Entra ID RBAC only; no storage account keys or SAS tokens) |
 | Transport security | `supportsHttpsTrafficOnly = true`, `minimumTlsVersion = "TLS1_2"` |
@@ -81,7 +81,7 @@ storage with sufficient retention. It sets no retention period.
   undone and prevents shortening or removing the retention policy. Approved by
   the owner after the 2026-12-22 restore drill passed.
 - **Isolation:** backups live in their own subscription with their own role
-  assignments. It shares the Entra tenant with the pilot, so tenant-level
+  assignments. It shares the Entra tenant with the deployment, so tenant-level
   administrators can still reach both.
 
 ### Backup targets
@@ -99,12 +99,12 @@ but sets no numbers, so the values are this project's choices.
 
 ### Settings export
 
-State does not record everything needed to rebuild the pilot. The daily run also
+State does not record everything needed to rebuild the deployment. The daily run also
 saves, without any secret or sensitive value:
 
 - Entra app registrations, service principals, federated credentials and app
-  role assignments used by the pilot.
-- Azure role assignments and custom role definitions for the pilot and backup
+  role assignments used by the deployment.
+- Azure role assignments and custom role definitions for the primary and backup
   scopes.
 - HCP Terraform project, team, workspace and variable settings (names and flags;
   never variable values).
@@ -145,7 +145,7 @@ Terraform code is in Git and is not copied again.
 ### Identity and least privilege
 
 1. **HCP Terraform:** a token for a dedicated team with read access to the
-   `azure-pilot` project only. It cannot queue or apply runs or write state.
+   configured project only. It cannot queue or apply runs or write state.
 2. **Azure:** one user-assigned managed identity for the job, with:
    - add-only access to the backup container (a custom role with the
      `blobs/add/action` data action, so no read, overwrite or delete). Verify
@@ -153,7 +153,7 @@ Terraform code is in Git and is not copied again.
    - read access to the token secret in Key Vault.
    - data access to the function's own host storage, which the platform needs.
      It holds no backups.
-   - read access to role assignments and definitions in the pilot and backup
+   - read access to role assignments and definitions in the primary and backup
      subscriptions.
 3. **Microsoft Graph:** `Application.Read.All`, for the settings export. This
    reads every app registration in the tenant and needs owner consent.

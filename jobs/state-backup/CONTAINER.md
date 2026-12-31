@@ -1,4 +1,4 @@
-# Pilot backup jobs
+# Platform backup jobs
 
 See [platform administration backup rollout and verification](../../docs/platform-backups.md).
 

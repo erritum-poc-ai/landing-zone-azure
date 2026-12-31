@@ -1,17 +1,15 @@
 # Azure platform operations runbook
 
 Concise day-two procedures for the `erritum-poc-ai` Azure landing zone
-(originally bootstrapped as a pilot; tracking
-[#1](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1)). As of
-2026-12-25, the landing zone is retained long-term and is **not** scheduled for
-retirement; `azure-pilot` stays in use as the internal HCP project name, Entra
-app prefix, and backup path. Existing procedures are linked rather than
-duplicated:
+(tracking [#1](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1)).
+The landing zone is retained long-term. Verify the deployed HCP project,
+Entra app prefixes and backup paths before using the examples below.
+Follow the [naming decision](adr/0007-azure-platform-naming.md) for migrations.
 
-- Initial workspace and Entra OIDC setup: [pilot-bootstrap.md](pilot-bootstrap.md)
-- Management group placement: [pilot-subscription-placement.md](pilot-subscription-placement.md)
+- Initial workspace and Entra OIDC setup: [bootstrap.md](bootstrap.md)
+- Management group placement: [subscription-placement.md](subscription-placement.md)
 - State backup recovery and restore drill: [state-backup-runbook.md](state-backup-runbook.md)
-- Foundation design and ADRs: [pilot-foundation-design.md](pilot-foundation-design.md), [adr/](adr/)
+- Foundation design and ADRs: [foundation-design.md](foundation-design.md), [adr/](adr/)
 - Incident-derived permission checks and their limits: [permission-regressions.md](permission-regressions.md)
 
 ## Subscription onboarding
@@ -22,8 +20,8 @@ duplicated:
 2. Apply [ADR-0008](adr/0008-subscription-and-resource-group-placement.md).
    Use `lz-platform` for platform services and review the appropriate workload
    branch under `lz-landing-zones` based on isolation and classification.
-   Retain existing pilot placements until a separate move is approved.
-3. Follow [pilot-subscription-placement.md](pilot-subscription-placement.md) to
+   Retain existing deployment placements until a separate move is approved.
+3. Follow [subscription-placement.md](subscription-placement.md) to
    place it via `terraform/governance/` with a reviewed PR, temporary
    least-privilege placement grants, and owner-confirmed HCP apply.
 4. Route Activity Logs to the protected platform Log Analytics workspace
@@ -58,7 +56,7 @@ duplicated:
    of its management group via a reviewed `terraform/governance/` PR and update
    the private operations journal.
 
-## Retire the entire pilot
+## Retire the landing zone
 
 **Status (2026-12-25): Inactive / contingency reference only.** Platform
 retirement was cancelled so the Azure landing zone can be kept long-term. Do not

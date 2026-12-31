@@ -5,7 +5,7 @@ mock_provider "azapi" {
 variables {
   tenant_id                  = "00000000-0000-0000-0000-000000000001"
   subscription_id            = "00000000-0000-0000-0000-000000000002"
-  owner_tag                  = "platform-pilot"
+  owner_tag                  = "platform-team"
   storage_account_name       = "stlzpilotsmoke001"
   log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
 }
@@ -54,13 +54,13 @@ run "build_private_storage_smoke" {
       azapi_resource.workload_rg[0].name == "rg-lz-pilot-workload-smoke-aue" &&
       azapi_resource.workload_rg[0].location == "australiaeast" &&
       azapi_resource.workload_rg[0].tags["environment"] == "pilot" &&
-      azapi_resource.workload_rg[0].tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.workload_rg[0].tags["cost-centre"] == "azure-platform" &&
       azapi_resource.workload_rg[0].tags["data-classification"] == "internal" &&
       azapi_resource.workload_rg[0].tags["org"] == "erritum-poc-ai" &&
       azapi_resource.workload_rg[0].tags["repo"] == "landing-zone-azure" &&
       azapi_resource.workload_rg[0].tags["managed-by"] == "terraform"
     )
-    error_message = "Workload smoke resource group must be in australiaeast with required pilot tags."
+    error_message = "Workload smoke resource group must be in australiaeast with required baseline tags."
   }
 
   assert {
@@ -77,10 +77,10 @@ run "build_private_storage_smoke" {
       azapi_resource.storage_account[0].body.properties.networkAcls.defaultAction == "Deny" &&
       azapi_resource.storage_account[0].body.properties.networkAcls.bypass == "None" &&
       azapi_resource.storage_account[0].tags["environment"] == "pilot" &&
-      azapi_resource.storage_account[0].tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.storage_account[0].tags["cost-centre"] == "azure-platform" &&
       azapi_resource.storage_account[0].tags["data-classification"] == "internal"
     )
-    error_message = "Smoke Storage Account must be private-only, Entra-only, HTTPS/TLS 1.2+, in australiaeast, with required pilot tags."
+    error_message = "Smoke Storage Account must be private-only, Entra-only, HTTPS/TLS 1.2+, in australiaeast, with required baseline tags."
   }
 
   assert {

@@ -25,7 +25,7 @@ run "configures_projects_teams_and_workspaces" {
     organization               = "example-org"
     github_app_installation_id = "ghain-Example123456"
     projects = {
-      platform-pilot = {
+      azure-platform = {
         description = "Example platform project"
       }
     }
@@ -36,7 +36,7 @@ run "configures_projects_teams_and_workspaces" {
     }
     workspaces = {
       management = {
-        project_key       = "platform-pilot"
+        project_key       = "azure-platform"
         working_directory = "terraform/management"
         trigger_prefixes  = ["terraform/management"]
         vcs_repo = {
@@ -45,14 +45,14 @@ run "configures_projects_teams_and_workspaces" {
         }
       }
       example-api-smoke = {
-        project_key       = "platform-pilot"
+        project_key       = "azure-platform"
         working_directory = "terraform/smoke"
       }
     }
     team_project_access = {
       backup-read = {
         team_key    = "backup-readonly"
-        project_key = "platform-pilot"
+        project_key = "azure-platform"
         access      = "read"
       }
     }
@@ -87,11 +87,11 @@ run "reject_auto_apply_enabled" {
 
   variables {
     projects = {
-      platform-pilot = {}
+      azure-platform = {}
     }
     workspaces = {
       bad-workspace = {
-        project_key = "platform-pilot"
+        project_key = "azure-platform"
         auto_apply  = true
       }
     }
@@ -105,11 +105,11 @@ run "reject_speculative_runs_enabled" {
 
   variables {
     projects = {
-      platform-pilot = {}
+      azure-platform = {}
     }
     workspaces = {
       bad-workspace = {
-        project_key         = "platform-pilot"
+        project_key         = "azure-platform"
         speculative_enabled = true
       }
     }
@@ -137,12 +137,12 @@ run "reject_vcs_workspace_without_github_app_installation_id" {
 
   variables {
     projects = {
-      platform-pilot = {}
+      azure-platform = {}
     }
     workspaces = {
       management = {
         working_directory = "terraform/management"
-        project_key       = "platform-pilot"
+        project_key       = "azure-platform"
         vcs_repo = {
           identifier = "erritum-poc-ai/landing-zone-azure"
         }
@@ -158,11 +158,11 @@ run "reject_secret_named_non_sensitive_variable" {
 
   variables {
     projects = {
-      platform-pilot = {}
+      azure-platform = {}
     }
     workspaces = {
       example-ws = {
-        project_key = "platform-pilot"
+        project_key = "azure-platform"
       }
     }
     non_sensitive_variables = {
@@ -183,11 +183,11 @@ run "reject_both_trigger_prefixes_and_patterns" {
 
   variables {
     projects = {
-      platform-pilot = {}
+      azure-platform = {}
     }
     workspaces = {
       both-triggers = {
-        project_key      = "platform-pilot"
+        project_key      = "azure-platform"
         trigger_prefixes = ["terraform/management"]
         trigger_patterns = ["infra/dev/**"]
       }
@@ -200,10 +200,10 @@ run "reject_both_trigger_prefixes_and_patterns" {
 run "deny_vcs_admin" {
   command = plan
   variables {
-    projects = { pilot = {} }
+    projects = { azure-platform = {} }
     workspaces = {
       hcp-admin = {
-        project_key = "pilot"
+        project_key = "azure-platform"
         vcs_repo    = { identifier = "sample/config" }
       }
     }
@@ -214,10 +214,10 @@ run "deny_vcs_admin" {
 run "deny_application_vcs_even_with_speculation_disabled" {
   command = plan
   variables {
-    projects = { pilot = {} }
+    projects = { azure-platform = {} }
     workspaces = {
       stock-compare-dev = {
-        project_key       = "pilot"
+        project_key       = "azure-platform"
         working_directory = "infra/dev"
         vcs_repo          = { identifier = "erritum-poc-ai/stock-compare" }
       }

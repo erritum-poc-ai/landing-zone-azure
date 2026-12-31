@@ -12,7 +12,7 @@ changes, without storing static cloud credentials in GitHub or HCP Terraform.
 ## Decision
 
 1. Use **HCP Terraform** as the sole remote state and Terraform execution runner
-   for Azure deployments, organized under the `azure-pilot` project with one
+   for Azure deployments, organized under the platform project with one
    workspace per architecture layer (`governance`, `management`,
    `workload-smoke`).
 2. Keep `auto-apply` and automatic speculative PR plans disabled on all

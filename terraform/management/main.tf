@@ -22,7 +22,7 @@ variable "tenant_id" {
 }
 
 variable "subscription_id" {
-  description = "Approved pilot subscription UUID. Set only in HCP Terraform."
+  description = "Approved initial subscription UUID. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false
@@ -34,14 +34,14 @@ variable "subscription_id" {
 }
 
 variable "location" {
-  description = "Pilot Azure region."
+  description = "Azure deployment region."
   type        = string
   default     = "australiaeast"
   nullable    = false
 
   validation {
     condition     = var.location == "australiaeast"
-    error_message = "Phase 1 pilot management resources must be deployed in australiaeast."
+    error_message = "Phase 1 management resources must be deployed in australiaeast."
   }
 }
 
@@ -67,7 +67,7 @@ variable "environment_tag" {
 variable "cost_centre_tag" {
   description = "Value for the required cost-centre tag."
   type        = string
-  default     = "azure-pilot"
+  default     = "azure-platform"
   nullable    = false
 }
 
@@ -107,7 +107,7 @@ variable "budget_amount" {
 
   validation {
     condition     = var.budget_amount > 0 && var.budget_amount <= 500
-    error_message = "budget_amount must be between 1 and 500 for the Phase 1 pilot."
+    error_message = "budget_amount must be between 1 and 500 for Phase 1."
   }
 }
 
@@ -498,7 +498,7 @@ resource "azapi_resource" "platform_law_daily_cap_alert" {
 }
 
 output "management_resource_group_name" {
-  description = "Name of the central pilot management resource group."
+  description = "Name of the central management resource group."
   value       = azapi_resource.management_rg.name
 }
 

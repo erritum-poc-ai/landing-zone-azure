@@ -6,7 +6,7 @@
 
 ## Context
 
-The landing zone has grown beyond its original pilot scope, but “pilot” remains
+The landing zone has grown beyond its original scope, but legacy names remain
 in user-facing documentation and in HCP, Entra, Azure, and backup identifiers.
 Some identifiers are already part of OIDC subjects, Terraform state, resource
 names, or object paths. A global text replacement or an in-place rename could
@@ -20,16 +20,15 @@ Use **Azure platform** as the ongoing product and architecture term and
 **non-production**, and **production** for ongoing management-group and
 workload concepts.
 
-Treat “pilot” as historical language for the bootstrap phase. Keep the existing
-project, management-group, app-registration, resource, workspace, and backup
-identifiers unchanged until each dependency has a reviewed migration plan.
+Keep the existing project, management-group, app-registration, resource,
+workspace, and backup identifiers unchanged until each dependency has a
+reviewed migration plan.
 This ADR does not authorize a live rename.
 
 ## Migration rules
 
-1. Update new user-facing documentation and new-resource naming first. Retain
-   “pilot” in historical documents where it accurately describes the original
-   phase, and add links to the current operating model.
+1. Update new user-facing documentation and new-resource naming first. Link
+   historical documents to the current operating model.
 2. Inventory the exact dependencies for each candidate identifier:
    HCP workspace/project settings, VCS connections, Entra app registrations and
    federated subjects, Terraform state addresses, Azure management-group
@@ -56,8 +55,8 @@ This ADR does not authorize a live rename.
 
 | Option | Reason |
 | --- | --- |
-| Replace every “pilot” string immediately | Rejected: mixes historical text with live identifiers and can break OIDC, state, monitoring, or recovery. |
-| Keep “pilot” as the ongoing product name | Rejected as the long-term direction because the platform now supports more than a pilot. Existing identifiers may still be retained for compatibility. |
+| Replace all legacy names immediately | Rejected: mixes historical text with live identifiers and can break OIDC, state, monitoring, or recovery. |
+| Keep the original product name | Rejected as the long-term direction because the platform now supports multiple workloads. Existing identifiers may still be retained for compatibility. |
 | Rename all live objects in one coordinated change | Rejected: blast radius is too large and rollback is difficult to prove across independent control planes. |
 
 ## Consequences and next gates

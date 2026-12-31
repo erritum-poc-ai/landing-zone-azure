@@ -64,7 +64,7 @@ Insights read requires an explicit MG Reader grant):
 - `sub-lz-backup`: **0 non-compliant** across all policies.
 
 **Promotion gate (do not promote blindly):** `0` non-compliant on an existing
-pilot subscription does not prove new `lz-nonprod`/`lz-prod` workloads are
+initial subscription does not prove new `lz-nonprod`/`lz-prod` workloads are
 exercised. Before flipping any `lz-land-*` assignment from `audit` to `deny`:
 
 1. Exercise at least one real workload resource of each applicable type under

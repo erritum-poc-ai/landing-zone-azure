@@ -1,4 +1,4 @@
-# Pilot plan: `stock-compare` (`dev`) on Azure landing zone
+# Deployment plan: `stock-compare` (`dev`) on Azure landing zone
 
 **Status:** Deployed to `dev` on 2026-12-23. The sections after *Manual platform
 steps* record the original plan; where they differ, the deployed design is in the
@@ -33,14 +33,14 @@ private operations journal.
    named users assigned, consent for `openid profile email`. Enable
    authentication on the web app before it can reach the API.
 
-## Known gaps, accepted for this owner-only dev pilot
+## Known gaps, accepted for this owner-only dev trial
 
 - API outbound traffic is not restricted to the two data providers; doing so
   needs a virtual network and a paid egress filter.
 - The Tiingo request budget is counted in memory, so a restart resets it. The
   provider still enforces its own limits.
 
-## Accepted pilot decisions (2026-12-22)
+## Accepted deployment decisions (2026-12-22)
 
 1. **Tagging:** Adopt the 7-tag standard from [ADR-0006](adr/0006-governance-policy-and-finops.md)
    (`owner`, `environment`, `cost-centre`, `data-classification`, plus `org`,
@@ -54,7 +54,7 @@ private operations journal.
    dedicated subscription directly under `lz-landing-zones`.
 4. **Region & compute:** Host both the stateless Hono API and web build on
    **Azure Container Apps** (consumption, scale-to-zero) in **`australiaeast`**
-   so the pilot stays 100% inside `australiaeast` with zero `lz-audit-location`
+   so the deployment stays 100% inside `australiaeast` with zero `lz-audit-location`
    exemptions. Revisit Azure Static Web Apps only if a separate exception is
    approved later.
 5. **Approval & execution:** Preserve [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)
@@ -63,7 +63,7 @@ private operations journal.
    `auto-apply: false`, and manual owner approval of every exact plan. Zero HCP
    API tokens in app GitHub Actions secrets.
 6. **Edge & DNS:** Use the default Azure Container Apps HTTPS FQDN for the
-   pilot (no live Cloudflare cutover needed). Add custom DNS via
+   trial (no live Cloudflare cutover needed). Add custom DNS via
    `terraform/cloudflare-apps/` only in a later approved step.
 7. **Private inventory:** Record real subscription/tenant IDs, workspace IDs,
    and operational history in the private operations journal until portfolio

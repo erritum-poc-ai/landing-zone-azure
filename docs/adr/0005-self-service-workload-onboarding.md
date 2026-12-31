@@ -7,7 +7,7 @@
 
 Application teams need a self-service way to request onboarding without
 bypassing the landing zone's security and approval boundaries. Prior onboarding
-required many sequential platform steps. Another pilot exposed an apply-capable
+required many sequential platform steps. Another rollout exposed an apply-capable
 HCP token to a pull-request job, so a later environment gate alone could not
 protect that token.
 
@@ -58,7 +58,7 @@ billing, permission and cost decisions.
 ## Status and next gates
 
 The intake form and generator are offline scaffolds, not an onboarding service
-or evidence that any app is live. Before a pilot, decide the private inventory,
+or evidence that any app is live. Before a rollout, decide the private inventory,
 subscription and policy scope, role definitions, identity and VCS model, access
 preflight, artifact deployment, monitoring, state-backup coverage, cost and
 rollback. Implement and test them through reviewed changes; obtain separate

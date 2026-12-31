@@ -22,7 +22,7 @@ variable "tenant_id" {
 }
 
 variable "subscription_id" {
-  description = "Approved pilot subscription UUID. Set only in HCP Terraform."
+  description = "Approved initial subscription UUID. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false
@@ -41,14 +41,14 @@ variable "enable_workload_smoke" {
 }
 
 variable "location" {
-  description = "Pilot Azure region."
+  description = "Azure deployment region."
   type        = string
   default     = "australiaeast"
   nullable    = false
 
   validation {
     condition     = var.location == "australiaeast"
-    error_message = "Phase 1 pilot workload-smoke resources must be deployed in australiaeast."
+    error_message = "Phase 1 workload-smoke resources must be deployed in australiaeast."
   }
 }
 
@@ -74,7 +74,7 @@ variable "environment_tag" {
 variable "cost_centre_tag" {
   description = "Value for the required cost-centre tag."
   type        = string
-  default     = "azure-pilot"
+  default     = "azure-platform"
   nullable    = false
 }
 
@@ -252,7 +252,7 @@ resource "azapi_resource" "blob_diagnostics" {
 }
 
 output "workload_resource_group_name" {
-  description = "Name of the pilot workload-smoke resource group, or null when disabled."
+  description = "Name of the workload-smoke resource group, or null when disabled."
   value       = one(azapi_resource.workload_rg[*].name)
 }
 

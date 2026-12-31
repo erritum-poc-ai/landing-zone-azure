@@ -1,4 +1,4 @@
-# Pilot subscription placement: preflight, move, and import
+# Initial subscription placement: preflight, move, and import
 
 Keep subscription placement separate from policy rollout. Use an operator with
 existing Azure access for this one-time move, then adopt the verified placement
@@ -8,7 +8,7 @@ write or delete Azure role assignments to perform the move.
 ## 1. Read-only preflight
 
 - Verify the current parent and the full destination ancestry in Azure. Compare
-  the pilot subscription's effective role assignments with the roles it will
+  the initial subscription's effective role assignments with the roles it will
   inherit at `lz-pilot`. Include group membership, role conditions, and deny
   assignments. Review inherited Owner grants to automation identities explicitly:
   a management-group grant can extend to the subscription after the move.

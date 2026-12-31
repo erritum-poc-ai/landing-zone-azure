@@ -2,10 +2,15 @@
 
 See [platform administration backup rollout and verification](../../docs/platform-backups.md).
 
-## Container Apps migration for the existing pilot
+The backup defaults retain `azure-pilot` for the HCP project, workspace
+inventory keys and cost centre, and `app-azure-pilot-` for Entra exports.
+Keep existing workspace bindings and overrides in place. The Azure Platform
+naming update requires no backup configuration changes.
+
+## Container Apps migration for the existing deployment
 
 Use the owner-operated release in [the backup job directory](../../jobs/state-backup/CONTAINER.md).
-Set `retain_rollback_package = true` in the migrated workspace. For the pilot's
+Set `retain_rollback_package = true` in the migrated workspace. For the deployment's
 existing operator-created aggregate alert, set `adopt_platform_backup_alert = true`
 after checking the rule, identity, and workspace scope. Keep the
 legacy Function stopped after cutover with its original package and settings.
@@ -21,11 +26,11 @@ Implements the backup storage and the daily job's infrastructure from the
 
 Backup storage (`main.tf`):
 
-- A dedicated backup subscription, separate from the pilot subscription. The
+- A dedicated backup subscription, separate from the initial subscription. The
   root refuses to plan if it shares a subscription with the protected platform
   Log Analytics workspace.
 - Dedicated resource group `rg-lz-pilot-state-backup-aue` in `australiaeast`
-  with all four required pilot tags (`data-classification = "restricted"` by
+  with all four required baseline tags (`data-classification = "restricted"` by
   default) and `prevent_destroy = true`.
 - Restricted Storage Account (`StorageV2`, `Standard_LRS` default or
   `Standard_ZRS`) with:
@@ -90,7 +95,7 @@ The job code is deployed separately from `jobs/state-backup/`.
   the management root's `platform_log_analytics_workspace_id` output; the root
   rejects the workload compatibility output.
   `subscription_id` is the backup subscription; the workspace ID stays in the
-  pilot subscription.
+  initial subscription.
 - Review `expected_workspaces` against HCP before every inventory change. Put
   only platform-owned names in `platform_workspaces`; all remaining and newly
   discovered names route to the later workload invocation.
@@ -132,7 +137,7 @@ identity never needs permission to grant access.
 | Dedicated release principal, never attached to the Function | Storage Blob Data Contributor | Separate package account, app-package container only |
 | Job | Custom role with only the `blobs/add/action` data action | `tfstate-backups` container |
 | Job | `Key Vault Secrets User` | Token vault |
-| Job | Custom role that reads role assignments and definitions | Pilot and backup subscriptions |
+| Job | Custom role that reads role assignments and definitions | Primary and backup subscriptions |
 | Job | Microsoft Graph `Application.Read.All` (owner consent) | Tenant |
 | Both alert rules | `Log Analytics Reader` | `log-lz-pilot-platform-aue` |
 
@@ -145,7 +150,7 @@ Blob diagnostics now go to the protected platform workspace. The original
 the absence of new events can produce a false alarm. Azure cannot change
 that rule's scope in place.
 
-1. For the existing pilot, keep `retain_legacy_backup_alert = true`. The
+1. For the existing deployment, keep `retain_legacy_backup_alert = true`. The
    retained rule defaults to disabled. A fresh deployment leaves both legacy
    flags false and creates no legacy rule.
 2. Before approving retirement, verify both replacement identities have Log

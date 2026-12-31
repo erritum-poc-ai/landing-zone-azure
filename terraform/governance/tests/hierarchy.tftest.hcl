@@ -84,7 +84,7 @@ run "build_the_pilot_hierarchy" {
         group.parent_id == "/" && group.type == "Microsoft.Management/managementGroups@2023-04-01"
       ])
     )
-    error_message = "Pilot, lz-nonprod, and lz-prod must be under Landing Zones, and each group must use the tenant-scoped management group API."
+    error_message = "lz-pilot, lz-nonprod, and lz-prod must be under Landing Zones, and each group must use the tenant-scoped management group API."
   }
 
   assert {
@@ -93,7 +93,7 @@ run "build_the_pilot_hierarchy" {
       azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
       azapi_resource.pilot_subscription_placement.name == var.subscription_id
     )
-    error_message = "The approved pilot subscription must be placed directly under lz-pilot."
+    error_message = "The approved initial subscription must be placed directly under lz-pilot."
   }
 }
 
@@ -140,7 +140,7 @@ run "pilot_policy_enforces_all_verified_rules" {
         !can(azapi_resource.pilot_audit_assignment[key].body.identity)
       ])
     )
-    error_message = "All four verified pilot policies must enforce Deny/Default with Pilot-scoped assignments and no remediation identity."
+    error_message = "All four verified baseline policies must enforce Deny/Default with group-scoped assignments and no remediation identity."
   }
 
   assert {
@@ -155,7 +155,7 @@ run "pilot_policy_enforces_all_verified_rules" {
       local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[0].notEquals == false &&
       local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[1].notEquals == "Disabled"
     )
-    error_message = "Pilot policy rules must preserve the approved region, narrow global exceptions, required tags, and both storage public access checks."
+    error_message = "Baseline policy rules must preserve the approved region, narrow global exceptions, required tags, and both storage public access checks."
   }
   assert {
     condition = (
@@ -173,7 +173,7 @@ run "pilot_policy_enforces_all_verified_rules" {
         !can(azapi_resource.pilot_extended_audit_assignment[key].body.identity)
       ])
     )
-    error_message = "ADR-0006 extended tag policies must stay in Audit/Default mode scoped to Pilot with no remediation identity."
+    error_message = "ADR-0006 extended tag policies must stay in Audit/Default mode scoped to lz-pilot with no remediation identity."
   }
 
   assert {
@@ -290,7 +290,7 @@ run "no_backup_subscription_no_storage_audit" {
       length(azapi_resource.backup_storage_audit_definition) == 0 &&
       length(azapi_resource.backup_storage_audit_assignment) == 0
     )
-    error_message = "Never fall back to the provider's pilot subscription when backup placement is absent."
+    error_message = "Never fall back to the provider's initial subscription when backup placement is absent."
   }
 }
 

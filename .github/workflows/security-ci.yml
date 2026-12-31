@@ -72,7 +72,7 @@ jobs:
           VIRTUAL_ENV: ${{ runner.temp }}/trivy-python
           TF_VAR_tenant_id: '00000000-0000-0000-0000-000000000001'
           TF_VAR_subscription_id: '00000000-0000-0000-0000-000000000002'
-          TF_VAR_owner_tag: platform-pilot
+          TF_VAR_owner_tag: platform-team
           TF_VAR_budget_start_date: '2026-12-01'
           TF_VAR_budget_alert_emails: '["alerts@example.com"]'
           TF_VAR_tag_operation: Merge

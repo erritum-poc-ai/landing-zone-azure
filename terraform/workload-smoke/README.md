@@ -1,10 +1,10 @@
-# Pilot workload smoke test (`workload-smoke`)
+# Initial workload smoke test (`workload-smoke`)
 
 This root implements the Phase 1 `workload-smoke` verification workload defined
-in the [pilot design](../../docs/pilot-foundation-design.md):
+in the [foundation design](../../docs/foundation-design.md):
 
 - Resource group `rg-lz-pilot-workload-smoke-aue` in `australiaeast` with all
-  required pilot tags (`owner`, `environment`, `cost-centre`,
+  required baseline tags (`owner`, `environment`, `cost-centre`,
   `data-classification`).
 - Private-only Storage Account (`StorageV2`, `Standard_LRS`, `australiaeast`)
   with public blob access disabled, public network access disabled, default-deny
@@ -29,13 +29,13 @@ Never apply a plan that proposes unexpected deletes or replacements.
 
 ## Prerequisites for a live plan
 
-- Separately approve and register `Microsoft.Storage` on the pilot subscription
+- Separately approve and register `Microsoft.Storage` on the initial subscription
   (currently `NotRegistered`).
 - Confirm the three promoted `lz-pilot` Deny policies (`lz-audit-location`,
   `lz-audit-resource-tags`, `lz-audit-rg-tags`) have propagated (~15–30 minutes
   after apply).
 - Create dedicated Entra OIDC plan and apply identities for
-  `azure-pilot/workload-smoke` with least-privilege RBAC scoped to the pilot
+  `azure-platform/workload-smoke` with least-privilege RBAC scoped to the initial
   subscription / `rg-lz-pilot-workload-smoke-aue`.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,
   and `log_analytics_workspace_id` in HCP Terraform only (never in Git). Keep
