@@ -4,7 +4,7 @@ Use this checklist with the [CAF design areas](https://learn.microsoft.com/en-us
 The table describes repository decisions. Record observations separately in
 the private operations journal with UTC time, scope, reviewer, evidence and
 any access limits. Assign a named reviewer for each relevant role at intake.
-Ongoing workspace and backup ownership remains an [open decision](operating-model-review.md#owner-decisions-and-verification-still-required).
+The platform owner (`@erritum`) is accountable for workspace changes, backups and monitoring. Workload owners verify their applications. See [Workspace handoff](#workspace-handoff).
 
 | Design area | Review lead | Decision and source | What to verify and when |
 | --- | --- | --- | --- |
@@ -66,3 +66,25 @@ objects and integrity using the [restore runbook](state-backup-runbook.md).
 Record the latest drill date and outcome. If listing is denied, record the
 gap and obtain evidence from the authorized restore operator. A marker count
 alone cannot establish coverage or recoverability.
+
+## Workspace handoff
+
+Record the following evidence in the private operations journal for every
+workspace addition, material change or retirement. The platform owner
+(`@erritum`) tracks exceptions until resolved.
+
+- [ ] Platform owner reconciles HCP project, workspace, execution mode,
+  working directory, approved revision, access and plan/apply trust.
+  Verify manual approval and whether a configuration upload is needed.
+- [ ] Compare the workspace inventory with the expected backup roster and
+  platform schedule. Check access separately for privileged workspaces.
+  Record any intentional exclusion, recovery path and next review date.
+  Never broaden backup access automatically.
+- [ ] Verify a fresh successful per-workspace manifest and alert routing.
+  Check daily markers, retest recipients after changes and record the
+  quarterly restore result. Investigate missing coverage even if the job passed.
+- [ ] Workload owner records application health, sign-in, expected access
+  restrictions and rollback readiness after deployment.
+- [ ] Before retirement the workload owner confirms traffic and dependencies
+  have moved. The platform owner verifies final recovery evidence and
+  retention, removes obsolete trust and updates backup and alert inventories.
