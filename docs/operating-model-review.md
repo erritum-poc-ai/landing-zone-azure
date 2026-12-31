@@ -37,7 +37,7 @@ those from authoritative systems before implementation.
 The repo already references CAF and has substantial building blocks: management
 groups, Azure Policy, central monitoring and budget controls, OIDC-separated
 HCP workspaces, a backup design, and a reusable workload baseline module. The
-gap is that these are documented as a “pilot” while the code and onboarding
+gap is that these were documented as a single rollout while the code and onboarding
 model have started to serve multiple workloads.
 
 | CAF design area | Evidence in this repository | Assessment / next decision |
@@ -48,7 +48,7 @@ model have started to serve multiple workloads.
 | Network topology | The repo defines no general hub/spoke or connectivity platform. Individual workload roots make network choices. | Keep centralized networking out of scope until private connectivity, egress control, and app-to-app requirements justify a platform landing zone. Record workload-specific exceptions. |
 | Security | Policies cover location, tags, and storage exposure; security CI runs workflow, IaC/dependency, and secret checks. | Add explicit control ownership, exception expiry, identity review, and evidence criteria. Static checks are not evidence of live policy/RBAC enforcement. |
 | Management | Capacity-isolated platform and workload Log Analytics, budgets, diagnostics, and independent state backup are defined. | Add service ownership and SLO/alert runbooks. Confirm current backup coverage and alert delivery from live evidence; a design or historical restore drill alone is insufficient. |
-| Governance | Policy roots and a seven-tag workload baseline exist. `policy.tf` assigns shared `lz-land-*` policies at `lz-landing-zones`; the older `lz-pilot` assignments remain in code. | Reconcile old and shared policy scopes and effects against live Azure. Policy names and comments still say “pilot” in places, which makes current enforcement hard to understand. |
+| Governance | Policy roots and a seven-tag workload baseline exist. `policy.tf` assigns shared `lz-land-*` policies at `lz-landing-zones`; the older `lz-pilot` assignments remain in code. | Reconcile old and shared policy scopes and effects against live Azure. Verify the scope of each legacy assignment. |
 | Platform automation and DevOps | Workloads use API-driven execution and `auto_apply = false`; two workflows perform offline checks. | Make this the documented single path: app PR → checks → reviewed API plan → human review of exact plan → explicit apply confirmation. Define onboarding automation separately. |
 
 Sources: [CAF landing-zone design areas](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-areas), [resource organization](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org), [governance](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/governance), and [platform automation and DevOps](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/platform-automation-devops).
@@ -90,7 +90,7 @@ sanitization, and no access to private app inventory in this public repo.
 
 ### Naming
 
-“Pilot” remains widespread in current documentation and identifiers, including
+The initial rollout used a common label across identifiers, including
 the HCP project, Entra app display-name prefix, management group, Log Analytics
 workspace, tags, state-backup paths, Terraform addresses, and runbooks. Some are
 historical labels; others may be live names or state keys. A text replacement
@@ -99,8 +99,7 @@ would be unsafe.
 Approved direction: use **Azure platform** for the ongoing platform/HCP project
 concept, with `azure-platform` as the target HCP project name. Use
 **non-production**, **production**, and **platform** for workload and
-management-group scopes. Keep “pilot” only when describing the historical
-bootstrap phase.
+management-group scopes. Use the deployed identifiers when working with existing resources.
 
 Use a staged, reversible approach:
 
@@ -199,7 +198,7 @@ and changes to enforcement remain separate work.
 | --- | --- | --- | --- |
 | P0 | Decide | Owner chooses canonical Azure platform/HCP project naming, confirms the placement rules above, and confirms that HCP remains the only apply runner. | Decisions recorded in an ADR; no live change implied. |
 | P0 | Verify current posture | Read-only inventory of subscriptions and management-group ancestry, effective policy and RBAC, HCP project/workspaces/auto-apply/VCS/path triggers, backup targets, and recent backup/alert results. | Timestamped evidence and coverage/permission limits recorded privately; public report contains no IDs or private names. |
-| P1 | CAF documentation | Replace the README's pilot-first navigation with a CAF-first overview; add a CAF design-area mapping and update stale “proposed”/“pilot” statements where repository code or approved evidence now differs. | Every CAF design area has an owner, current decision, gap, and next review; current-state facts link to source. |
+| P1 | CAF documentation | Replace the README's bootstrap-first navigation with a CAF-first overview; add a CAF design-area mapping and update stale status statements where repository code or approved evidence now differs. | Every CAF design area has an owner, current decision, gap, and next review; current-state facts link to source. |
 | P1 | Subscription/RG model | Apply the accepted placement ADR to new workload requests; verify live scope and exception controls before changing existing placement. | New app requests can be classified consistently; existing resources remain unchanged until exact plans are reviewed. |
 | P1 | HCP/GitHub workflow | Document the end-to-end PR/HCP run/apply lifecycle and standard workspace trigger settings; verify branch protections and required status checks. | No duplicate apply runner; every workspace has path boundaries; auto-apply is false; exact human confirmation remains required. |
 | P2 | Automation simplification | Measure script use and duplication; consolidate shared registry utilities; prototype a public-only issue-to-PR scaffold workflow if it reduces operator steps. | Script inventory has a named owner and disposition; automation makes a reviewed PR only and cannot apply. |

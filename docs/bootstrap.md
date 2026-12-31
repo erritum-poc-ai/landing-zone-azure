@@ -1,29 +1,29 @@
-> Historical procedure. The pilot is retired. Do not replay these steps. See [the retirement notes](../terraform/pilot-smoke/README.md).
+> Historical procedure. The bootstrap test is retired. Do not replay these steps. See [the retirement notes](../terraform/tag-smoke/README.md).
 
-# Azure pilot bootstrap
+# Azure platform bootstrap
 
-**Status:** Proposed. This document and its PR do not authorize a live change.
+Names below are illustrative. Use the original deployment records for historical IDs.
 
 ## Design
 
 Prove short-lived Azure authentication, least-privilege execution, and manual
-apply approval before deploying a landing zone. The pilot uses one existing
+apply approval before deploying a landing zone. The test uses one existing
 non-production subscription and one dedicated, empty resource group,
-`rg-azure-pilot-bootstrap`, in Australia East (`australiaeast`). An authorized
+`rg-azure-platform-bootstrap`, in Australia East (`australiaeast`). An authorized
 operator creates the group separately. HCP Terraform adds and then removes only
 `lz-pilot-smoke-test=hcp-terraform` using the Azure Tags API. The Terraform
 root does not manage the group's lifecycle, other tags, or child resources.
 
 ```mermaid
 flowchart LR
-  GitHub["GitHub: reviewed main commit"] --> HCP["HCP Terraform: azure-pilot / tag-smoke"]
+  GitHub["GitHub: reviewed main commit"] --> HCP["HCP Terraform: azure-platform / tag-smoke"]
   HCP -->|plan OIDC| Plan["Entra plan identity: read only"]
   HCP -->|approved apply OIDC| Apply["Entra apply identity: read and tag write"]
   Plan --> RG["Dedicated Australia East resource group"]
   Apply --> RG
 ```
 
-This is narrower than a full pilot: no subscription moves, management groups,
+This is narrower than a full deployment: no subscription moves, management groups,
 policy assignments, virtual networks, or paid monitoring. A VM or network
 resource would demonstrate a broader deployment but add permissions and cost
 questions that are not needed to test this workflow. The full landing zone can
@@ -39,7 +39,7 @@ Microsoft and Google guidance differ, follow Microsoft.
   single-tenant app registrations and their service principals. An Azure RBAC
   administrator can define and assign scoped roles. Subscription ownership does
   not by itself grant all Entra or billing permissions.
-- The HCP owner can create a separate `azure-pilot` project in the existing
+- The HCP owner can create a separate `azure-platform` project in the existing
   organization and restrict access to the workspace, state, and run logs. Check
   HCP plan/billing and state or log residency requirements independently of the
   Azure location. Do not publish those details in the repository.
@@ -52,8 +52,8 @@ Microsoft and Google guidance differ, follow Microsoft.
 1. Confirm the active subscription and create the dedicated resource group in
    `australiaeast`. Verify the group has no child resources and the reserved tag
    is absent. Do not register providers for this test.
-2. Create the HCP project `azure-pilot` and a dedicated workspace `tag-smoke`.
-   Use remote execution and state, the `terraform/pilot-smoke` working directory,
+2. Create the HCP project `azure-platform` and a dedicated workspace `tag-smoke`.
+   Use remote execution and state, the `terraform/tag-smoke` working directory,
    the reviewed Terraform version, and the protected `main` branch. Limit the
    GitHub connection to the intended repository. Disable automatic speculative
    PR plans for this credentialed workspace and leave **auto-apply off**. Do not
@@ -65,13 +65,13 @@ Microsoft and Google guidance differ, follow Microsoft.
    exact case-sensitive subject for its phase:
 
    ```text
-   organization:<HCP_ORG>:project:azure-pilot:workspace:tag-smoke:run_phase:plan
-   organization:<HCP_ORG>:project:azure-pilot:workspace:tag-smoke:run_phase:apply
+   organization:<HCP_ORG>:project:azure-platform:workspace:tag-smoke:run_phase:plan
+   organization:<HCP_ORG>:project:azure-platform:workspace:tag-smoke:run_phase:apply
    ```
 
    Use the actual project/workspace names in HCP if they differ. Do not create
    client secrets or use an organization-wide subject or shared variable set.
-4. At the pilot resource group only, grant the plan principal read-only access
+4. At the bootstrap resource group only, grant the plan principal read-only access
    (Reader). For the apply principal, use a custom role for
    `Microsoft.Resources/subscriptions/resourceGroups/read`,
    `Microsoft.Resources/tags/read`, and `Microsoft.Resources/tags/write`.
@@ -103,7 +103,7 @@ Microsoft and Google guidance differ, follow Microsoft.
   `Microsoft.Resources/tags/default` endpoint at the expected group and sets only
   `lz-pilot-smoke-test=hcp-terraform`. Azure rejects tag names beginning with
   `microsoft`, `azure`, or `windows`. Verify the plan principal has no write
-  role and the apply principal has no off-scope role for the pilot. Review the
+  role and the apply principal has no off-scope role for the deployment. Review the
   plan and verify the commit before approving the apply separately.
 - Verify in Azure that the expected tag appears and that existing tags did not
   change. Confirm the run phases used the expected identities from available
@@ -115,7 +115,7 @@ Microsoft and Google guidance differ, follow Microsoft.
   do not use `terraform destroy` to remove the tag. If Azure and the plan disagree,
   stop and inspect the live tag before queueing another action.
 - After verification, archive the workspace or retain it with explicit approval.
-  Remove temporary pilot role assignments and federated credentials when no
+  Remove temporary role assignments and federated credentials when no
   longer needed. Delete the resource group only after verifying it is still empty
   and obtaining separate approval. This is not a full landing zone rollout.
 
@@ -126,10 +126,10 @@ provider during initialization. Tests mock Azure and do not need HCP or Azure
 credentials; do not run a real local plan or apply.
 
 ```sh
-terraform -chdir=terraform/pilot-smoke fmt -check -recursive
-terraform -chdir=terraform/pilot-smoke init -backend=false -input=false
-terraform -chdir=terraform/pilot-smoke validate
-terraform -chdir=terraform/pilot-smoke test
+terraform -chdir=terraform/tag-smoke fmt -check -recursive
+terraform -chdir=terraform/tag-smoke init -backend=false -input=false
+terraform -chdir=terraform/tag-smoke validate
+terraform -chdir=terraform/tag-smoke test
 ```
 
 ## References

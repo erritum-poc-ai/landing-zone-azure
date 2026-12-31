@@ -35,7 +35,7 @@ apply. This is not a full audit of historic, deleted, or inaccessible data.
   subscription placement and included role-assignment information. The log
   alone does not establish the exact missing grant or guarantee that granting
   role-assignment write would resolve it. Follow the multi-scope checks in
-  [pilot-subscription-placement.md](pilot-subscription-placement.md), including
+  [subscription-placement.md](subscription-placement.md), including
   inheritance and rollback review. A reviewed operator move and import is the
   documented path; do not give Terraform standing role-administration rights.
 - **Other causes:** A reserved tag prefix was rejected; an initialization used
@@ -152,7 +152,7 @@ review rather than assuming these three scenarios are complete.
    `sharedKeys/action` to either application identity. The checklist neither
    creates nor removes any grants.
 
-For live verification, the existing [pilot operations runbook](pilot-operations-runbook.md)
+For live verification, the existing [platform operations runbook](operations-runbook.md)
 and [state-backup prerequisites](../terraform/state-backup/README.md) remain
 separate from this offline comparison. Integrating trustworthy live preflight
 into onboarding needs a reviewed identity, authorization model and negative

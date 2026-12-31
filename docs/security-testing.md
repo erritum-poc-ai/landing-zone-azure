@@ -50,7 +50,7 @@ comments, and artifacts.
   requires credential rotation; deleting it from Git does not revoke it.
   No finding or dependency update authorizes an automatic merge or apply.
 
-## Plan and runtime testing (future pilot gates)
+## Plan and runtime testing (future rollout gates)
 
 1. **Plan checks:** Add policy checks in HCP Terraform or another approved
    private environment. Review scope, privilege changes, public exposure, and

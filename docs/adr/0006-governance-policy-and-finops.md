@@ -10,7 +10,7 @@ Phase 1 established four `Deny` policies on `lz-pilot` (`lz-audit-location`,
 mandatory tags (`owner`, `environment`, `cost-centre`, `data-classification`),
 and subscription-level monthly budget alerts in `management` and `state-backup`.
 
-Moving beyond a single pilot subscription to onboard multiple repositories
+Moving beyond a single initial subscription to onboard multiple repositories
 (see [#34](https://github.com/erritum-poc-ai/landing-zone-azure/issues/34) and
 proposed [ADR-0005](0005-self-service-workload-onboarding.md)) exposes four
 gaps:
@@ -62,14 +62,14 @@ hierarchy before onboarding dedicated subscriptions:
 - **`lz-landing-zones` (all workload subscriptions):** Baseline `Deny` policies
   for allowed regions, required tags, and private-by-default Storage Accounts.
 - **Child groups under `lz-landing-zones`:** Keep `lz-pilot` for the existing
-  pilot; add `lz-nonprod` (if a shared non-prod subscription is approved) and
+  subscription; add `lz-nonprod` (if a shared non-prod subscription is approved) and
   `lz-prod` (dedicated production subscriptions) for environment-specific
   guardrails such as SKU limits or stricter retention.
 - **`lz-platform`:** Platform subscriptions (such as `state-backup`) receive
   platform-reviewed policies rather than workload-specific restrictions.
 
 Before moving any assignment up to `lz-landing-zones`, complete the read-only
-preflight from [pilot-subscription-placement.md](../pilot-subscription-placement.md)
+preflight from [subscription-placement.md](../subscription-placement.md)
 and roll out any new scope in `Audit` / `DoNotEnforce` first.
 
 ### 3. Narrow, explicit exceptions for `global` and non-`australiaeast` services
@@ -131,7 +131,7 @@ monitoring with preventive cost design:
 5. **Monthly review & offboarding hygiene:**
    - Review actual vs. forecasted spend, untagged resources, and active policy
      exemptions monthly.
-   - During offboarding ([pilot-operations-runbook.md](../pilot-operations-runbook.md)),
+   - During offboarding ([operations-runbook.md](../operations-runbook.md)),
      remove unused resources, disks, snapshots, and idle reservations after
      retention/immutability checks.
 
@@ -139,7 +139,7 @@ monitoring with preventive cost design:
 
 | Decision area | Alternative | Why not selected as default |
 | --- | --- | --- |
-| Tags | Keep 4 pilot tags | Cannot join live Azure resources to `registry/repos.yaml` by `repo` or isolate IaC vs. manual resources (`managed-by`). |
+| Tags | Keep 4 baseline tags | Cannot join live Azure resources to `registry/repos.yaml` by `repo` or isolate IaC vs. manual resources (`managed-by`). |
 | Tag inheritance | Policy `modify` effect | Requires a standing managed identity with write permissions across resource groups; explicit Terraform tags keep RBAC narrower. |
 | Location exceptions | Allow multiple regions broadly | Weakens Australian data-residency guardrails unnecessarily. |
 | Budgets | Subscription-level only | Masks per-app cost spikes inside a shared non-production subscription. |

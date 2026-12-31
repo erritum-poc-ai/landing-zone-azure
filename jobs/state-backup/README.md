@@ -4,9 +4,9 @@ A daily Azure Function app with isolated platform and workload timers that
 copies HCP Terraform state into the backup storage account. The design is in
 [docs/state-backup-design.md](../../docs/state-backup-design.md).
 
-The job was deployed as part of the pilot. Deployment history is not evidence
+The job was deployed as part of the deployment. Deployment history is not evidence
 of a recent successful run: check the current success record and alert health
-using the [operations runbook](../../docs/pilot-operations-runbook.md).
+using the [operations runbook](../../docs/operations-runbook.md).
 
 ## What one scheduled cycle does
 
@@ -54,7 +54,7 @@ deletes them.
 | `EXPECTED_WORKSPACES` | JSON project-to-workspace inventory used for missing-workspace detection |
 | `PLATFORM_WORKSPACES` | JSON project-to-workspace map assigned to the earlier platform invocation |
 | `EXPORT_SUBSCRIPTION_IDS` | Comma-separated subscriptions whose roles are exported |
-| `EXPORT_APP_NAME_PREFIX` | Name prefix of the pilot's app registrations |
+| `EXPORT_APP_NAME_PREFIX` | Name prefix of the deployment's app registrations |
 
 `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` are supplied by Azure. No app setting
 holds a secret.

@@ -72,7 +72,7 @@ jobs:
           VIRTUAL_ENV: ${{ runner.temp }}/trivy-python
           TF_VAR_tenant_id: '00000000-0000-0000-0000-000000000001'
           TF_VAR_subscription_id: '00000000-0000-0000-0000-000000000002'
-          TF_VAR_owner_tag: platform-pilot
+          TF_VAR_owner_tag: platform-team
           TF_VAR_budget_start_date: '2026-12-01'
           TF_VAR_budget_alert_emails: '["alerts@example.com"]'
           TF_VAR_tag_operation: Merge
@@ -84,16 +84,16 @@ jobs:
           TF_VAR_repo: example-app
           TF_VAR_workspace_bindings: >-
             {
-            "azure-pilot/governance": {"id": "ws-test0", "lineage": "example"},
-            "azure-pilot/management": {"id": "ws-test1", "lineage": "example"},
-            "azure-pilot/state-backup": {"id": "ws-test2", "lineage": "example"},
-            "azure-pilot/workload-smoke": {"id": "ws-test3", "lineage": "example"},
-            "azure-pilot/tag-smoke": {"id": "ws-test4", "lineage": "example"},
-            "azure-pilot/cloudflare-apps": {"id": "ws-test5", "lineage": "example"},
-            "azure-pilot/pucca-avatar-studio": {"id": "ws-test6", "lineage": "example"},
-            "azure-pilot/stock-compare-dev": {"id": "ws-test7", "lineage": "example"},
-            "azure-pilot/abs-explorer-staging": {"id": "ws-test8", "lineage": "example"},
-            "azure-pilot/abs-explorer-prod": {"id": "ws-test9", "lineage": "example"}
+            "azure-platform/governance": {"id": "ws-test0", "lineage": "example"},
+            "azure-platform/management": {"id": "ws-test1", "lineage": "example"},
+            "azure-platform/state-backup": {"id": "ws-test2", "lineage": "example"},
+            "azure-platform/workload-smoke": {"id": "ws-test3", "lineage": "example"},
+            "azure-platform/tag-smoke": {"id": "ws-test4", "lineage": "example"},
+            "azure-platform/cloudflare-apps": {"id": "ws-test5", "lineage": "example"},
+            "azure-platform/pucca-avatar-studio": {"id": "ws-test6", "lineage": "example"},
+            "azure-platform/stock-compare-dev": {"id": "ws-test7", "lineage": "example"},
+            "azure-platform/abs-explorer-staging": {"id": "ws-test8", "lineage": "example"},
+            "azure-platform/abs-explorer-prod": {"id": "ws-test9", "lineage": "example"}
             }
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

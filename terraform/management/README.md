@@ -1,10 +1,10 @@
-# Pilot management: isolated observability and budget alerts
+# Platform management: isolated observability and budget alerts
 
 This root implements the Phase 1 `management` layer defined in the
-[pilot design](../../docs/pilot-foundation-design.md):
+[foundation design](../../docs/foundation-design.md):
 
 - Resource group `rg-lz-pilot-management-aue` in `australiaeast` with required
-  pilot tags (`owner`, `environment`, `cost-centre`, `data-classification`).
+  baseline tags (`owner`, `environment`, `cost-centre`, `data-classification`).
 - Workload Log Analytics workspace `log-lz-pilot-aue` (`PerGB2018`, 90-day
   retention, 0.5 GB daily safety cap) for existing platform-controlled smoke
   and baseline diagnostics, the platform-owned Stock Compare route, and other
@@ -53,11 +53,11 @@ This root implements the Phase 1 `management` layer defined in the
 
 ## Prerequisites for a live plan
 
-- Register `Microsoft.OperationalInsights` and `Microsoft.Insights` on the pilot
+- Register `Microsoft.OperationalInsights` and `Microsoft.Insights` on the initial
   subscription (`Microsoft.Consumption` and `Microsoft.Resources` are already
   registered).
 - Create dedicated Entra OIDC plan and apply identities for
-  `azure-pilot/management` with least-privilege RBAC (for the new daily-cap
+  `azure-platform/management` with least-privilege RBAC (for the new daily-cap
   alerts, the apply identity needs `Microsoft.Insights/actionGroups/write` and
   `Microsoft.Insights/scheduledQueryRules/write` on `rg-lz-pilot-management-aue`,
   and after apply assign each alert rule's system-assigned identity `Log Analytics

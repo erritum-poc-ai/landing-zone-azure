@@ -15,8 +15,8 @@ run "isolate_administration" {
   command   = apply
   variables {
     enable_platform_admin_workspaces = true
-    projects                         = { pilot = {} }
-    workspaces                       = { app = { project_key = "pilot" } }
+    projects                         = { azure-platform = {} }
+    workspaces                       = { app = { project_key = "azure-platform" } }
   }
   assert {
     condition = (
@@ -40,7 +40,7 @@ run "isolate_administration" {
         s.workspace_id == tfe_workspace.platform[key].id && s.execution_mode == "remote" &&
         !s.global_remote_state && !s.project_remote_state && length(s.remote_state_consumer_ids) == 0
       ]) &&
-      length(tfe_workspace.managed) == 1 && tfe_workspace.managed["app"].project_id == tfe_project.managed["pilot"].id &&
+      length(tfe_workspace.managed) == 1 && tfe_workspace.managed["app"].project_id == tfe_project.managed["azure-platform"].id &&
       length(tfe_team_project_access.managed) == 0 && length(tfe_variable.non_sensitive) == 0 &&
       length(tfe_team_access.platform_writer) == 0
     )
@@ -52,8 +52,8 @@ run "reject_duplicate_workspace" {
   command = plan
   variables {
     enable_platform_admin_workspaces = true
-    projects                         = { pilot = {} }
-    workspaces                       = { github-admin = { project_key = "pilot" } }
+    projects                         = { azure-platform = {} }
+    workspaces                       = { github-admin = { project_key = "azure-platform" } }
   }
   expect_failures = [var.enable_platform_admin_workspaces]
 }
@@ -81,8 +81,8 @@ run "grant_existing_team_only_two_workspace_writes" {
   variables {
     enable_platform_admin_workspaces = true
     platform_writer_team_id          = "team-ExampleWriter123"
-    projects                         = { pilot = {} }
-    workspaces                       = { app = { project_key = "pilot" } }
+    projects                         = { azure-platform = {} }
+    workspaces                       = { app = { project_key = "azure-platform" } }
   }
   assert {
     condition = (

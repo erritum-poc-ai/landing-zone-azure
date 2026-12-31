@@ -1,6 +1,6 @@
 mock_provider "azapi" {}
 
-run "retired_pilot_requires_no_credentials" {
+run "retired_bootstrap_requires_no_credentials" {
   command = plan
 
   assert {

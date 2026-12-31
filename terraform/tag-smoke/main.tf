@@ -20,6 +20,6 @@ removed {
 }
 
 output "operation_retired" {
-  description = "The one-time pilot operation has no live Azure actions."
+  description = "The one-time bootstrap operation has no live Azure actions."
   value       = true
 }

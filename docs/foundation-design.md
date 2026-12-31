@@ -1,4 +1,4 @@
-# Azure landing zone pilot foundation design
+# Azure landing zone foundation design
 
 **Status:** Proposed. This document and its PR do not authorize provisioning,
 subscription moves, resource provider registrations, role assignments, or a
@@ -6,12 +6,12 @@ Terraform apply.
 
 ## Context
 
-The [pilot bootstrap smoke test](pilot-bootstrap.md) proved the core execution
+The [bootstrap smoke test](bootstrap.md) proved the core execution
 boundary: HCP Terraform running against a dedicated Australia East resource
 group using separate Entra OIDC plan and apply identities, manual apply
 approval (`auto-apply` disabled), and reviewed cleanup.
 
-This document defines **Phase 1 (Pilot Foundation)**: establishing the
+This document defines **Phase 1 (Platform Foundation)**: establishing the
 management group hierarchy, baseline Azure Policy guardrails, central Activity
 Log monitoring, budget alerting, and a private-only test workload in the
 existing single non-production subscription before expanding to multiple
@@ -25,9 +25,9 @@ Framework (CAF) guidance.
 ### Goals
 
 - Establish a lightweight CAF intermediate management group hierarchy below the
-  Tenant Root Group and place the approved pilot subscription under the pilot
-  child group.
-- Enforce baseline Azure Policy guardrails at the pilot management group scope
+  Tenant Root Group and place the approved initial subscription under the
+  `lz-pilot` child group.
+- Enforce baseline Azure Policy guardrails at the initial management group scope
   (never at Tenant Root Group), starting in Audit / `DoNotEnforce` mode and
   moving to Deny only after compliance verification.
 - Route subscription Activity Logs to a protected platform Log Analytics
@@ -41,7 +41,7 @@ Framework (CAF) guidance.
 
 ### Non-goals
 
-- Automating subscription vending. Phase 1 uses one pilot subscription; the
+- Automating subscription vending. Phase 1 uses one initial subscription; the
   later [state backup](state-backup-design.md) uses a second, manually created
   subscription.
 - Deploying Hub-Spoke or Virtual WAN networking, Azure Firewall, VPN/ExpressRoute
@@ -57,25 +57,25 @@ Framework (CAF) guidance.
 
 ```mermaid
 flowchart TB
-  Root["Tenant Root Group (no pilot policies)"] --> LZRoot["lz-root (Intermediate Root)"]
+  Root["Tenant Root Group (no baseline policies)"] --> LZRoot["lz-root (Intermediate Root)"]
   LZRoot --> Platform["lz-platform (Reserved for future Platform subscriptions)"]
   LZRoot --> LZs["lz-landing-zones"]
-  LZs --> Pilot["lz-pilot (Pilot Policy Scope)"]
-  Pilot --> Sub["Approved Non-Production Pilot Subscription"]
+  LZs --> Initial["lz-pilot (Initial Policy Scope)"]
+  Initial --> Sub["Approved Non-Production Subscription"]
   Sub --> RGMon["rg-lz-pilot-management-aue (Log Analytics)"]
   Sub --> RGWkld["rg-lz-pilot-workload-smoke-aue (Private Storage Account)"]
 ```
 
 ### HCP Terraform workspace separation
 
-Each layer uses its own HCP Terraform workspace in the `azure-pilot` project,
+Each layer uses its own HCP Terraform workspace in the platform project,
 its own remote state, and its own pair of Entra OIDC plan/apply service
 principals (see [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)).
 
 | Workspace | Working directory | Manages | Scope |
 | --- | --- | --- | --- |
-| `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, `lz-pilot`), pilot subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & `lz-pilot` |
-| `management` | `terraform/management` | Independently capped platform and workload Log Analytics workspaces (`australiaeast`, 90-day retention), platform-owned subscription and Stock Compare diagnostic settings, and monthly budget alert | Pilot subscription, `rg-lz-pilot-management-aue`, and approved diagnostic sources |
+| `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, `lz-pilot`), initial subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & `lz-pilot` |
+| `management` | `terraform/management` | Independently capped platform and workload Log Analytics workspaces (`australiaeast`, 90-day retention), platform-owned subscription and Stock Compare diagnostic settings, and monthly budget alert | Initial subscription, `rg-lz-pilot-management-aue`, and approved diagnostic sources |
 | `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to workload Log Analytics | `rg-lz-pilot-workload-smoke-aue` only |
 
 Workspaces do not share Terraform state. Only non-secret resource IDs needed
@@ -117,7 +117,7 @@ flowchart LR
 
 - **Separate plan and apply identities per workspace:** Every workspace uses
   distinct Entra applications with federated credentials bound to exact
-  `organization:<ORG>:project:azure-pilot:workspace:<WS>:run_phase:plan` and
+  `organization:<ORG>:project:<PROJECT>:workspace:<WS>:run_phase:plan` and
   `…:run_phase:apply` subjects. No client secrets are created.
 - **Least privilege:**
   - Plan identities receive read-only roles (`Reader` / `Management Group Reader`
@@ -129,7 +129,7 @@ flowchart LR
   - Do not grant subscription-wide `Owner` or `User Access Administrator` to
     routine Terraform workspaces.
 - **One-time bootstrap prerequisites (operator-performed after separate approval):**
-  1. Verify required Azure resource providers are registered in the pilot
+  1. Verify required Azure resource providers are registered in the initial
      subscription (`Microsoft.Management`, `Microsoft.Authorization`,
      `Microsoft.PolicyInsights`, `Microsoft.Insights`,
      `Microsoft.OperationalInsights`, `Microsoft.Consumption`,
@@ -144,8 +144,8 @@ flowchart LR
 
 ## Governance and policy rollout
 
-Complete the [subscription placement preflight, move, and import](pilot-subscription-placement.md)
-before rolling out pilot policy.
+Complete the [subscription placement preflight, move, and import](subscription-placement.md)
+before rolling out baseline policy.
 
 Policies are assigned at the `lz-pilot` management group scope (never Tenant
 Root Group) in two gated stages (see
@@ -185,14 +185,14 @@ Root Group) in two gated stages (see
   Administrative, Security, ServiceHealth, Alert, Policy, and Autoscale events
   to the protected platform workspace. Azure Activity Log ingestion into Log
   Analytics is free of ingestion charges.
-- **Budget alerts:** Configure an Azure Consumption budget at the pilot
+- **Budget alerts:** Configure an Azure Consumption budget at the initial
   subscription scope with forecasted and actual threshold notifications (for
   example, 50%, 80%, 100%). Budget alerts notify owners; they do not stop
   spending.
-- **Target cost:** Near **$0–$5/month** at pilot scale. Paid Defender for Cloud
+- **Target cost:** Near **$0–$5/month** at initial scale. Paid Defender for Cloud
   plans, Azure Firewall, VPN/ExpressRoute, and VMs remain off.
 
-## Pilot workload verification (`workload-smoke`)
+## Initial workload verification (`workload-smoke`)
 
 After `governance` (in Deny mode) and `management` are verified:
 
@@ -219,7 +219,7 @@ After `governance` (in Deny mode) and `management` are verified:
   approved subscription avoids billing-agreement blockers and speeds up
   end-to-end validation while keeping the CAF management group structure ready
   for a dedicated Management subscription later (see
-  [ADR-0002](adr/0002-management-group-and-single-subscription-pilot.md)).
+  [ADR-0002](adr/0002-management-group-and-single-subscription.md)).
 - **Direct AzAPI/AzureRM vs. AVM modules:** Prefer Azure Verified Modules (AVM)
   where stable, pinned versions fit the minimal scope without pulling in
   unneeded paid resources or overly broad provider permissions; use direct
@@ -233,13 +233,13 @@ directly in HCP Terraform (never committed to this repository):
 
 1. Monthly budget alert amount and currency (for example, AUD 20).
 2. Alert recipient email address(es) for budget notifications.
-3. Confirmation of whether to retain or retire `rg-azure-pilot-bootstrap` and
+3. Confirmation of whether to retain or retire the bootstrap resource group and
    the `tag-smoke` workspace once Phase 1 is active.
 
 ## References
 
 - [ADR-0001: HCP Terraform remote execution and Entra OIDC](adr/0001-hcp-terraform-and-oidc-execution.md)
-- [ADR-0002: Management group hierarchy and single-subscription pilot](adr/0002-management-group-and-single-subscription-pilot.md)
+- [ADR-0002: Management group hierarchy and single-subscription rollout](adr/0002-management-group-and-single-subscription.md)
 - [ADR-0003: Azure Policy audit-first rollout](adr/0003-policy-audit-then-deny-rollout.md)
 - [ADR-0004: GitHub and HCP Terraform run visibility](adr/0004-github-hcp-run-visibility.md)
 - [Microsoft Cloud Adoption Framework: Azure landing zone](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/)

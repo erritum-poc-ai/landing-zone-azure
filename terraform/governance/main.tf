@@ -22,7 +22,7 @@ variable "tenant_id" {
 }
 
 variable "subscription_id" {
-  description = "Approved pilot subscription UUID for provider configuration and placement under lz-pilot."
+  description = "Approved initial subscription UUID for provider configuration and placement under lz-pilot."
   type        = string
   sensitive   = true
   nullable    = false
@@ -46,7 +46,7 @@ variable "backup_subscription_id" {
 
   validation {
     condition     = var.backup_subscription_id == null || lower(var.backup_subscription_id) != lower(var.subscription_id)
-    error_message = "backup_subscription_id must be separate from the pilot subscription_id."
+    error_message = "backup_subscription_id must be separate from the initial subscription_id."
   }
 }
 
@@ -63,7 +63,7 @@ variable "prod_subscription_id" {
 
   validation {
     condition     = var.prod_subscription_id == null || lower(var.prod_subscription_id) != lower(var.subscription_id)
-    error_message = "prod_subscription_id must be separate from the pilot subscription_id."
+    error_message = "prod_subscription_id must be separate from the initial subscription_id."
   }
 
   validation {
@@ -129,7 +129,7 @@ resource "azapi_resource" "pilot" {
   parent_id = "/"
   body = {
     properties = {
-      displayName = "Pilot"
+      displayName = "Initial non-production"
       details     = { parent = { id = azapi_resource.branch["lz-landing-zones"].id } }
     }
   }

@@ -6,18 +6,21 @@ artifact only: it contains no IDs, tokens, or private repository secrets, and
 must not be used to apply changes without a fresh import-only plan review and
 explicit owner confirmation.
 
+The examples use the target project key `azure-platform`. For imports, use the
+actual project name and working directories from HCP throughout.
+
 Required post-adoption inventory, derived from the current live workspaces (all
 Terraform `1.17.3`, `execution_mode = remote`, `auto_apply = false`,
 `queue_all_runs = false`):
 
 | Workspace | Working directory | VCS | Notes mapped into `hcp-admin` inputs |
 | --- | --- | --- | --- |
-| `governance` | `terraform/governance` | `landing-zone-azure` (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
-| `management` | `terraform/management` | `landing-zone-azure` (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
-| `state-backup` | `terraform/state-backup` | `landing-zone-azure` (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
-| `workload-smoke` | `terraform/workload-smoke` | `landing-zone-azure` (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
-| `tag-smoke` | `terraform/pilot-smoke` | (none) | `project_key = azure-pilot`, no `vcs_repo` |
-| `cloudflare-apps` | `terraform/cloudflare-apps` | Private repo (`main`) | `project_key = azure-pilot`, `speculative_enabled = false` |
+| `governance` | `terraform/governance` | `landing-zone-azure` (`main`) | `project_key = azure-platform`, `speculative_enabled = false` |
+| `management` | `terraform/management` | `landing-zone-azure` (`main`) | `project_key = azure-platform`, `speculative_enabled = false` |
+| `state-backup` | `terraform/state-backup` | `landing-zone-azure` (`main`) | `project_key = azure-platform`, `speculative_enabled = false` |
+| `workload-smoke` | `terraform/workload-smoke` | `landing-zone-azure` (`main`) | `project_key = azure-platform`, `speculative_enabled = false` |
+| `tag-smoke` | `terraform/tag-smoke` | (none) | `project_key = azure-platform`, no `vcs_repo` |
+| `cloudflare-apps` | `terraform/cloudflare-apps` | Private repo (`main`) | `project_key = azure-platform`, `speculative_enabled = false` |
 | `pucca-avatar-studio` | `infra/dev` | API only | Platform approval of immutable configuration before plan |
 | `stock-compare-dev` | `infra/dev` | API only | Platform approval of immutable configuration before plan |
 | `abs-explorer-staging` | `infra/staging` | API only | Platform approval of immutable configuration before plan |
@@ -32,7 +35,7 @@ Set these as sensitive HCP workspace variables in the `hcp-admin` workspace
 ```hcl
 # projects (terraform, HCL)
 {
-  azure-pilot = { description = "Azure landing-zone pilot" }
+  azure-platform = { description = "Azure landing zone" }
 }
 
 # github_app_installation_id (terraform, sensitive, non-HCL)
@@ -41,49 +44,49 @@ Set these as sensitive HCP workspace variables in the `hcp-admin` workspace
 # workspaces (terraform, HCL) — replace owner/repo with the approved values
 {
   governance = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "terraform/governance"
     vcs_repo = { identifier = "erritum-poc-ai/landing-zone-azure", branch = "main" }
   }
   management = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "terraform/management"
     vcs_repo = { identifier = "erritum-poc-ai/landing-zone-azure", branch = "main" }
   }
   state-backup = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "terraform/state-backup"
     vcs_repo = { identifier = "erritum-poc-ai/landing-zone-azure", branch = "main" }
   }
   workload-smoke = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "terraform/workload-smoke"
     vcs_repo = { identifier = "erritum-poc-ai/landing-zone-azure", branch = "main" }
   }
   tag-smoke = {
-    project_key       = "azure-pilot"
-    working_directory = "terraform/pilot-smoke"
+    project_key       = "azure-platform"
+    working_directory = "terraform/tag-smoke"
   }
   cloudflare-apps = {
-    project_key           = "azure-pilot"
+    project_key           = "azure-platform"
     working_directory     = "terraform/cloudflare-apps"
     speculative_enabled   = false
     vcs_repo = { identifier = "erritum-poc-ai/<private-repo>", branch = "main" }
   }
   pucca-avatar-studio = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "infra/dev"
   }
   stock-compare-dev = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "infra/dev"
   }
   abs-explorer-staging = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "infra/staging"
   }
   abs-explorer-prod = {
-    project_key       = "azure-pilot"
+    project_key       = "azure-platform"
     working_directory = "infra/prod"
   }
 }

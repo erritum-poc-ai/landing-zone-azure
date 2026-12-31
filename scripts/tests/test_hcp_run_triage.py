@@ -111,19 +111,19 @@ class RunTriageTest(unittest.TestCase):
         class PagedHcp:
             def pages(self, path):
                 if '/projects?' in path:
-                    yield {'id': 'prj-abc123', 'attributes': {'name': 'pilot'}}
+                    yield {'id': 'prj-abc123', 'attributes': {'name': 'azure-platform'}}
                 elif 'filter%5Bproject%5D%5Bid%5D=prj-abc123' in path:
                     yield {'id': 'ws-2', 'attributes': {'name': 'beta'}}
                     yield {'id': 'ws-1', 'attributes': {'name': 'alpha'}}
-        self.assertEqual(triage.discover_project_workspaces(PagedHcp(), 'org', 'pilot'), ['alpha', 'beta'])
+        self.assertEqual(triage.discover_project_workspaces(PagedHcp(), 'org', 'azure-platform'), ['alpha', 'beta'])
 
     def test_discover_project_workspaces_fails_when_missing_or_empty(self):
         class EmptyHcp:
             def pages(self, path):
                 if '/projects?' in path:
-                    yield {'id': 'prj-abc123', 'attributes': {'name': 'pilot'}}
+                    yield {'id': 'prj-abc123', 'attributes': {'name': 'azure-platform'}}
                 return
         with self.assertRaises(triage.Unknown):
             triage.discover_project_workspaces(EmptyHcp(), 'org', 'missing')
         with self.assertRaises(triage.Unknown):
-            triage.discover_project_workspaces(EmptyHcp(), 'org', 'pilot')
+            triage.discover_project_workspaces(EmptyHcp(), 'org', 'azure-platform')

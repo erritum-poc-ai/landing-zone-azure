@@ -22,7 +22,7 @@ variable "tenant_id" {
 }
 
 variable "subscription_id" {
-  description = "Dedicated backup subscription UUID, separate from the pilot subscription. Set only in HCP Terraform."
+  description = "Dedicated backup subscription UUID, separate from the initial subscription. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false
@@ -42,7 +42,7 @@ variable "subscription_id" {
 }
 
 variable "location" {
-  description = "Pilot Azure region."
+  description = "Azure deployment region."
   type        = string
   default     = "australiaeast"
   nullable    = false
@@ -75,7 +75,7 @@ variable "environment_tag" {
 variable "cost_centre_tag" {
   description = "Value for the required cost-centre tag."
   type        = string
-  default     = "azure-pilot"
+  default     = "azure-platform"
   nullable    = false
 }
 
@@ -120,7 +120,7 @@ variable "storage_account_name" {
 }
 
 variable "storage_sku_name" {
-  description = "Storage redundancy SKU. Defaults to Standard_LRS for low pilot cost; use Standard_ZRS for zone-redundant backups."
+  description = "Storage redundancy SKU. Defaults to Standard_LRS for low cost; use Standard_ZRS for zone-redundant backups."
   type        = string
   default     = "Standard_LRS"
   nullable    = false
@@ -156,7 +156,7 @@ variable "immutability_period_days" {
 }
 
 variable "log_analytics_workspace_id" {
-  description = "Resource ID of the protected pilot platform Log Analytics workspace. Set only in HCP Terraform."
+  description = "Resource ID of the protected platform Log Analytics workspace. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false

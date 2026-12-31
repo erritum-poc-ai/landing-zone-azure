@@ -74,7 +74,7 @@ mock_provider "azapi" {
 variables {
   tenant_id           = "00000000-0000-0000-0000-000000000001"
   subscription_id     = "00000000-0000-0000-0000-000000000002"
-  owner_tag           = "platform-pilot"
+  owner_tag           = "platform-team"
   budget_amount       = 20
   budget_start_date   = "2026-12-01"
   budget_alert_emails = ["alerts@example.com"]
@@ -112,7 +112,7 @@ run "build_management_baseline" {
       azapi_resource.management_rg.name == "rg-lz-pilot-management-aue" &&
       azapi_resource.management_rg.location == "australiaeast" &&
       azapi_resource.management_rg.tags["environment"] == "pilot" &&
-      azapi_resource.management_rg.tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.management_rg.tags["cost-centre"] == "azure-platform" &&
       azapi_resource.management_rg.tags["data-classification"] == "internal" &&
       azapi_resource.management_rg.tags["org"] == "erritum-poc-ai" &&
       azapi_resource.management_rg.tags["repo"] == "landing-zone-azure" &&

@@ -86,13 +86,13 @@ resource "azapi_resource" "missing_backup_alert" {
   }
 }
 
-# The pilot's operator already provisioned the platform rule and granted its
+# The operator already provisioned the platform rule and granted its
 # managed identity access. Adopt the resource without replacing that identity.
 variable "adopt_platform_backup_alert" {
   type        = bool
   default     = false
   nullable    = false
-  description = "Import the operator-created platform rule in the existing pilot only."
+  description = "Import the operator-created platform rule in the existing deployment only."
 }
 
 import {
