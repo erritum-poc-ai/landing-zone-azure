@@ -570,3 +570,39 @@ run "vault_mirror_is_audit_only" {
     error_message = "Copy only AuditEvent to isolated audit logs while preserving the original destination."
   }
 }
+
+run "labels_disabled" {
+  command = plan
+  assert {
+    condition     = length(azapi_resource_action.merge_platform_labels) == 0
+    error_message = "No implicit tag requests."
+  }
+}
+
+run "labels_reject_missing_owner" {
+  command = plan
+  variables {
+    stage_parallel_monitoring    = true
+    stock_compare_dev_vault_name = "kv-example-dev"
+    stage_platform_labels        = true
+  }
+  expect_failures = [var.stage_platform_labels]
+}
+
+run "labels_merge_two_tags_only" {
+  command = plan
+  variables {
+    stage_parallel_monitoring    = true
+    stock_compare_dev_vault_name = "kv-example-dev"
+    stage_platform_labels        = true
+    next_owner_tag               = "example-team"
+  }
+  assert {
+    condition = length(azapi_resource_action.merge_platform_labels) == 16 && alltrue([
+      for item in azapi_resource_action.merge_platform_labels :
+      item.when == "apply" && item.method == "PATCH" && item.type == "Microsoft.Resources/tags@2021-04-01" &&
+      jsonencode(item.body) == jsonencode({ operation = "Merge", properties = { tags = { environment = "prod", owner = "example-team" } } })
+    ])
+    error_message = "Only environment and owner merges are allowed."
+  }
+}
