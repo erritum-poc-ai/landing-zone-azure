@@ -373,11 +373,20 @@ resource "azapi_resource" "activity_log_diagnostics" {
   }
 }
 
-resource "azapi_resource" "monthly_budget" {
-  type      = "Microsoft.Consumption/budgets@2023-11-01"
-  name      = var.monthly_budget_name
-  parent_id = local.subscription_scope
-  body = {
+variable "retire_original_monthly_budget" {
+  type        = bool
+  nullable    = false
+  default     = false
+  description = "Remove only the original subscription budget after the replacement has been verified."
+
+  validation {
+    condition     = !var.retire_original_monthly_budget || var.parallel_monthly_budget != null
+    error_message = "Keep a replacement subscription budget when retiring the original."
+  }
+}
+
+locals {
+  subscription_budget_body = {
     properties = {
       category  = "Cost"
       amount    = var.budget_amount
@@ -419,7 +428,19 @@ resource "azapi_resource" "monthly_budget" {
   }
 }
 
-# Keep the original address and all existing notification consumers intact.
+moved {
+  from = azapi_resource.monthly_budget
+  to   = azapi_resource.monthly_budget[0]
+}
+
+resource "azapi_resource" "monthly_budget" {
+  type      = "Microsoft.Consumption/budgets@2023-11-01"
+  name      = var.monthly_budget_name
+  parent_id = local.subscription_scope
+  count     = var.retire_original_monthly_budget ? 0 : 1
+  body      = local.subscription_budget_body
+}
+
 resource "azapi_resource" "parallel_monthly_budget" {
   count = var.parallel_monthly_budget == null ? 0 : 1
 
@@ -427,7 +448,7 @@ resource "azapi_resource" "parallel_monthly_budget" {
   name      = var.parallel_monthly_budget.name
   parent_id = local.subscription_scope
   body = {
-    properties = merge(azapi_resource.monthly_budget.body.properties, {
+    properties = merge(local.subscription_budget_body.properties, {
       timePeriod = {
         startDate = "${var.parallel_monthly_budget.start_date}T00:00:00Z"
       }
@@ -457,7 +478,7 @@ resource "azapi_resource" "workload_budget" {
       timePeriod = {
         startDate = "${var.budget_start_date}T00:00:00Z"
       }
-      notifications = azapi_resource.monthly_budget.body.properties.notifications
+      notifications = local.subscription_budget_body.properties.notifications
     }
   }
 }

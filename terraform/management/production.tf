@@ -51,7 +51,7 @@ resource "azapi_resource" "production_budget" {
       timePeriod = {
         startDate = "${var.production_monitoring.start_date}T00:00:00Z"
       }
-      notifications = azapi_resource.monthly_budget.body.properties.notifications
+      notifications = local.subscription_budget_body.properties.notifications
     }
   }
 
