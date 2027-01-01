@@ -123,6 +123,22 @@ run "sandbox_groups_are_empty_siblings" {
   }
 }
 
+run "preserve_deployed_display_names" {
+  command = plan
+
+  assert {
+    condition = (
+      azapi_resource.pilot.body.properties.displayName == "Pilot" &&
+      alltrue([
+        for key, definition in merge(azapi_resource.pilot_audit_definition, azapi_resource.pilot_extended_audit_definition) :
+        startswith(definition.body.properties.displayName, "Pilot: ") &&
+        merge(azapi_resource.pilot_audit_assignment, azapi_resource.pilot_extended_audit_assignment)[key].body.properties.displayName == definition.body.properties.displayName
+      ])
+    )
+    error_message = "Preserve the deployed management group label and matching policy labels during naming changes."
+  }
+}
+
 run "pilot_policy_enforces_all_verified_rules" {
   command = plan
 

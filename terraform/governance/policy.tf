@@ -5,7 +5,7 @@ locals {
 
   pilot_audit_policies = {
     "lz-audit-location" = {
-      display_name     = "Initial non-production: deny locations outside Australia East except approved global and East Asia resources"
+      display_name     = "${local.initial_group_display_name}: deny locations outside Australia East except approved global and East Asia resources"
       mode             = "All"
       effect           = "deny"
       enforcement_mode = "Default"
@@ -33,7 +33,7 @@ locals {
       }
     }
     "lz-audit-resource-tags" = {
-      display_name     = "Initial non-production: deny missing or empty resource tags"
+      display_name     = "${local.initial_group_display_name}: deny missing or empty resource tags"
       mode             = "Indexed"
       effect           = "deny"
       enforcement_mode = "Default"
@@ -45,7 +45,7 @@ locals {
       }
     }
     "lz-audit-rg-tags" = {
-      display_name     = "Initial non-production: deny missing or empty resource group tags"
+      display_name     = "${local.initial_group_display_name}: deny missing or empty resource group tags"
       mode             = "All"
       effect           = "deny"
       enforcement_mode = "Default"
@@ -57,7 +57,7 @@ locals {
       }
     }
     "lz-audit-storage-public" = {
-      display_name     = "Initial non-production: deny storage accounts without explicit private settings"
+      display_name     = "${local.initial_group_display_name}: deny storage accounts without explicit private settings"
       mode             = "Indexed"
       effect           = "deny"
       enforcement_mode = "Default"
@@ -93,7 +93,7 @@ locals {
   # audit mode until existing resources are tagged and compliance is verified.
   pilot_extended_audit_policies = {
     "lz-audit-extended-resource-tags" = {
-      display_name     = "Initial non-production: audit missing or empty extended resource tags"
+      display_name     = "${local.initial_group_display_name}: audit missing or empty extended resource tags"
       assignment_name  = "lz-audit-ext-res-tags"
       mode             = "Indexed"
       effect           = "audit"
@@ -106,7 +106,7 @@ locals {
       }
     }
     "lz-audit-extended-rg-tags" = {
-      display_name     = "Initial non-production: audit missing or empty extended resource group tags"
+      display_name     = "${local.initial_group_display_name}: audit missing or empty extended resource group tags"
       assignment_name  = "lz-audit-ext-rg-tags"
       mode             = "All"
       effect           = "audit"

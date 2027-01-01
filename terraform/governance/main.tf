@@ -80,6 +80,10 @@ provider "azapi" {
 }
 
 locals {
+  # Shared by the deployed group and its policy definitions and assignments.
+  # Changing this label is an Azure update, independent of documentation naming.
+  initial_group_display_name = "Pilot"
+
   management_group_type = "Microsoft.Management/managementGroups@2023-04-01"
   tenant_root_id        = "/providers/Microsoft.Management/managementGroups/${var.tenant_id}"
 }
@@ -129,7 +133,7 @@ resource "azapi_resource" "pilot" {
   parent_id = "/"
   body = {
     properties = {
-      displayName = "Initial non-production"
+      displayName = local.initial_group_display_name
       details     = { parent = { id = azapi_resource.branch["lz-landing-zones"].id } }
     }
   }
