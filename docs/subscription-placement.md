@@ -55,3 +55,47 @@ write or delete Azure role assignments to perform the move.
 
 Keep tenant and subscription IDs, live role and policy inventories, state,
 credentials, and raw plan output out of this public repository.
+
+## Successor cutover for an already managed subscription
+
+Use this procedure only for the initial subscription already tracked by
+`azapi_resource.pilot_subscription_placement`. The initial adoption instructions
+above assume an unmanaged association. The [current configuration](../terraform/governance/main.tf)
+still points to the original group. **Hold the move** until a separate reviewed
+change can represent the successor association and its reversal.
+
+1. **Baseline.** Freeze concurrent placement and policy changes. Verify the
+   existing direct parent, the single state binding, serial, lineage, recovery
+   copy and clean plan. Rehearse both directions on an empty sandbox. Verify
+   the operator's permissions at both parents and the subscription in each
+   direction. Keep an independent administrator available for recovery.
+2. **Stage without moving.** Reconcile [the sibling and policies](../terraform/governance/successor.tf)
+   with Azure. Keep `stage_isolated_successor` enabled once staged. Verify
+   the shared parent, no descendants and equivalent effective policies,
+   exemptions, exclusions, enforcement, inherited RBAC, conditions and denies.
+   Stop on incomplete reads, differences or unexpected creator privileges.
+3. **Review creator access while empty.** If the exact direct governance
+   Owner assignment remains, review the [guarded removal](../terraform/governance/owner_removal.tf)
+   separately. Verify inherited Policy Author and recovery access. Require
+   only the intended assignment action, then verify removal. Reset
+   `remove_successor_owner` to false and review action-record cleanup only.
+   Clearing the switch cannot restore a grant. Only an authorized administrator
+   can restore access. Do not replay the action if the grant is absent.
+4. **Prepare state reconciliation before moving.** Review the forward and
+   reverse configurations, exact association IDs and a non-destructive
+   handoff in the sandbox. Require a state-only release of the old binding
+   and import of the verified new association without any Azure write from
+   Terraform. A `moved` block alone cannot change the remote parent. Reject
+   replacement, destroy, duplicate ownership or any unrelated action.
+   Keep auto-apply off and block unattended runs throughout the handoff.
+5. **Move one subscription.** Record the exact approved change, window and
+   rollback owner privately. Only the authorized operator moves it. Wait for
+   propagation and confirm the direct parent independently before reconciling
+   the binding through the reviewed procedure. Stop on any conflicting read.
+   Verify one association in state and a zero-change follow-up plan.
+6. **Accept or reverse.** Recheck ancestry, effective roles, policy compliance,
+   allowed and denied operations, both OIDC phases, workload health, diagnostic
+   delivery and backups. If checks fail, freeze runs, verify the actual parent
+   and invoke the approved reverse move if needed. Reconcile the original
+   binding against Azure and repeat all checks. Never blindly replay a move
+   or restore stale state. Retain both groups until separate retirement review.
