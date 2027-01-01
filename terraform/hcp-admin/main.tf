@@ -41,7 +41,9 @@ variable "github_app_installation_id" {
 variable "projects" {
   description = "Map of HCP Terraform projects keyed by stable identifiers. The optional name defaults to its key."
   type = map(object({
-    name        = optional(string)
+    name = optional(string)
+    # Supply only a verified live tag map for a reviewed rename.
+    rename_tags = optional(map(string))
     description = optional(string, "")
   }))
   default  = {}
@@ -198,6 +200,7 @@ resource "tfe_project" "managed" {
   organization = var.organization
   name         = coalesce(each.value.name, each.key)
   description  = each.value.description
+  tags         = each.value.name == null ? null : each.value.rename_tags
 
   lifecycle {
     prevent_destroy = true
