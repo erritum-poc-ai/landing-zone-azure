@@ -783,3 +783,84 @@ run "reject_stale_cost_centre" {
   }
   expect_failures = [var.backup_tag_migration_source]
 }
+
+run "backup_mirrors_off_by_default" {
+  command = plan
+  assert {
+    condition     = length(azapi_resource.backup_log_mirror) == 0
+    error_message = "Default settings must preserve all original routes without creating copies."
+  }
+}
+
+run "reject_unknown_backup_mirror" {
+  command = plan
+  variables {
+    backup_log_mirrors = ["unsupported"]
+  }
+  expect_failures = [var.backup_log_mirrors]
+}
+
+run "isolate_first_backup_mirror" {
+  command = plan
+  variables {
+    backup_log_mirrors = ["blob"]
+  }
+  assert {
+    condition = (
+      length(azapi_resource.backup_log_mirror) == 1 &&
+      azapi_resource.backup_log_mirror["blob"].body.properties.metrics == azapi_resource.blob_diagnostics.body.properties.metrics &&
+      azapi_resource.backup_log_mirror["blob"].body.properties.logs == azapi_resource.blob_diagnostics.body.properties.logs &&
+      azapi_resource.backup_log_mirror["blob"].parent_id == azapi_resource.blob_diagnostics.parent_id
+    )
+    error_message = "The first mirror must preserve all Blob categories, metrics and source settings."
+  }
+}
+
+run "parallel_recovery_routes" {
+  command = plan
+  variables {
+    backup_log_mirrors = ["activity", "blob", "job", "vault", "packages", "coordination"]
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.key_vault
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.KeyVault/vaults/testkey"
+    }
+  }
+
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.package_storage_account
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testpackage"
+    }
+  }
+
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.host_storage_account
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testhost"
+    }
+  }
+
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.backup_job
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Web/sites/testbackup"
+    }
+  }
+
+  assert {
+    condition = length(azapi_resource.backup_log_mirror) == 6 && alltrue([
+      for key, route in azapi_resource.backup_log_mirror :
+      route.parent_id == local.backup_sources[key].parent_id &&
+      route.body.properties.logs == local.backup_sources[key].body.properties.logs &&
+      route.body.properties.workspaceId == "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-protected-aue" &&
+      local.backup_sources[key].body.properties.workspaceId == var.approved_log_workspace_ids.platform
+    ]) && azapi_resource.backup_job.parent_id == azapi_resource.backup_rg.id
+    error_message = "Keep backup job in place and mirror only into protected platform logs."
+  }
+}
