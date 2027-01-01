@@ -606,3 +606,65 @@ run "labels_merge_two_tags_only" {
     error_message = "Only environment and owner merges are allowed."
   }
 }
+
+run "isolated_route_destinations" {
+  command = plan
+  variables {
+    stage_parallel_monitoring    = true
+    diagnostic_mirrors           = ["activity", "production"]
+    stock_compare_dev_vault_name = "kv-example-dev"
+    production_monitoring = {
+      subscription_id = "00000000-0000-0000-0000-000000000003"
+      monthly_amount  = 15
+      start_date      = "2026-12-01"
+    }
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_logs["platform"]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-protected-aue" }
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_logs["audit"]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-vault-audit-aue" }
+  }
+  assert {
+    condition = length(azapi_resource.diagnostic_mirror) == 2 && alltrue([
+      for key, route in azapi_resource.diagnostic_mirror :
+      route.parent_id == local.mirror_sources[key].parent_id &&
+      route.body.properties.logs == local.mirror_sources[key].body.properties.logs &&
+      route.body.properties.workspaceId == azapi_resource.parallel_logs["platform"].id
+    ])
+    error_message = "Preserve sources, log categories, and protected log destination."
+  }
+}
+
+run "reject_unknown_mirror" {
+  command = plan
+  variables {
+    diagnostic_mirrors = ["unknown"]
+  }
+  expect_failures = [var.diagnostic_mirrors]
+}
+
+run "no_implicit_activity_mirrors" {
+  command = plan
+  variables {
+    stage_parallel_monitoring = true
+  }
+  assert {
+    condition     = length(azapi_resource.diagnostic_mirror) == 0
+    error_message = "Never mirror Activity Logs by default."
+  }
+}
+
+run "require_production_source" {
+  command = plan
+  variables {
+    stage_parallel_monitoring = true
+    diagnostic_mirrors        = ["production"]
+    production_monitoring     = null
+  }
+  expect_failures = [var.diagnostic_mirrors]
+}
