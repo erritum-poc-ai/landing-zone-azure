@@ -1013,3 +1013,30 @@ run "reject_environment_logs_to_workload_destination" {
   }
   expect_failures = [azapi_resource.backup_environment_logs[0]]
 }
+
+run "reject_adoption_of_disabled_environment_logs" {
+  command = plan
+  variables {
+    adopt_backup_environment_logs = true
+  }
+  expect_failures = [var.adopt_backup_environment_logs]
+}
+
+run "adopt_fixed_backup_environment_setting" {
+  override_resource {
+    target = azapi_resource.backup_environment_logs[0]
+  }
+  command = plan
+  variables {
+    enable_backup_environment_logs = true
+    adopt_backup_environment_logs  = true
+  }
+  assert {
+    condition = (
+      local.backup_environment_setting_id == "${azapi_resource.backup_environment_logs[0].parent_id}/providers/Microsoft.Insights/diagnosticSettings/${azapi_resource.backup_environment_logs[0].name}?api-version=2021-05-01-preview" &&
+      length(azapi_resource.backup_log_mirror) == 0 &&
+      length(azapi_resource.protected_backup_alert) == 0
+    )
+    error_message = "Adoption must target only the fixed environment setting without enabling other routes or alerts."
+  }
+}

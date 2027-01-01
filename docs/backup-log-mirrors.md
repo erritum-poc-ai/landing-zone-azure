@@ -67,3 +67,28 @@ logs are restricted operational data.
    approval for removal of only the new setting, persist false after removal
    and verify both schedules and the default plan again. Retain existing logs
    through their retention and hold periods.
+
+### Adopt an operator-created environment setting
+
+If Azure denies the linked workspace operation, stop. Leave both inputs
+false and confirm the original plan is clean. Do not grant Terraform
+workspace key access. Follow the [one-shot operator prerequisites](../terraform/state-backup/README.md)
+and complete the environment, isolation, access and cost checks above.
+
+1. With separate operator authorization, create only
+   `diag-recovery-environment-to-protected` on `cae-lz-backup-aue`.
+   Use the approved protected workspace, resource-specific tables and only
+   `ContainerAppConsoleLogs` and `ContainerAppSystemLogs`. Do not retrieve keys.
+   Verify the Azure resource ID, destination, categories, metrics and table
+   mode independently. Remove temporary access and complete the denial,
+   rotation and delivery checks in the prerequisites.
+2. In a manual plan set both `enable_backup_environment_logs` and
+   `adopt_backup_environment_logs` to true as run-only inputs. Require one
+   import at `azapi_resource.backup_environment_logs[0]` and zero creates,
+   updates, replacements, deletions or output changes. Stop on any difference,
+   including an update during import. Reconcile with the operator first.
+3. Obtain approval for the exact import plan. After successful adoption,
+   persist only `enable_backup_environment_logs = true`. Leave adoption
+   false. Verify a clean plan and complete the scheduled execution checks
+   above. If import fails, inspect both state and Azure before retrying.
+   Do not remove the live setting to retry an import.

@@ -40,3 +40,25 @@ resource "azapi_resource" "backup_environment_logs" {
     }
   }
 }
+
+variable "adopt_backup_environment_logs" {
+  description = "Import the operator-created diagnostic setting during reconciliation only."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.adopt_backup_environment_logs || var.enable_backup_environment_logs
+    error_message = "Enable backup environment logging before adopting its existing diagnostic setting."
+  }
+}
+
+locals {
+  backup_environment_setting_id = "${local.subscription_scope}/resourceGroups/${var.backup_resource_group_name}/providers/Microsoft.App/managedEnvironments/cae-lz-backup-aue/providers/Microsoft.Insights/diagnosticSettings/diag-recovery-environment-to-protected?api-version=2021-05-01-preview"
+}
+
+import {
+  for_each = var.adopt_backup_environment_logs && var.enable_backup_environment_logs ? toset(["environment"]) : toset([])
+  to       = azapi_resource.backup_environment_logs[0]
+  id       = local.backup_environment_setting_id
+}
