@@ -863,6 +863,15 @@ run "parallel_recovery_routes" {
     ]) && azapi_resource.backup_job.parent_id == azapi_resource.backup_rg.id
     error_message = "Keep backup job in place and mirror only into protected platform logs."
   }
+
+  assert {
+    condition = (
+      length(azapi_resource.backup_environment_logs) == 0 &&
+      azapi_resource.backup_log_mirror["job"].parent_id == azapi_resource.job_diagnostics.parent_id &&
+      [for log in azapi_resource.job_diagnostics.body.properties.logs : log.category if log.enabled] == ["FunctionAppLogs"]
+    )
+    error_message = "Preserve the rollback Function route without activating environment logs."
+  }
 }
 
 run "labels_disabled" {
@@ -972,4 +981,35 @@ run "activation_preserves_original_checks" {
     ])
     error_message = "Both sets must be active with matching criteria and actions."
   }
+}
+
+run "isolate_backup_environment_logs" {
+  command = plan
+  variables {
+    enable_backup_environment_logs = true
+  }
+  assert {
+    condition = (
+      length(azapi_resource.backup_environment_logs) == 1 &&
+      azapi_resource.backup_environment_logs[0].parent_id == "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.App/managedEnvironments/cae-lz-backup-aue" &&
+      azapi_resource.backup_environment_logs[0].body.properties.workspaceId == "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-protected-aue" &&
+      azapi_resource.backup_environment_logs[0].body.properties.logAnalyticsDestinationType == "Dedicated" &&
+      [for log in azapi_resource.backup_environment_logs[0].body.properties.logs : log.category if log.enabled] == ["ContainerAppConsoleLogs", "ContainerAppSystemLogs"] &&
+      length(azapi_resource.backup_log_mirror) == 0 &&
+      length(azapi_resource.protected_backup_alert) == 0
+    )
+    error_message = "Route only console and system logs to the protected workspace without enabling any other route or alert."
+  }
+}
+
+run "reject_environment_logs_to_workload_destination" {
+  command = plan
+  variables {
+    enable_backup_environment_logs = true
+    approved_log_workspace_ids = {
+      workload = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/RG-LZ-OBSERVABILITY-AUE/providers/Microsoft.OperationalInsights/workspaces/log-lz-protected-aue"
+      platform = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
+    }
+  }
+  expect_failures = [azapi_resource.backup_environment_logs[0]]
 }
