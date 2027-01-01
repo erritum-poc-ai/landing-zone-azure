@@ -225,3 +225,59 @@ run "deny_application_vcs_even_with_speculation_disabled" {
   }
   expect_failures = [var.workspaces]
 }
+
+run "rename_without_rekeying" {
+  command = plan
+  variables {
+    projects = { existing = { name = "azure-platform" } }
+    teams = {
+      backup   = { name = "azure-platform-backup" }
+      readonly = { name = "azure-platform-readonly" }
+    }
+    workspaces          = { example = { project_key = "existing" } }
+    team_project_access = { link = { team_key = "readonly", project_key = "existing", access = "read" } }
+  }
+  override_resource {
+    target          = tfe_project.managed["existing"]
+    override_during = plan
+    values          = { id = "prj-ExampleProject" }
+  }
+  override_resource {
+    target          = tfe_team.managed["readonly"]
+    override_during = plan
+    values          = { id = "team-ExampleReader" }
+  }
+  assert {
+    condition = (
+      tfe_project.managed["existing"].name == "azure-platform" &&
+      tfe_team.managed["backup"].name == "azure-platform-backup" &&
+      tfe_team.managed["readonly"].name == "azure-platform-readonly" &&
+      tfe_workspace.managed["example"].project_id == tfe_project.managed["existing"].id &&
+      tfe_team_project_access.managed["link"].team_id == tfe_team.managed["readonly"].id &&
+      tfe_team_project_access.managed["link"].project_id == tfe_project.managed["existing"].id &&
+      output.project_keys[0] == "existing" && output.team_keys[0] == "backup"
+    )
+    error_message = "Preserve the inventory keys, workspace project and team links."
+  }
+}
+
+run "reject_duplicate_project_names" {
+  command = plan
+  variables { projects = { existing = { name = "Shared" }, shared = {} } }
+  expect_failures = [var.projects]
+}
+
+run "reject_duplicate_team_names" {
+  command = plan
+  variables { teams = { existing = { name = "Support" }, support = {} } }
+  expect_failures = [var.teams]
+}
+
+run "protect_administration_name" {
+  command = plan
+  variables {
+    enable_platform_admin_workspaces = true
+    projects                         = { existing = { name = "platform-administration" } }
+  }
+  expect_failures = [var.enable_platform_admin_workspaces]
+}

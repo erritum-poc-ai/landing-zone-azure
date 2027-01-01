@@ -39,8 +39,9 @@ variable "github_app_installation_id" {
 }
 
 variable "projects" {
-  description = "Map of HCP Terraform projects keyed by project name."
+  description = "Map of HCP Terraform projects keyed by stable identifiers. The optional name defaults to its key."
   type = map(object({
+    name        = optional(string)
     description = optional(string, "")
   }))
   default  = {}
@@ -52,11 +53,20 @@ variable "projects" {
     ])
     error_message = "Each project key must be a valid HCP Terraform project name."
   }
+
+  validation {
+    condition = (
+      alltrue([for item in var.projects : item.name == null || can(regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$", item.name))]) &&
+      length(distinct([for key, item in var.projects : lower(coalesce(item.name, key))])) == length(var.projects)
+    )
+    error_message = "Effective project names must be valid and unique, including names inherited from keys."
+  }
 }
 
 variable "teams" {
-  description = "Map of HCP Terraform teams keyed by team name."
+  description = "Map of HCP Terraform teams keyed by stable identifiers. The optional name defaults to its key."
   type = map(object({
+    name                          = optional(string)
     visibility                    = optional(string, "secret")
     allow_member_token_management = optional(bool, false)
   }))
@@ -70,6 +80,14 @@ variable "teams" {
       contains(["secret", "organization"], t.visibility)
     ])
     error_message = "Each team needs a valid name and visibility ('secret' or 'organization')."
+  }
+
+  validation {
+    condition = (
+      alltrue([for item in var.teams : item.name == null || can(regex("^[a-zA-Z0-9][a-zA-Z0-9 _-]*$", item.name))]) &&
+      length(distinct([for key, item in var.teams : lower(coalesce(item.name, key))])) == length(var.teams)
+    )
+    error_message = "Effective team names must be valid and unique, including names inherited from keys."
   }
 }
 
@@ -178,7 +196,7 @@ resource "tfe_project" "managed" {
   for_each = var.projects
 
   organization = var.organization
-  name         = each.key
+  name         = coalesce(each.value.name, each.key)
   description  = each.value.description
 
   lifecycle {
@@ -190,7 +208,7 @@ resource "tfe_team" "managed" {
   for_each = var.teams
 
   organization                  = var.organization
-  name                          = each.key
+  name                          = coalesce(each.value.name, each.key)
   visibility                    = each.value.visibility
   allow_member_token_management = each.value.allow_member_token_management
 
@@ -263,7 +281,7 @@ resource "tfe_variable" "non_sensitive" {
 }
 
 output "project_keys" {
-  description = "Names of HCP Terraform projects managed by this root."
+  description = "Stable inventory keys for HCP Terraform projects managed by this root."
   value       = sort(concat(keys(var.projects), tfe_project.platform[*].name))
 }
 
@@ -273,6 +291,6 @@ output "workspace_keys" {
 }
 
 output "team_keys" {
-  description = "Names of HCP Terraform teams managed by this root."
+  description = "Stable inventory keys for HCP Terraform teams managed by this root."
   value       = sort(keys(var.teams))
 }
