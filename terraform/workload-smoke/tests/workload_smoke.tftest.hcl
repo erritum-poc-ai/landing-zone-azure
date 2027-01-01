@@ -25,7 +25,7 @@ run "reject_activation" {
   variables {
     enable_workload_smoke = true
   }
-  expect_failures = [var.enable_workload_smoke]
+  expect_failures = [output.workload_resource_group_name]
 }
 
 run "reject_disallowed_region" {
@@ -35,7 +35,7 @@ run "reject_disallowed_region" {
     location = "eastus"
   }
 
-  expect_failures = [var.location]
+  expect_failures = [output.workload_resource_group_name]
 }
 
 run "reject_invalid_storage_account_name" {
@@ -45,7 +45,7 @@ run "reject_invalid_storage_account_name" {
     storage_account_name = "INVALID-NAME"
   }
 
-  expect_failures = [var.storage_account_name]
+  expect_failures = [output.storage_account_id]
 }
 
 run "reject_invalid_log_analytics_workspace_id" {
@@ -55,7 +55,7 @@ run "reject_invalid_log_analytics_workspace_id" {
     log_analytics_workspace_id = "not-a-workspace-id"
   }
 
-  expect_failures = [var.log_analytics_workspace_id]
+  expect_failures = [output.storage_account_id]
 }
 
 run "reject_platform_log_analytics_workspace" {
@@ -65,7 +65,7 @@ run "reject_platform_log_analytics_workspace" {
     log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
   }
 
-  expect_failures = [var.log_analytics_workspace_id]
+  expect_failures = [output.storage_account_id]
 }
 
 run "reject_wrong_log_subscription" {
@@ -73,7 +73,7 @@ run "reject_wrong_log_subscription" {
   variables {
     log_analytics_workspace_id = "/subscriptions/11111111-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
   }
-  expect_failures = [var.log_analytics_workspace_id]
+  expect_failures = [output.storage_account_id]
 }
 
 run "reject_wrong_log_group" {
@@ -81,5 +81,5 @@ run "reject_wrong_log_group" {
   variables {
     log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-other-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
   }
-  expect_failures = [var.log_analytics_workspace_id]
+  expect_failures = [output.storage_account_id]
 }
