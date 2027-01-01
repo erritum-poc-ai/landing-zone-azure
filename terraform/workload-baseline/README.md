@@ -40,6 +40,15 @@ module "workload" {
 }
 ```
 
+### Worker diagnostics
+
+Before updating the module pin, pass both `log_analytics_workspace_id` and
+`approved_log_workspace_ids` to the module. The latter is a sensitive object
+with `workload` and `platform` ARM IDs from the applied management outputs.
+Use a platform-controlled variable set with enforced precedence and restrict
+changes to the calling module. The requested ID must equal the workload ID.
+Other archetypes can omit both inputs when logging is disabled.
+
 ## Local checks (no Azure credentials)
 
 ```sh

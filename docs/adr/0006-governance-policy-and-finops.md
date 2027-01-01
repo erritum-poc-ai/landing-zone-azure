@@ -5,7 +5,7 @@
 
 ## Context
 
-Phase 1 established four `Deny` policies on `lz-pilot` (`lz-audit-location`,
+Phase 1 established four `Deny` policies on **Initial non-production** (`lz-audit-location`,
 `lz-audit-resource-tags`, `lz-audit-rg-tags`, `lz-audit-storage-public`), four
 mandatory tags (`owner`, `environment`, `cost-centre`, `data-classification`),
 and subscription-level monthly budget alerts in `management` and `state-backup`.
@@ -16,7 +16,7 @@ proposed [ADR-0005](0005-self-service-workload-onboarding.md)) exposes four
 gaps:
 
 1. **Dedicated-subscription guardrail gap:** Current policies are assigned only
-   at `lz-pilot` (`terraform/governance/policy.tf`). A dedicated subscription
+   at **Initial non-production** (`terraform/governance/policy.tf`). A dedicated subscription
    placed directly under `lz-landing-zones` does not inherit them.
 2. **Incomplete attribution tags:** Four tags cannot reliably distinguish
    resources by repository or management tool during live Azure Resource Graph
@@ -61,7 +61,7 @@ hierarchy before onboarding dedicated subscriptions:
 
 - **`lz-landing-zones` (all workload subscriptions):** Baseline `Deny` policies
   for allowed regions, required tags, and private-by-default Storage Accounts.
-- **Child groups under `lz-landing-zones`:** Keep `lz-pilot` for the existing
+- **Child groups under `lz-landing-zones`:** Keep **Initial non-production** for the existing
   subscription; add `lz-nonprod` (if a shared non-prod subscription is approved) and
   `lz-prod` (dedicated production subscriptions) for environment-specific
   guardrails such as SKU limits or stricter retention.
@@ -112,8 +112,8 @@ monitoring with preventive cost design:
    thresholds fire.
 3. **Preventive cost posture:**
    - Keep **Log Analytics daily caps** enabled (currently independent
-     `0.5 GB/day` caps on workload `log-lz-pilot-aue` and protected platform
-     `log-lz-pilot-platform-aue`) and review retention beyond the included 31
+     `0.5 GB/day` caps on workload `workload_log_analytics_workspace_id` and protected platform
+     `platform_log_analytics_workspace_id`) and review retention beyond the included 31
      days.
      (Azure Activity Log ingestion is free.)
    - Default to **scale-to-zero / consumption SKUs** (Container Apps
@@ -146,7 +146,7 @@ monitoring with preventive cost design:
 
 ## Consequences and next gates
 
-- **No live changes authorized:** This ADR is proposed only; existing `lz-pilot`
+- **No live changes authorized:** This ADR is proposed only; existing **Initial non-production**
   policies, budgets, and subscription placements remain unchanged.
 - **Follow-up PRs after owner confirmation:**
   1. Add `org`, `repo`, and `managed-by` tags to Terraform roots and deploy

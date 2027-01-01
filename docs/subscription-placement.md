@@ -7,9 +7,12 @@ write or delete Azure role assignments to perform the move.
 
 ## 1. Read-only preflight
 
+- Resolve **Initial non-production** (display name `Pilot`) to the group ID in the reviewed
+  governance configuration (`azapi_resource.pilot.name`). Confirm the ID in
+  Azure before using it as a scope. Display names can be ambiguous.
 - Verify the current parent and the full destination ancestry in Azure. Compare
   the initial subscription's effective role assignments with the roles it will
-  inherit at `lz-pilot`. Include group membership, role conditions, and deny
+  inherit at **Initial non-production**. Include group membership, role conditions, and deny
   assignments. Review inherited Owner grants to automation identities explicitly:
   a management-group grant can extend to the subscription after the move.
 - Compare policy and initiative assignments, definition effects and assignment
@@ -36,7 +39,7 @@ write or delete Azure role assignments to perform the move.
 
 ## 3. Adopt placement in Terraform
 
-- Verify that Azure reports the expected subscription under `lz-pilot` and that
+- Verify that Azure reports the expected subscription under **Initial non-production** and that
   the governance workspace does not already manage the association. Prepare a
   reviewed, one-time Terraform `import` block targeting
   `azapi_resource.pilot_subscription_placement`. Derive the Azure resource ID

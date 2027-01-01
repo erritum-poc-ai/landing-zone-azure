@@ -9,6 +9,50 @@ terraform {
   }
 }
 
+variable "management_resource_group_name" {
+  description = "Existing management resource group name. Preserve the exact Azure value in HCP Terraform."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,89}$", var.management_resource_group_name))
+    error_message = "Provide a valid management resource group name."
+  }
+}
+
+variable "workload_workspace_name" {
+  description = "Existing workload workspace name. Preserve the exact Azure value in HCP Terraform."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$", var.workload_workspace_name))
+    error_message = "Provide a valid workload workspace name."
+  }
+}
+
+variable "platform_workspace_name" {
+  description = "Existing platform workspace name. Preserve the exact Azure value in HCP Terraform."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$", var.platform_workspace_name)) && lower(var.platform_workspace_name) != lower(var.workload_workspace_name)
+    error_message = "Provide a valid platform workspace name, distinct from the workload workspace."
+  }
+}
+
+variable "monthly_budget_name" {
+  description = "Existing monthly budget name. Preserve the exact Azure value in HCP Terraform."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,89}$", var.monthly_budget_name))
+    error_message = "Provide a valid monthly budget name."
+  }
+}
+
 variable "tenant_id" {
   description = "Approved Entra tenant UUID. Set only in HCP Terraform."
   type        = string
@@ -228,7 +272,7 @@ locals {
 
 resource "azapi_resource" "management_rg" {
   type      = "Microsoft.Resources/resourceGroups@2024-03-01"
-  name      = "rg-lz-pilot-management-aue"
+  name      = var.management_resource_group_name
   parent_id = local.subscription_scope
   location  = var.location
   tags      = local.common_tags
@@ -243,7 +287,7 @@ resource "azapi_resource" "management_rg" {
 # preserves deployed diagnostic destinations while its cap remains isolated.
 resource "azapi_resource" "log_analytics" {
   type      = "Microsoft.OperationalInsights/workspaces@2023-09-01"
-  name      = "log-lz-pilot-aue"
+  name      = var.workload_workspace_name
   parent_id = azapi_resource.management_rg.id
   location  = var.location
   tags      = local.common_tags
@@ -269,7 +313,7 @@ resource "azapi_resource" "log_analytics" {
 # Protected platform ingestion tier with capacity independent of workload volume.
 resource "azapi_resource" "platform_log_analytics" {
   type      = "Microsoft.OperationalInsights/workspaces@2023-09-01"
-  name      = "log-lz-pilot-platform-aue"
+  name      = var.platform_workspace_name
   parent_id = azapi_resource.management_rg.id
   location  = var.location
   tags      = local.common_tags
@@ -312,7 +356,7 @@ resource "azapi_resource" "activity_log_diagnostics" {
 
 resource "azapi_resource" "monthly_budget" {
   type      = "Microsoft.Consumption/budgets@2023-11-01"
-  name      = "budget-lz-pilot-monthly"
+  name      = var.monthly_budget_name
   parent_id = local.subscription_scope
   body = {
     properties = {

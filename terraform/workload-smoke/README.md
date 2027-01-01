@@ -3,7 +3,7 @@
 This root implements the Phase 1 `workload-smoke` verification workload defined
 in the [foundation design](../../docs/foundation-design.md):
 
-- Resource group `rg-lz-pilot-workload-smoke-aue` in `australiaeast` with all
+- Resource group `workload_resource_group_name` in `australiaeast` with all
   required baseline tags (`owner`, `environment`, `cost-centre`,
   `data-classification`).
 - Private-only Storage Account (`StorageV2`, `Standard_LRS`, `australiaeast`)
@@ -12,7 +12,7 @@ in the [foundation design](../../docs/foundation-design.md):
   1.2+.
 - Blob diagnostic setting (`diag-blob-to-central-law`) routing `StorageRead`,
   `StorageWrite`, `StorageDelete` logs and `Transaction` metrics to the capped
-  workload Log Analytics workspace (`log-lz-pilot-aue`), isolated from platform
+  workload Log Analytics workspace (`workload_log_analytics_workspace_id`), isolated from platform
   and backup capacity.
 
 The smoke workload is **disabled by default** (`enable_workload_smoke = false`).
@@ -31,12 +31,12 @@ Never apply a plan that proposes unexpected deletes or replacements.
 
 - Separately approve and register `Microsoft.Storage` on the initial subscription
   (currently `NotRegistered`).
-- Confirm the three promoted `lz-pilot` Deny policies (`lz-audit-location`,
+- Confirm the three promoted **Initial non-production** Deny policies (`lz-audit-location`,
   `lz-audit-resource-tags`, `lz-audit-rg-tags`) have propagated (~15–30 minutes
   after apply).
 - Create dedicated Entra OIDC plan and apply identities for
   `azure-platform/workload-smoke` with least-privilege RBAC scoped to the initial
-  subscription / `rg-lz-pilot-workload-smoke-aue`.
+  subscription / `workload_resource_group_name`.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,
   and `log_analytics_workspace_id` in HCP Terraform only (never in Git). Keep
   `auto-apply: false` and `speculative-enabled: false`.
@@ -50,14 +50,15 @@ Never apply a plan that proposes unexpected deletes or replacements.
    `lz-audit-storage-public` evaluates the storage account as `Compliant`.
 2. **Negative Deny checks:** Controlled validation or non-applied attempt for a
    disallowed region (`eastus`) or missing required tags is blocked by Azure
-   Policy at `lz-pilot`.
+   Policy at **Initial non-production**.
 3. **Observability:** Activity Log entries and blob diagnostics appear in
    their respective protected platform and workload workspaces.
 4. **Storage Deny follow-up:** After `lz-audit-storage-public` is verified
    exercised and compliant, promote it to `deny` / `Default` in a separate PR
    in `terraform/governance`.
-5. **Offboarding:** Remove `workload-smoke` via a reviewed destroy plan and
-   confirm `rg-lz-pilot-workload-smoke-aue` is gone without affecting
+5. **Offboarding:** Record the `workload_resource_group_name` output before
+   removing `workload-smoke` via a reviewed destroy plan. Confirm the named
+   resource group is gone without affecting
    `governance` or `management`.
 
 ## Local checks (no Azure credentials)

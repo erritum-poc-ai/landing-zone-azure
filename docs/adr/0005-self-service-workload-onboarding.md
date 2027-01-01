@@ -33,7 +33,7 @@ protect that token.
   production or sensitive workloads. This is **not an approved placement
   decision**. Staging isolation is undecided. Review quotas, blast radius,
   billing, and inherited policy and RBAC for each target. Policies currently
-  scoped to `lz-pilot` do not automatically apply to subscriptions placed
+  scoped to **Initial non-production** do not automatically apply to subscriptions placed
   directly under `lz-landing-zones`.
 - Consider versioned least-privilege role profiles for workload archetypes,
   central external-integration ownership and automatic monitoring, budget and

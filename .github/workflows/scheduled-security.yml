@@ -75,23 +75,31 @@ jobs:
           TF_VAR_budget_alert_emails: '["alerts@example.com"]'
           TF_VAR_tag_operation: Merge
           TF_VAR_storage_account_name: stlzpstatebak0001
-          TF_VAR_log_analytics_workspace_id: /subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue
+          TF_VAR_initial_management_group_id: lz-example
+          TF_VAR_management_resource_group_name: rg-lz-example-management-aue
+          TF_VAR_workload_workspace_name: log-lz-example-aue
+          TF_VAR_platform_workspace_name: log-lz-example-platform-aue
+          TF_VAR_monthly_budget_name: budget-lz-example-monthly
+          TF_VAR_workload_resource_group_name: rg-lz-example-workload-smoke-aue
+          TF_VAR_backup_resource_group_name: rg-lz-example-state-backup-aue
+          TF_VAR_approved_log_workspace_ids: '{"workload": "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue", "platform": "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"}'
+          TF_VAR_log_analytics_workspace_id: /subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue
           TF_VAR_archetype: static-web
           TF_VAR_cost_centre_tag: cc-example-app
           TF_VAR_environment: dev
           TF_VAR_repo: example-app
           TF_VAR_workspace_bindings: >-
             {
-            "azure-pilot/governance": {"id": "ws-test0", "lineage": "example"},
-            "azure-pilot/management": {"id": "ws-test1", "lineage": "example"},
-            "azure-pilot/state-backup": {"id": "ws-test2", "lineage": "example"},
-            "azure-pilot/workload-smoke": {"id": "ws-test3", "lineage": "example"},
-            "azure-pilot/tag-smoke": {"id": "ws-test4", "lineage": "example"},
-            "azure-pilot/cloudflare-apps": {"id": "ws-test5", "lineage": "example"},
-            "azure-pilot/pucca-avatar-studio": {"id": "ws-test6", "lineage": "example"},
-            "azure-pilot/stock-compare-dev": {"id": "ws-test7", "lineage": "example"},
-            "azure-pilot/abs-explorer-staging": {"id": "ws-test8", "lineage": "example"},
-            "azure-pilot/abs-explorer-prod": {"id": "ws-test9", "lineage": "example"}
+            "azure-platform/governance": {"id": "ws-test0", "lineage": "example"},
+            "azure-platform/management": {"id": "ws-test1", "lineage": "example"},
+            "azure-platform/state-backup": {"id": "ws-test2", "lineage": "example"},
+            "azure-platform/workload-smoke": {"id": "ws-test3", "lineage": "example"},
+            "azure-platform/tag-smoke": {"id": "ws-test4", "lineage": "example"},
+            "azure-platform/cloudflare-apps": {"id": "ws-test5", "lineage": "example"},
+            "azure-platform/pucca-avatar-studio": {"id": "ws-test6", "lineage": "example"},
+            "azure-platform/stock-compare-dev": {"id": "ws-test7", "lineage": "example"},
+            "azure-platform/abs-explorer-staging": {"id": "ws-test8", "lineage": "example"},
+            "azure-platform/abs-explorer-prod": {"id": "ws-test9", "lineage": "example"}
             }
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

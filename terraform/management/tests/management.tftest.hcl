@@ -35,7 +35,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.stock_audit_logs
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-stock-audit-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-stock-audit-aue"
   }
 }
 
@@ -72,19 +72,23 @@ mock_provider "azapi" {
 }
 
 variables {
-  tenant_id           = "00000000-0000-0000-0000-000000000001"
-  subscription_id     = "00000000-0000-0000-0000-000000000002"
-  owner_tag           = "platform-team"
-  budget_amount       = 20
-  budget_start_date   = "2026-12-01"
-  budget_alert_emails = ["alerts@example.com"]
+  monthly_budget_name            = "budget-lz-example-monthly"
+  platform_workspace_name        = "log-lz-example-platform-aue"
+  workload_workspace_name        = "log-lz-example-aue"
+  management_resource_group_name = "rg-lz-example-management-aue"
+  tenant_id                      = "00000000-0000-0000-0000-000000000001"
+  subscription_id                = "00000000-0000-0000-0000-000000000002"
+  owner_tag                      = "platform-team"
+  budget_amount                  = 20
+  budget_start_date              = "2026-12-01"
+  budget_alert_emails            = ["alerts@example.com"]
 }
 
 override_resource {
   override_during = plan
   target          = azapi_resource.management_rg
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue"
   }
 }
 
@@ -92,7 +96,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.log_analytics
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
   }
 }
 
@@ -100,7 +104,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.platform_log_analytics
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
   }
 }
 
@@ -109,7 +113,7 @@ run "build_management_baseline" {
 
   assert {
     condition = (
-      azapi_resource.management_rg.name == "rg-lz-pilot-management-aue" &&
+      azapi_resource.management_rg.name == "rg-lz-example-management-aue" &&
       azapi_resource.management_rg.location == "australiaeast" &&
       azapi_resource.management_rg.tags["environment"] == "pilot" &&
       azapi_resource.management_rg.tags["cost-centre"] == "azure-platform" &&
@@ -123,7 +127,7 @@ run "build_management_baseline" {
 
   assert {
     condition = (
-      azapi_resource.log_analytics.name == "log-lz-pilot-aue" &&
+      azapi_resource.log_analytics.name == "log-lz-example-aue" &&
       azapi_resource.log_analytics.location == "australiaeast" &&
       azapi_resource.log_analytics.body.properties.sku.name == "PerGB2018" &&
       azapi_resource.log_analytics.body.properties.retentionInDays == 90 &&
@@ -134,7 +138,7 @@ run "build_management_baseline" {
 
   assert {
     condition = (
-      azapi_resource.platform_log_analytics.name == "log-lz-pilot-platform-aue" &&
+      azapi_resource.platform_log_analytics.name == "log-lz-example-platform-aue" &&
       azapi_resource.platform_log_analytics.id != azapi_resource.log_analytics.id &&
       azapi_resource.platform_log_analytics.location == "australiaeast" &&
       azapi_resource.platform_log_analytics.body.properties.sku.name == "PerGB2018" &&
@@ -312,4 +316,12 @@ run "reject_empty_alert_emails" {
   }
 
   expect_failures = [var.budget_alert_emails]
+}
+
+run "reject_invalid_platform_workspace_name" {
+  command = plan
+  variables {
+    platform_workspace_name = "LOG-LZ-EXAMPLE-AUE"
+  }
+  expect_failures = [var.platform_workspace_name]
 }

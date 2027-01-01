@@ -2,10 +2,15 @@
 
 See [platform administration backup rollout and verification](../../docs/platform-backups.md).
 
-The backup defaults retain `azure-pilot` for the HCP project, workspace
-inventory keys and cost centre, and `app-azure-pilot-` for Entra exports.
-Keep existing workspace bindings and overrides in place. The Azure Platform
-naming update requires no backup configuration changes.
+New deployments default to `azure-platform` for the HCP project, workspace
+inventory keys and cost centre, and `app-azure-platform-` for Entra exports.
+
+Before planning an existing deployment, explicitly set `hcp_projects`,
+`expected_workspaces`, `platform_workspaces`, `cost_centre_tag` and
+`export_app_name_prefixes` to their current values in HCP Terraform.
+Keep `workspace_bindings` keyed by the deployed project and workspace names.
+Verify that the plan preserves backup paths, alert scope and Entra export
+coverage until the [migration checks](../../docs/adr/0007-azure-platform-naming.md) pass.
 
 ## Container Apps migration for the existing deployment
 
@@ -29,7 +34,7 @@ Backup storage (`main.tf`):
 - A dedicated backup subscription, separate from the initial subscription. The
   root refuses to plan if it shares a subscription with the protected platform
   Log Analytics workspace.
-- Dedicated resource group `rg-lz-pilot-state-backup-aue` in `australiaeast`
+- Dedicated resource group `backup_resource_group_name` in `australiaeast`
   with all four required baseline tags (`data-classification = "restricted"` by
   default) and `prevent_destroy = true`.
 - Restricted Storage Account (`StorageV2`, `Standard_LRS` default or
@@ -50,7 +55,7 @@ Backup storage (`main.tf`):
 - Blob diagnostic setting (`diag-state-backup-to-central-law`) routing
   `StorageRead`, `StorageWrite`, `StorageDelete` logs and `Transaction` metrics
   to the protected platform Log Analytics workspace
-  (`log-lz-pilot-platform-aue`).
+  (`platform_log_analytics_workspace_id`).
 - Activity Log diagnostic setting (`diag-activity-to-central-law`) for the
   backup subscription, routing to the same workspace.
 - Monthly budget (`budget-lz-backup-monthly`, default 10) with alerts at 50%,
@@ -86,7 +91,7 @@ The job code is deployed separately from `jobs/state-backup/`.
   `Microsoft.Insights`, `Microsoft.Network`, `Microsoft.ManagedIdentity`,
   `Microsoft.KeyVault`, `Microsoft.Web` and `Microsoft.App` on it (the provider
   skips registration).
-- Separate owner approval to create the `azure-pilot / state-backup` HCP
+- Separate owner approval to create the `azure-platform / state-backup` HCP
   workspace (`auto-apply: false`, `speculative-enabled: false`,
   `terraform/state-backup/**` trigger) and least-privilege Entra OIDC identities.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `storage_account_name`,
@@ -139,7 +144,7 @@ identity never needs permission to grant access.
 | Job | `Key Vault Secrets User` | Token vault |
 | Job | Custom role that reads role assignments and definitions | Primary and backup subscriptions |
 | Job | Microsoft Graph `Application.Read.All` (owner consent) | Tenant |
-| Both alert rules | `Log Analytics Reader` | `log-lz-pilot-platform-aue` |
+| Both alert rules | `Log Analytics Reader` | `platform_log_analytics_workspace_id` |
 
 ## Migration from the single daily invocation
 

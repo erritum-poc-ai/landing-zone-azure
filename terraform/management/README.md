@@ -3,24 +3,24 @@
 This root implements the Phase 1 `management` layer defined in the
 [foundation design](../../docs/foundation-design.md):
 
-- Resource group `rg-lz-pilot-management-aue` in `australiaeast` with required
+- Resource group `management_resource_group_name` in `australiaeast` with required
   baseline tags (`owner`, `environment`, `cost-centre`, `data-classification`).
-- Workload Log Analytics workspace `log-lz-pilot-aue` (`PerGB2018`, 90-day
+- Workload Log Analytics workspace `workload_log_analytics_workspace_id` (`PerGB2018`, 90-day
   retention, 0.5 GB daily safety cap) for existing platform-controlled smoke
   and baseline diagnostics, the platform-owned Stock Compare route, and other
   explicitly reviewed shared routes.
 - Opt-in platform ownership of the existing
   `diag-stock-dev-logs-to-workload-law` setting on
-  `cae-stock-compare-dev-aue`. It targets `log-lz-pilot-aue`, uses dedicated
+  `cae-stock-compare-dev-aue`. It targets `workload_log_analytics_workspace_id`, uses dedicated
   tables, and enables only Container Apps console and system logs. The
   application workspace receives no Log Analytics workspace ID or shared-key
   permission.
-- Protected platform Log Analytics workspace `log-lz-pilot-platform-aue` with
+- Protected platform Log Analytics workspace `platform_log_analytics_workspace_id` with
   the same retention and an independent 0.5 GB cap for platform and backup
   telemetry.
 - Subscription Activity Log diagnostic setting routing Administrative, Security,
   ServiceHealth, Alert, Policy, Autoscale and ResourceHealth logs to
-  `log-lz-pilot-platform-aue`.
+  `platform_log_analytics_workspace_id`.
 - Optional dedicated production monitoring. Set `production_monitoring` as a
   sensitive HCL input in HCP with `subscription_id`, `monthly_amount` and
   `start_date` (first of the budget month). Confirm the subscription is
@@ -28,7 +28,7 @@ This root implements the Phase 1 `management` layer defined in the
   reuse the existing log destination, categories and budget email routes.
   Verify actual log arrival and the budget after the owner-approved apply.
   Removing this input would attempt to delete protected resources.
-- Monthly Azure Consumption budget (`budget-lz-pilot-monthly`) with actual
+- Monthly Azure Consumption budget (`azapi_resource.monthly_budget`) with actual
   50%/80%/100% and forecasted 100% email notifications.
 - Optional Stock Compare dev Key Vault audit routing. Set the sensitive HCP
   string `stock_compare_dev_vault_name` only after checking the vault in
@@ -59,12 +59,12 @@ This root implements the Phase 1 `management` layer defined in the
 - Create dedicated Entra OIDC plan and apply identities for
   `azure-platform/management` with least-privilege RBAC (for the new daily-cap
   alerts, the apply identity needs `Microsoft.Insights/actionGroups/write` and
-  `Microsoft.Insights/scheduledQueryRules/write` on `rg-lz-pilot-management-aue`,
+  `Microsoft.Insights/scheduledQueryRules/write` on `management_resource_group_name`,
   and after apply assign each alert rule's system-assigned identity `Log Analytics
   Reader` on its corresponding workspace). For the Stock Compare setting, only
   this platform apply identity receives the reviewed diagnostic-setting write
   at the managed environment and linked-workspace permission at
-  `log-lz-pilot-aue`.
+  `workload_log_analytics_workspace_id`.
 - Supply `tenant_id`, `subscription_id`, `owner_tag`, `budget_amount`,
   `budget_start_date`, and `budget_alert_emails` in HCP Terraform only (never in
   Git). Keep `auto-apply: false` and `speculative-enabled: false`.
@@ -96,7 +96,7 @@ reviewed plan must preserve the exact source and name, target
 disabled. Verify delivery in both resource-specific tables after deployment.
 
 After removing every historical Stock Compare key-retrieval assignment, rotate
-both primary and secondary keys of `log-lz-pilot-aue` without listing them.
+both primary and secondary keys of the workspace identified by `workload_log_analytics_workspace_id` without listing them.
 Record the preflight, import and rotation privately; verify both previous keys
 are rejected and that the separately owned workload-smoke, baseline and Stock
 Compare diagnostic routes still deliver.

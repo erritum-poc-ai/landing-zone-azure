@@ -23,7 +23,7 @@ private operations journal.
    `azure-monitor` mode with no `log_analytics_workspace_id`. The platform-owned
    `terraform/management` root manages the diagnostic setting on
    `cae-stock-compare-dev-aue` and sends only console and system logs to
-   `log-lz-pilot-aue`. Both workload identities must be denied
+   `workload_log_analytics_workspace_id`. Both workload identities must be denied
    `sharedKeys/action` on every shared, platform, backup and audit workspace.
 4. **Key Vault:** assign `Key Vault Secrets User` on the vault to the app's
    managed identity. Grant a person `Key Vault Secrets Officer` only while
@@ -45,11 +45,11 @@ private operations journal.
 1. **Tagging:** Adopt the 7-tag standard from [ADR-0006](adr/0006-governance-policy-and-finops.md)
    (`owner`, `environment`, `cost-centre`, `data-classification`, plus `org`,
    `repo`, `managed-by`), rolled out in `Audit` / `DoNotEnforce` before `Deny`.
-2. **Subscription & RG:** Reuse the existing `lz-pilot` non-production
+2. **Subscription & RG:** Reuse the existing non-production
    subscription with a dedicated resource group `rg-stock-compare-dev-aue`
    (shared non-prod model). Dedicated subscriptions remain mandatory for `prod`
    and `confidential`/`restricted` workloads.
-3. **Policy scope:** Keep existing `lz-pilot` policies in place for this pilot.
+3. **Policy scope:** Keep the initial policies in place for this workload.
    Elevate shared baseline policies to `lz-landing-zones` before placing any
    dedicated subscription directly under `lz-landing-zones`.
 4. **Region & compute:** Host both the stateless Hono API and web build on
@@ -76,7 +76,7 @@ private operations journal.
 | API & web | Azure Container Apps (consumption) | Scale-to-zero (`minReplicas = 0`), HTTPS-only ingress, `australiaeast` |
 | Secrets | Azure Key Vault (RBAC) | Stores `TIINGO_API_TOKEN` only; purge protection & soft delete enabled; read via Managed Identity |
 | Identity | User-assigned Managed Identity | `Key Vault Secrets User` scoped to the `TIINGO_API_TOKEN` secret only |
-| Logs | Platform-owned diagnostics → workload `log-lz-pilot-aue` | `ContainerAppConsoleLogs` and `ContainerAppSystemLogs` use dedicated tables; redact tokens/headers; the 0.5 GB/day cap remains shared with approved workload routes, while platform and backup telemetry use another workspace |
+| Logs | Platform-owned diagnostics → workload `workload_log_analytics_workspace_id` | `ContainerAppConsoleLogs` and `ContainerAppSystemLogs` use dedicated tables; redact tokens/headers; the 0.5 GB/day cap remains shared with approved workload routes, while platform and backup telemetry use another workspace |
 | Cost alert | Monthly budget filtered on `cost-centre = cc-stock-compare` | `50% / 80% / 100%` actual + `100%` forecasted email alerts (alerts do not stop spend) |
 | External egress | Outbound HTTPS (443) only | `api.tiingo.com` (Starter ToS: in-memory only, no persistence) & `data-api.ecb.europa.eu` |
 
@@ -129,11 +129,11 @@ operations journal (never in chat or this public repository):
 
    Stop if import fails or the next plan proposes creation or replacement.
 6. Review the management plan for the exact existing setting, destination
-   `log-lz-pilot-aue`, `logAnalyticsDestinationType = Dedicated`, and only
+   `workload_log_analytics_workspace_id`, `logAnalyticsDestinationType = Dedicated`, and only
    `ContainerAppConsoleLogs` plus `ContainerAppSystemLogs`; approve that
    platform plan separately.
 7. After all historical workload grants are removed, regenerate both primary
-   and secondary keys of `log-lz-pilot-aue` without listing them. Verify both
+   and secondary keys of the workspace identified by `workload_log_analytics_workspace_id` without listing them. Verify both
    previous keys are rejected and that platform-owned smoke, baseline and Stock
    Compare diagnostics still arrive. Record the evidence privately.
 8. Scaffold `stock-compare`'s `.landing-zone.json` and `infra/dev/` via

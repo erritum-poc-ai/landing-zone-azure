@@ -14,8 +14,8 @@ active non-production subscription is available for the deployment.
 
 1. Create a lightweight CAF intermediate management group hierarchy now:
    `Tenant Root Group` → `lz-root` → `lz-platform` and `lz-landing-zones` →
-   `lz-pilot`.
-2. Place the single approved non-production subscription under `lz-pilot` for
+   **Initial non-production**.
+2. Place the single approved non-production subscription under **Initial non-production** for
    Phase 1, hosting the minimal management resources (Log Analytics, budget) and
    the private test workload in separate resource groups with separate HCP
    workspaces and RBAC scopes.
