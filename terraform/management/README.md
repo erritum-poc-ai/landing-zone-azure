@@ -69,6 +69,33 @@ This root implements the Phase 1 `management` layer defined in the
   `budget_start_date`, and `budget_alert_emails` in HCP Terraform only (never in
   Git). Keep `auto-apply: false` and `speculative-enabled: false`.
 
+## Phase 3A budget overlap
+
+Leave `parallel_monthly_budget` unset to retain a single subscription budget.
+For a speculative preview, supply this HCL object as a run variable. Replace
+the example date with the first day of the intended creation month.
+
+```hcl
+parallel_monthly_budget = {
+  name       = "budget-lz-platform-monthly"
+  start_date = "2027-01-01"
+}
+```
+
+Check Azure for an existing budget with the target name before any apply.
+Require exactly one create at `azapi_resource.parallel_monthly_budget[0]`.
+Compare the subscription, amount, recipients and all four notifications with
+the existing budget. Stop if any existing resource would change. Budget alerts
+do not cap spending. During overlap both budgets can send the same alerts.
+
+A speculative run cannot be applied. For a separately authorized rollout,
+persist the approved object in the management workspace before generating
+the final plan. Keep the date fixed after creation. Removing the object
+would plan deletion of the parallel budget. Keep the original budget and
+its notification consumers in place until the owner confirms delivery and
+reviews a separate retirement plan. If the replacement fails verification,
+retain the original and review removal of only the parallel budget.
+
 ## Stock Compare log-isolation migration
 
 The application root uses Container Apps `azure-monitor` mode and has no
