@@ -1,5 +1,5 @@
 variable "stage_protected_backup_alerts" {
-  description = "Create inactive copies of both backup checks. Assign scoped readers and verify the new log stream before activation."
+  description = "Stage copies of both backup checks, inactive by default. Assign scoped readers and verify the new log stream before activation."
   type        = bool
   default     = false
   nullable    = false
@@ -24,8 +24,20 @@ resource "azapi_resource" "protected_backup_alert" {
   }
   body = {
     properties = merge(local.backup_checks[each.key].body.properties, {
-      enabled = false
+      enabled = var.enable_protected_backup_alerts
       scopes  = [local.protected_mirror_id]
     })
+  }
+}
+
+variable "enable_protected_backup_alerts" {
+  description = "Enable the two staged checks only after confirming fresh backup writes and notification delivery. Leave the original checks running."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.enable_protected_backup_alerts || (var.stage_protected_backup_alerts && contains(var.backup_log_mirrors, "blob"))
+    error_message = "Activation requires both staged alerts and the protected Blob diagnostic mirror."
   }
 }

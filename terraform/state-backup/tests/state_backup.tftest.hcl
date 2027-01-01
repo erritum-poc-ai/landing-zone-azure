@@ -934,3 +934,42 @@ run "reject_adoption_without_activity_mirror" {
   }
   expect_failures = [var.adopt_backup_activity_mirror]
 }
+
+run "activation_requires_staged_checks" {
+  command = plan
+  variables {
+    enable_protected_backup_alerts = true
+    backup_log_mirrors             = ["blob"]
+  }
+  expect_failures = [var.enable_protected_backup_alerts]
+}
+
+run "activation_requires_blob_mirror" {
+  command = plan
+  variables {
+    stage_protected_backup_alerts  = true
+    enable_protected_backup_alerts = true
+    backup_log_mirrors             = ["job"]
+  }
+  expect_failures = [var.enable_protected_backup_alerts]
+}
+
+run "activation_preserves_original_checks" {
+  command = plan
+  variables {
+    stage_protected_backup_alerts  = true
+    enable_protected_backup_alerts = true
+    backup_log_mirrors             = ["blob"]
+  }
+  assert {
+    condition = length(azapi_resource.protected_backup_alert) == 2 && alltrue([
+      for key, rule in azapi_resource.protected_backup_alert :
+      rule.body.properties.enabled &&
+      local.backup_checks[key].body.properties.enabled &&
+      rule.body.properties.scopes == [local.protected_mirror_id] &&
+      rule.body.properties.criteria == local.backup_checks[key].body.properties.criteria &&
+      rule.body.properties.actions == local.backup_checks[key].body.properties.actions
+    ])
+    error_message = "Both sets must be active with matching criteria and actions."
+  }
+}
