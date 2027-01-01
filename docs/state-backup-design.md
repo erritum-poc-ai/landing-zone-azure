@@ -51,7 +51,7 @@ flowchart LR
   Settings["Microsoft Graph and Azure Resource Manager"] -->|Read-only settings| Platform
   Platform -->|Managed identity, add only| Blob["Backup storage (australiaeast, versioned, immutable)"]
   Workload -->|Managed identity, add only| Blob
-  Blob -->|Diagnostic logs| LAW["Protected platform Log Analytics (log-lz-pilot-platform-aue)"]
+  Blob -->|Diagnostic logs| LAW["Protected platform Log Analytics"]
 ```
 
 ### Target Azure Storage Account posture
@@ -60,13 +60,13 @@ flowchart LR
 | --- | --- |
 | Subscription | Dedicated backup subscription, separate from the initial subscription |
 | Region | `australiaeast` |
-| Resource group | `rg-lz-pilot-state-backup-aue` |
+| Resource group | `backup_resource_group_name` |
 | Redundancy | `Standard_LRS` for the deployment (`Standard_ZRS` supported) |
 | Network access | Deny by default; only the job's subnet is allowed |
 | Authentication | `allowSharedKeyAccess = false` (Entra ID RBAC only; no storage account keys or SAS tokens) |
 | Transport security | `supportsHttpsTrafficOnly = true`, `minimumTlsVersion = "TLS1_2"` |
 | Data protection | Blob versioning enabled, container & blob soft delete (30 days), version-level time-based retention of 90 days, locked (see below) |
-| Observability | Storage Blob diagnostic settings routed to protected `log-lz-pilot-platform-aue` |
+| Observability | Storage Blob diagnostic settings routed to protected `platform_log_analytics_workspace_id` |
 
 ### Retention and isolation
 
@@ -192,7 +192,7 @@ reach firewalled storage).
 
 1. Verify the two scheduled invocations cover every expected workspace, create
    both scope records, and log successful `copied` result writes
-   in `log-lz-pilot-platform-aue`.
+   in `platform_log_analytics_workspace_id`.
 2. Confirm that the job identity cannot read, overwrite or delete a blob, and
    that immutability refuses deletion of a protected snapshot.
 3. Perform a non-destructive dry-run inspection: download one snapshot into an
@@ -209,7 +209,7 @@ HCP discovery entirely.
 ## Rollout sequence
 
 1. Complete the Phase 1 `management` platform workspace
-   (`log-lz-pilot-platform-aue` and its cap alert) so protected diagnostics and
+   (`platform_log_analytics_workspace_id` and its cap alert) so protected diagnostics and
    cost guardrails are active first.
 2. Add the backup Storage Account Terraform configuration (private, Entra RBAC
    only, versioned, immutable) in a reviewed PR with mocked tests.

@@ -25,7 +25,7 @@ Follow the [naming decision](adr/0007-azure-platform-naming.md) for migrations.
    place it via `terraform/governance/` with a reviewed PR, temporary
    least-privilege placement grants, and owner-confirmed HCP apply.
 4. Route Activity Logs to the protected platform Log Analytics workspace
-   (`log-lz-pilot-platform-aue`), keep workload diagnostics in a separately
+   (`platform_log_analytics_workspace_id`), keep workload diagnostics in a separately
    capped workload workspace, and configure a monthly budget alert (alerts do
    not stop spend).
 5. Create phase-specific Entra OIDC `plan` and `apply` identities bound to the
@@ -198,7 +198,7 @@ Terraform or the private operations journal.
    Only the platform management identity may have the reviewed source-write and
    destination-link permissions needed for this diagnostic setting.
 3. Review the management plan for the exact managed-environment source,
-   `log-lz-pilot-aue` destination, dedicated-table destination type, and only
+   `workload_log_analytics_workspace_id` destination, dedicated-table destination type, and only
    `ContainerAppConsoleLogs` plus `ContainerAppSystemLogs`. This application
    route is platform-owned but shares workload capacity; the separately gated
    `workload-smoke` and baseline routes remain distinct platform-controlled
@@ -211,7 +211,7 @@ Terraform or the private operations journal.
    `platform_log_analytics_workspace_id`, then verify backup health and alert
    delivery after its separately approved apply.
 5. After removing every historical workload assignment, regenerate both primary
-   and secondary keys of `log-lz-pilot-aue` without listing them. Verify both
+   and secondary keys of the workspace identified by `workload_log_analytics_workspace_id` without listing them. Verify both
    previous keys are rejected and confirm platform-owned smoke, baseline and
    Stock Compare diagnostics still arrive. Keep import, preflight, rotation and
    delivery evidence in the private operations journal.

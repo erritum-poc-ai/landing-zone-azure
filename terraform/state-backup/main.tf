@@ -9,6 +9,34 @@ terraform {
   }
 }
 
+variable "backup_resource_group_name" {
+  description = "Existing backup resource group name. Preserve the exact Azure value in HCP Terraform."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,89}$", var.backup_resource_group_name))
+    error_message = "Provide a valid backup resource group name."
+  }
+}
+
+variable "approved_log_workspace_ids" {
+  description = "Platform-controlled ARM IDs from the applied management outputs. Supply separately from the requested diagnostic destination."
+  type        = object({ workload = string, platform = string })
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition = try(
+      lower(var.approved_log_workspace_ids.workload) != lower(var.approved_log_workspace_ids.platform) &&
+      alltrue([for id in var.approved_log_workspace_ids :
+        can(regex("(?i)^/subscriptions/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$", id))
+      ]), false
+    )
+    error_message = "Provide distinct workload and platform Log Analytics ARM IDs from management."
+  }
+}
+
 variable "tenant_id" {
   description = "Approved Entra tenant UUID. Set only in HCP Terraform."
   type        = string
@@ -75,7 +103,7 @@ variable "environment_tag" {
 variable "cost_centre_tag" {
   description = "Value for the required cost-centre tag."
   type        = string
-  default     = "azure-pilot"
+  default     = "azure-platform"
   nullable    = false
 }
 
@@ -162,19 +190,8 @@ variable "log_analytics_workspace_id" {
   nullable    = false
 
   validation {
-    condition = can(regex(
-      "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
-      var.log_analytics_workspace_id
-    ))
-    error_message = "log_analytics_workspace_id must be a valid Log Analytics workspace ARM resource ID."
-  }
-
-  validation {
-    condition = endswith(
-      lower(var.log_analytics_workspace_id),
-      "/resourcegroups/rg-lz-pilot-management-aue/providers/microsoft.operationalinsights/workspaces/log-lz-pilot-platform-aue"
-    )
-    error_message = "log_analytics_workspace_id must select log-lz-pilot-platform-aue, never the workload ingestion workspace."
+    condition     = lower(var.log_analytics_workspace_id) == lower(var.approved_log_workspace_ids.platform)
+    error_message = "The diagnostic destination must match the approved platform Log Analytics workspace ID."
   }
 }
 
@@ -263,7 +280,7 @@ locals {
 
 resource "azapi_resource" "backup_rg" {
   type      = "Microsoft.Resources/resourceGroups@2024-03-01"
-  name      = "rg-lz-pilot-state-backup-aue"
+  name      = var.backup_resource_group_name
   parent_id = local.subscription_scope
   location  = var.location
   tags      = local.common_tags

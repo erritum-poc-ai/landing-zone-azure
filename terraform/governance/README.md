@@ -1,11 +1,11 @@
 # Platform governance: management group hierarchy and subscription placement
 
 This governance root defines six baseline management groups (`lz-root`,
-`lz-platform`, `lz-landing-zones`, `lz-pilot`, `lz-nonprod`, `lz-prod`) and
-places the approved initial subscription under `lz-pilot`, as defined in the
+`lz-platform`, `lz-landing-zones`, **Initial non-production**, `lz-nonprod`, `lz-prod`) and
+places the approved initial subscription under **Initial non-production**, as defined in the
 [foundation design](../../docs/foundation-design.md) and
 [ADR-0006](../../docs/adr/0006-governance-policy-and-finops.md). It defines and
-assigns baseline Azure Policy at `lz-pilot` (all four Phase 1 rules promoted in
+assigns baseline Azure Policy at **Initial non-production** (all four Phase 1 rules promoted in
 place from Audit to Deny after compliance verification, plus two extended-tag
 Audit rules) and defines all six shared rules in Deny mode at `lz-landing-zones` so
 `lz-nonprod` and `lz-prod` inherit guardrails before any new subscriptions are
@@ -63,7 +63,7 @@ of the initial bootstrap plan criteria above.
 ## Policy rollout
 
 - Verify the subscription association is already managed by Terraform under
-  `lz-pilot`. Inventory inherited policies, exemptions, and deny assignments.
+  **Initial non-production**. Inventory inherited policies, exemptions, and deny assignments.
   Verify `Microsoft.PolicyInsights` registration for the initial subscription
   before rollout so compliance can be checked after apply.
 - The four custom definitions and assignments cover Australia East placement,
@@ -77,10 +77,10 @@ of the initial bootstrap plan criteria above.
   blob public access explicitly false and public network access explicitly
   disabled. These rules do not remediate resources.
 - Verify the plan identity can read policies and that the apply identity has
-  policy definition and assignment read/write at `lz-pilot` only, in addition
+  policy definition and assignment read/write at **Initial non-production** only, in addition
   to its existing governance rights. Do not restore Owner or grant policy
   write at Tenant Root Group to unblock an apply.
-- On first Audit rollout, accept only four `lz-pilot` definition creates and
+- On first Audit rollout, accept only four **Initial non-production** definition creates and
   four matching assignment creates, with no hierarchy, subscription placement,
   or inherited policy changes. Every initial rule uses effect `audit` and
   `DoNotEnforce` with no remediation identity.

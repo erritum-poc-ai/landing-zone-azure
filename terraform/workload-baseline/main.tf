@@ -9,6 +9,23 @@ terraform {
   }
 }
 
+variable "approved_log_workspace_ids" {
+  description = "Platform-controlled ARM IDs from the applied management outputs. Supply separately from the requested diagnostic destination."
+  type        = object({ workload = string, platform = string })
+  sensitive   = true
+  default     = null
+
+  validation {
+    condition = var.approved_log_workspace_ids == null || try(
+      lower(var.approved_log_workspace_ids.workload) != lower(var.approved_log_workspace_ids.platform) &&
+      alltrue([for id in var.approved_log_workspace_ids :
+        can(regex("(?i)^/subscriptions/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$", id))
+      ]), false
+    )
+    error_message = "Provide distinct workload and platform Log Analytics ARM IDs from management."
+  }
+}
+
 variable "org" {
   description = "GitHub organization name for the org tag."
   type        = string
@@ -158,14 +175,8 @@ variable "log_analytics_workspace_id" {
   default     = null
 
   validation {
-    condition = var.log_analytics_workspace_id == null || (
-      can(regex(
-        "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
-        var.log_analytics_workspace_id
-      )) &&
-      !try(endswith(lower(var.log_analytics_workspace_id), "/workspaces/log-lz-pilot-platform-aue"), false)
-    )
-    error_message = "log_analytics_workspace_id must be a valid workload workspace ARM ID, not the protected platform workspace."
+    condition     = var.log_analytics_workspace_id == null || try(lower(var.log_analytics_workspace_id) == lower(var.approved_log_workspace_ids.workload), false)
+    error_message = "The diagnostic destination must match the approved workload Log Analytics workspace ID."
   }
 }
 

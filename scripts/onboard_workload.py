@@ -422,7 +422,7 @@ def _render_hcp_snippet(manifest: dict[str, Any]) -> str:
             "### Operational enrollment",
             "",
             "- [ ] Enroll HCP workspace(s) in `state-backup` coverage.",
-            "- [ ] Route diagnostic logs to the workload-only `log-lz-pilot-aue`; never use `log-lz-pilot-platform-aue`; verify cap-alert coverage.",
+            "- [ ] Use the management root outputs to route diagnostic logs to the workload-only `workload_log_analytics_workspace_id`; never use `platform_log_analytics_workspace_id`; verify cap-alert coverage.",
             "- [ ] Separately review workspace creation, RBAC and platform-approved API runs scoped to `infra/<env>/`.",
             "- [ ] Keep auto-apply and automatic speculative plans disabled; owner approves every exact apply plan.",
             "- [ ] If GitHub OIDC artifact deployment is proposed, separately verify environment branch restrictions and approvals; environment subjects do not encode branches.",

@@ -47,7 +47,7 @@ Before any live change, independently review:
 
 1. **Scope and inherited guardrails.** Choose and approve the subscription,
    management group and resource group; compare inherited policies, denies and
-   RBAC at the actual target. `lz-pilot` policy does not apply to a subscription
+   RBAC at the actual target. **Initial non-production** policy does not apply to a subscription
    placed directly under its parent `lz-landing-zones`. Shared dev and dedicated
    production/sensitive subscription patterns are proposals; staging is
    undecided. Check billing, quotas, cost and rollback.

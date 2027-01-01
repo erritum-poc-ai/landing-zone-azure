@@ -7,12 +7,11 @@ with phase-specific Entra ID OIDC identities.
 ## Azure platform operations
 
 Start with the [CAF design areas and review checklist](docs/platform-operations.md).
-The target HCP project name is `azure-platform`. The management and workload
-smoke roots use it as their default cost centre. Set `cost_centre_tag` to
-the existing value in those workspaces to avoid retagging resources.
+The default HCP project for state backups and the default cost centre for
+management, workload smoke and state backups are `azure-platform`.
 
-The [state backup configuration](terraform/state-backup/README.md) keeps its
-current project, workspace inventory, cost centre and Entra export prefix.
+Before planning an existing deployment, pin the current `cost_centre_tag` and
+[backup settings](terraform/state-backup/README.md) in HCP Terraform.
 Keep existing OIDC subjects and backup paths until the
 [migration checks](docs/adr/0007-azure-platform-naming.md) pass.
 
@@ -43,13 +42,26 @@ Keep existing OIDC subjects and backup paths until the
 - [Deployment plan: `stock-compare` (`dev`)](docs/stock-compare-dev.md)
 - Tracking issues: [landing-zone rollout (#1)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/1) · [state backups (#7)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/7) · [org onboarding scaffold (#34)](https://github.com/erritum-poc-ai/landing-zone-azure/issues/34)
 
+## Resolving deployed names
+
+**Initial non-production** refers to the original management
+group under `lz-landing-zones` (deployed display name `Pilot`). Verify its ID against `azapi_resource.pilot`
+in the governance state before using it for placement or policy changes.
+
+Use the latest applied HCP outputs for resource names and IDs. The management
+root provides `management_resource_group_name`, `workload_log_analytics_workspace_id`
+and `platform_log_analytics_workspace_id`. The state-backup and workload-smoke
+roots provide `backup_resource_group_name` and `workload_resource_group_name`
+respectively. Supply the deployed names through [private HCP inputs](docs/legacy-name-migration.md#required-hcp-terraform-inputs).
+Test fixtures use synthetic names.
+
 ## Terraform roots and jobs
 
-- [Governance](terraform/governance/) defines platform and workload branches, including `lz-pilot`, `lz-nonprod` and `lz-prod` under `lz-landing-zones`. [Policy definitions](terraform/governance/policy.tf) specify six shared Deny rules plus four Deny and two Audit rules at the initial scope.
+- [Governance](terraform/governance/) defines platform and workload branches, including **Initial non-production**, `lz-nonprod` and `lz-prod` under `lz-landing-zones`. [Policy definitions](terraform/governance/policy.tf) specify six shared Deny rules plus four Deny and two Audit rules at the initial scope.
 - [HCP administration](terraform/hcp-admin/) defines projects, workspaces and access. The [workload baseline](terraform/workload-baseline/) supplies reusable environment configuration.
 - [`terraform/management/`](terraform/management/): capacity-isolated workload
-  (`log-lz-pilot-aue`) and protected platform
-  (`log-lz-pilot-platform-aue`) Log Analytics workspaces, Activity Log
+  (`workload_log_analytics_workspace_id`) and protected platform
+  (`platform_log_analytics_workspace_id`) Log Analytics workspaces, Activity Log
   diagnostics, cap alerts, and monthly budget alerts.
 - [`terraform/state-backup/`](terraform/state-backup/): isolated backup storage (locked 90-day immutability, default-deny subnet ACL, shared keys off), Key Vault, VNet, Flex Consumption Python 3.13 function app, and 26-hour missing-backup alert.
 - [`terraform/cloudflare-shared/`](terraform/cloudflare-shared/) and [`terraform/cloudflare-apps/`](terraform/cloudflare-apps/): inert Cloudflare provider v5 scaffolds for shared zone/DNS baselines and per-app DNS/Access (no live IDs committed).

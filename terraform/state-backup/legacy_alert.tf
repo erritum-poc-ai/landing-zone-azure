@@ -20,7 +20,8 @@ variable "enable_legacy_backup_alert" {
 }
 
 locals {
-  legacy_log_workspace_id     = replace(var.log_analytics_workspace_id, "/(?i)log-lz-pilot-platform-aue$/", "log-lz-pilot-aue")
+  platform_alert_import_id    = "${local.subscription_scope}/resourceGroups/${var.backup_resource_group_name}/providers/Microsoft.Insights/scheduledQueryRules/alert-lz-state-backup-platform-missing?api-version=2023-12-01"
+  legacy_log_workspace_id     = var.approved_log_workspace_ids.workload
   legacy_missing_backup_query = <<-KQL
     StorageBlobLogs
     | where TimeGenerated > ago(26h)
@@ -98,5 +99,5 @@ variable "adopt_platform_backup_alert" {
 import {
   for_each = var.adopt_platform_backup_alert ? toset(["pilot"]) : toset([])
   to       = azapi_resource.platform_missing_backup_alert
-  id       = "${local.subscription_scope}/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Insights/scheduledQueryRules/alert-lz-state-backup-platform-missing?api-version=2023-12-01"
+  id       = local.platform_alert_import_id
 }

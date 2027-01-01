@@ -3,6 +3,10 @@ mock_provider "azapi" {
 }
 
 variables {
+  approved_log_workspace_ids = {
+    workload = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+    platform = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
+  }
   repo                    = "example-app"
   environment             = "dev"
   archetype               = "static-web"
@@ -76,7 +80,7 @@ run "worker_archetype_creates_private_storage_and_normalized_diagnostics" {
     enable_resources            = true
     archetype                   = "worker"
     worker_storage_account_name = "stexampledev001"
-    log_analytics_workspace_id  = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+    log_analytics_workspace_id  = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
   }
 
   assert {
@@ -141,7 +145,7 @@ run "reject_worker_without_storage_name" {
   variables {
     enable_resources           = true
     archetype                  = "worker"
-    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
   }
 
   expect_failures = [azapi_resource.worker_storage]
@@ -166,8 +170,60 @@ run "reject_worker_platform_law" {
     enable_resources            = true
     archetype                   = "worker"
     worker_storage_account_name = "stexampledev001"
-    log_analytics_workspace_id  = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
+    log_analytics_workspace_id  = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
   }
 
   expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "reject_wrong_log_subscription" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/subscriptions/11111111-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+  }
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "reject_wrong_log_group" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-other-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+  }
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "accept_workspace_id_case_variation" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/SUBSCRIPTIONS/00000000-0000-0000-0000-000000000002/RESOURCEGROUPS/RG-LZ-EXAMPLE-MANAGEMENT-AUE/PROVIDERS/MICROSOFT.OPERATIONALINSIGHTS/WORKSPACES/LOG-LZ-EXAMPLE-AUE"
+  }
+
+}
+
+run "reject_shared_destinations" {
+  command = plan
+  variables {
+    approved_log_workspace_ids = {
+      workload = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+      platform = "/SUBSCRIPTIONS/00000000-0000-0000-0000-000000000002/RESOURCEGROUPS/RG-LZ-EXAMPLE-MANAGEMENT-AUE/PROVIDERS/MICROSOFT.OPERATIONALINSIGHTS/WORKSPACES/LOG-LZ-EXAMPLE-AUE"
+    }
+  }
+  expect_failures = [var.approved_log_workspace_ids]
+}
+
+run "reject_unapproved_destination" {
+  command = plan
+  variables {
+    approved_log_workspace_ids = null
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+  }
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "static_site_needs_no_logging_inputs" {
+  command = plan
+  variables {
+    approved_log_workspace_ids = null
+  }
+
 }

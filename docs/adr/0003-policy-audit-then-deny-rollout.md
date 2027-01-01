@@ -12,7 +12,7 @@ requirements are not validated first.
 
 ## Decision
 
-1. Assign all Phase 1 Azure Policies at the `lz-pilot` management group scope
+1. Assign all Phase 1 Azure Policies at the **Initial non-production** management group scope
    (never Tenant Root Group).
 2. Deploy every new policy assignment first in Audit / `DoNotEnforce` mode,
    observe Azure Policy compliance state, and verify any required global

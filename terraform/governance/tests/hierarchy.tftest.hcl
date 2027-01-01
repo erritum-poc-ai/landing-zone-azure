@@ -3,8 +3,9 @@ mock_provider "azapi" {
 }
 
 variables {
-  tenant_id       = "00000000-0000-0000-0000-000000000001"
-  subscription_id = "00000000-0000-0000-0000-000000000002"
+  initial_management_group_id = "lz-example"
+  tenant_id                   = "00000000-0000-0000-0000-000000000001"
+  subscription_id             = "00000000-0000-0000-0000-000000000002"
 }
 
 override_resource {
@@ -35,7 +36,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.pilot
   values = {
-    id = "/providers/Microsoft.Management/managementGroups/lz-pilot"
+    id = "/providers/Microsoft.Management/managementGroups/lz-example"
   }
 }
 
@@ -72,7 +73,7 @@ run "build_the_pilot_hierarchy" {
 
   assert {
     condition = (
-      azapi_resource.pilot.name == "lz-pilot" &&
+      azapi_resource.pilot.name == "lz-example" &&
       azapi_resource.pilot.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id &&
       toset(keys(azapi_resource.workload_group)) == toset(["lz-nonprod", "lz-prod"]) &&
       alltrue([
@@ -84,7 +85,7 @@ run "build_the_pilot_hierarchy" {
         group.parent_id == "/" && group.type == "Microsoft.Management/managementGroups@2023-04-01"
       ])
     )
-    error_message = "lz-pilot, lz-nonprod, and lz-prod must be under Landing Zones, and each group must use the tenant-scoped management group API."
+    error_message = "Initial non-production, lz-nonprod, and lz-prod must be under Landing Zones, and each group must use the tenant-scoped management group API."
   }
 
   assert {
@@ -93,7 +94,7 @@ run "build_the_pilot_hierarchy" {
       azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
       azapi_resource.pilot_subscription_placement.name == var.subscription_id
     )
-    error_message = "The approved initial subscription must be placed directly under lz-pilot."
+    error_message = "The approved initial subscription must be placed directly under the initial non-production group."
   }
 }
 
@@ -189,7 +190,7 @@ run "pilot_policy_enforces_all_verified_rules" {
         !can(azapi_resource.pilot_extended_audit_assignment[key].body.identity)
       ])
     )
-    error_message = "ADR-0006 extended tag policies must stay in Audit/Default mode scoped to lz-pilot with no remediation identity."
+    error_message = "ADR-0006 extended tag policies must stay in Audit/Default mode scoped to the initial non-production group with no remediation identity."
   }
 
   assert {
@@ -372,4 +373,12 @@ run "audit_storage_only_in_the_backup_subscription" {
     ])
     error_message = "Require private data access and audit permissive firewall defaults, bypasses and IP exceptions on reachable endpoints."
   }
+}
+
+run "reject_invalid_initial_management_group_id" {
+  command = plan
+  variables {
+    initial_management_group_id = ""
+  }
+  expect_failures = [var.initial_management_group_id]
 }

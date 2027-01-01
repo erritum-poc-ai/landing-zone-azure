@@ -13,7 +13,7 @@ class AdministrationCloud(FakeCloud):
 
     def _hcp(self, path):
         if path == "/api/v2/organizations/org/projects":
-            return reply({"data": [{"id": "prj-1", "attributes": {"name": "azure-pilot"}},
+            return reply({"data": [{"id": "prj-1", "attributes": {"name": "azure-platform"}},
                                    {"id": "prj-2", "attributes": {"name": ADMIN}}]})
         name = path.split("/")[-1]
         if name in NAMES and path.startswith("/api/v2/workspaces/"):
@@ -31,7 +31,7 @@ class AdministrationTests(unittest.TestCase):
     def setUp(self):
         self.cloud = AdministrationCloud()
         self.cloud.admin_requests = []
-        self.env = dict(ENVIRONMENT, HCP_PROJECT="azure-pilot," + ADMIN)
+        self.env = dict(ENVIRONMENT, HCP_PROJECT="azure-platform," + ADMIN)
         for key in ("EXPECTED_WORKSPACES", "PLATFORM_WORKSPACES"):
             self.env[key] = json.dumps({**json.loads(self.env[key]), ADMIN: NAMES})
         self.bind(None)
@@ -46,7 +46,7 @@ class AdministrationTests(unittest.TestCase):
     def test_empty_workspace_is_observed_without_claiming_a_copy(self):
         self.cloud.run(environment=self.env)
         self.assertTrue(self.cloud.paths(f"{ADMIN}/cloudflare-credentials/"))
-        self.assertTrue(self.cloud.paths("azure-pilot/governance/"))
+        self.assertTrue(self.cloud.paths("azure-platform/governance/"))
         self.assertFalse(self.cloud.paths(f"{ADMIN}/github-admin/"))
         self.assertTrue(self.cloud.paths(f"workspace-runs/{ADMIN}/github-admin/github-admin/awaiting-first-state/"))
 
@@ -81,6 +81,6 @@ class AdministrationTests(unittest.TestCase):
         self.assertFalse(self.cloud.admin_requests)
 
     def test_reject_misrouted_workspace(self):
-        self.env["PLATFORM_WORKSPACES"] = json.dumps({"azure-pilot": [], ADMIN: NAMES[:1]})
+        self.env["PLATFORM_WORKSPACES"] = json.dumps({"azure-platform": [], ADMIN: NAMES[:1]})
         with self.assertRaisesRegex(RuntimeError, "administration scope"):
             self.cloud.run(environment=self.env, scope="workload")

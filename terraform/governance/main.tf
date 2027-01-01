@@ -9,6 +9,17 @@ terraform {
   }
 }
 
+variable "initial_management_group_id" {
+  description = "Existing initial management group id. Preserve the exact Azure value in HCP Terraform."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_.()-]{0,89}$", var.initial_management_group_id))
+    error_message = "Provide a valid initial management group id."
+  }
+}
+
 variable "tenant_id" {
   description = "ID of the approved Entra tenant and its Azure Tenant Root Group. Set only in HCP Terraform."
   type        = string
@@ -22,7 +33,7 @@ variable "tenant_id" {
 }
 
 variable "subscription_id" {
-  description = "Approved initial subscription UUID for provider configuration and placement under lz-pilot."
+  description = "Approved initial subscription UUID for provider configuration and placement in the initial non-production management group."
   type        = string
   sensitive   = true
   nullable    = false
@@ -129,7 +140,7 @@ resource "azapi_resource" "branch" {
 
 resource "azapi_resource" "pilot" {
   type      = local.management_group_type
-  name      = "lz-pilot"
+  name      = var.initial_management_group_id
   parent_id = "/"
   body = {
     properties = {

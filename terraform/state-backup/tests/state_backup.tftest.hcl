@@ -3,18 +3,23 @@ mock_provider "azapi" {
 }
 
 variables {
+  approved_log_workspace_ids = {
+    workload = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+    platform = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
+  }
+  backup_resource_group_name = "rg-lz-example-state-backup-aue"
   workspace_bindings = {
-    "azure-pilot/governance"           = { id = "ws-test0", lineage = "example" }
-    "azure-pilot/management"           = { id = "ws-test1", lineage = "example" }
-    "azure-pilot/state-backup"         = { id = "ws-test2", lineage = "example" }
-    "azure-pilot/workload-smoke"       = { id = "ws-test3", lineage = "example" }
-    "azure-pilot/tag-smoke"            = { id = "ws-test4", lineage = "example" }
-    "azure-pilot/cloudflare-apps"      = { id = "ws-test5", lineage = "example" }
-    "azure-pilot/pucca-avatar-studio"  = { id = "ws-test6", lineage = "example" }
-    "azure-pilot/stock-compare-dev"    = { id = "ws-test7", lineage = "example" }
-    "azure-pilot/abs-explorer-staging" = { id = "ws-test8", lineage = "example" }
-    "azure-pilot/abs-explorer-prod"    = { id = "ws-test9", lineage = "example" }
-    "lz-workloads/app-dev"             = { id = "ws-other", lineage = "example" }
+    "azure-platform/governance"           = { id = "ws-test0", lineage = "example" }
+    "azure-platform/management"           = { id = "ws-test1", lineage = "example" }
+    "azure-platform/state-backup"         = { id = "ws-test2", lineage = "example" }
+    "azure-platform/workload-smoke"       = { id = "ws-test3", lineage = "example" }
+    "azure-platform/tag-smoke"            = { id = "ws-test4", lineage = "example" }
+    "azure-platform/cloudflare-apps"      = { id = "ws-test5", lineage = "example" }
+    "azure-platform/pucca-avatar-studio"  = { id = "ws-test6", lineage = "example" }
+    "azure-platform/stock-compare-dev"    = { id = "ws-test7", lineage = "example" }
+    "azure-platform/abs-explorer-staging" = { id = "ws-test8", lineage = "example" }
+    "azure-platform/abs-explorer-prod"    = { id = "ws-test9", lineage = "example" }
+    "lz-workloads/app-dev"                = { id = "ws-other", lineage = "example" }
   }
 
   tenant_id                  = "00000000-0000-0000-0000-000000000001"
@@ -23,14 +28,14 @@ variables {
   storage_account_name       = "stlzpstatebak0001"
   budget_start_date          = "2026-12-01"
   budget_alert_emails        = ["alerts@example.com"]
-  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
+  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
 }
 
 override_resource {
   override_during = plan
   target          = azapi_resource.backup_rg
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue"
   }
 }
 
@@ -38,7 +43,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.backup_storage_account
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Storage/storageAccounts/stlzpstatebak0001"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Storage/storageAccounts/stlzpstatebak0001"
   }
 }
 
@@ -46,7 +51,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.backup_vnet
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Network/virtualNetworks/vnet-lz-backup-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Network/virtualNetworks/vnet-lz-backup-aue"
   }
 }
 
@@ -54,7 +59,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.job_nsg
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Network/networkSecurityGroups/nsg-lz-backup-job-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Network/networkSecurityGroups/nsg-lz-backup-job-aue"
   }
 }
 
@@ -62,7 +67,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.job_identity
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-lz-state-backup-job"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-lz-state-backup-job"
     output = {
       properties = {
         clientId    = "00000000-0000-0000-0000-000000000004"
@@ -77,10 +82,11 @@ run "build_immutable_restricted_backup_storage" {
 
   assert {
     condition = (
-      azapi_resource.backup_rg.name == "rg-lz-pilot-state-backup-aue" &&
+      local.platform_alert_import_id == "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Insights/scheduledQueryRules/alert-lz-state-backup-platform-missing?api-version=2023-12-01" &&
+      azapi_resource.backup_rg.name == "rg-lz-example-state-backup-aue" &&
       azapi_resource.backup_rg.location == "australiaeast" &&
       azapi_resource.backup_rg.tags["environment"] == "pilot" &&
-      azapi_resource.backup_rg.tags["cost-centre"] == "azure-pilot" &&
+      azapi_resource.backup_rg.tags["cost-centre"] == "azure-platform" &&
       azapi_resource.backup_rg.tags["data-classification"] == "restricted" &&
       azapi_resource.backup_rg.tags["org"] == "erritum-poc-ai" &&
       azapi_resource.backup_rg.tags["repo"] == "landing-zone-azure" &&
@@ -271,7 +277,7 @@ run "build_locked_down_backup_job" {
       azapi_resource.missing_workspace_backup_alert.body.properties.enabled == true &&
       azapi_resource.missing_workspace_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "ExpectedWorkspaces = datatable") &&
-      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "\"azure-pilot\", \"governance\"") &&
+      strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "\"azure-platform\", \"governance\"") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "/tfstate-backups/workspace-runs/") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "Status == \"copied\"") &&
       strcontains(azapi_resource.missing_workspace_backup_alert.body.properties.criteria.allOf[0].query, "join kind=leftanti") &&
@@ -348,7 +354,7 @@ run "reject_workload_log_workspace" {
   command = plan
 
   variables {
-    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
   }
 
   expect_failures = [var.log_analytics_workspace_id]
@@ -378,24 +384,24 @@ run "support_multiple_hcp_projects_and_prefixes" {
   command = plan
 
   variables {
-    hcp_projects = ["azure-pilot", "lz-workloads"]
+    hcp_projects = ["azure-platform", "lz-workloads"]
     expected_workspaces = {
-      azure-pilot  = ["governance", "management"]
-      lz-workloads = ["app-dev"]
+      azure-platform = ["governance", "management"]
+      lz-workloads   = ["app-dev"]
     }
     platform_workspaces = {
-      azure-pilot  = ["governance", "management"]
-      lz-workloads = []
+      azure-platform = ["governance", "management"]
+      lz-workloads   = []
     }
-    export_app_name_prefixes = ["app-azure-pilot-", "app-lz-"]
+    export_app_name_prefixes = ["app-azure-platform-", "app-lz-"]
   }
 
   assert {
     condition = (
-      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "HCP_PROJECT"]) == "azure-pilot,lz-workloads" &&
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "HCP_PROJECT"]) == "azure-platform,lz-workloads" &&
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPECTED_WORKSPACES"]) == jsonencode(var.expected_workspaces) &&
       one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "PLATFORM_WORKSPACES"]) == jsonencode(var.platform_workspaces) &&
-      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_APP_NAME_PREFIX"]) == "app-azure-pilot-,app-lz-"
+      one([for setting in azapi_resource.backup_job.body.properties.siteConfig.appSettings : setting.value if setting.name == "EXPORT_APP_NAME_PREFIX"]) == "app-azure-platform-,app-lz-"
     )
     error_message = "Multiple projects must preserve inventory, routing and Entra export settings."
   }
@@ -415,7 +421,7 @@ run "reject_missing_project_inventory" {
   command = plan
 
   variables {
-    hcp_projects = ["azure-pilot", "lz-workloads"]
+    hcp_projects = ["azure-platform", "lz-workloads"]
   }
 
   expect_failures = [var.expected_workspaces]
@@ -426,7 +432,7 @@ run "reject_platform_name_missing_from_inventory" {
 
   variables {
     expected_workspaces = {
-      azure-pilot = ["management", "state-backup"]
+      azure-platform = ["management", "state-backup"]
     }
   }
 
@@ -437,7 +443,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.alert_action_group
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Insights/actionGroups/ag-backup"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Insights/actionGroups/ag-backup"
   }
 }
 
@@ -475,7 +481,7 @@ run "disable_only_the_retained_legacy_alert" {
       !azapi_resource.missing_backup_alert[0].body.properties.enabled &&
       azapi_resource.missing_backup_alert[0].identity[0].type == "SystemAssigned" &&
       azapi_resource.missing_backup_alert[0].body.properties.actions.actionGroups == [azapi_resource.alert_action_group.id] &&
-      azapi_resource.missing_backup_alert[0].body.properties.scopes == ["/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"] &&
+      azapi_resource.missing_backup_alert[0].body.properties.scopes == ["/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"] &&
       azapi_resource.missing_backup_alert[0].body.properties.criteria.allOf[0].threshold == 1 &&
       azapi_resource.platform_missing_backup_alert.name == "alert-lz-state-backup-platform-missing" &&
       azapi_resource.platform_missing_backup_alert.body.properties.scopes == [var.log_analytics_workspace_id] &&
@@ -520,7 +526,7 @@ run "preserve_rollback_and_separate_jobs" {
     condition = (
       azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.value == "https://${azapi_resource.host_storage_account.name}.blob.core.windows.net/app-package" &&
       azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.type == "BlobContainer" &&
-      azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.authentication.userAssignedIdentityResourceId == "/subscriptions/00000000-0000-0000-0000-000000000002/resourcegroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-lz-state-backup-job" &&
+      azapi_resource.backup_job.body.properties.functionAppConfig.deployment.storage.authentication.userAssignedIdentityResourceId == "/subscriptions/00000000-0000-0000-0000-000000000002/resourcegroups/rg-lz-example-state-backup-aue/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-lz-state-backup-job" &&
       length(azapi_resource.backup_vnet.body.properties.subnets) == 2 &&
       azapi_resource.backup_vnet.body.properties.subnets[1].properties.addressPrefix == "10.20.0.32/27" &&
       azapi_resource.backup_vnet.body.properties.subnets[1].properties.delegations[0].properties.serviceName == "Microsoft.App/environments" &&
@@ -541,8 +547,8 @@ run "administration_overlay" {
   }
   assert {
     condition = (
-      local.backup_projects == tolist(["azure-pilot", "platform-administration"]) &&
-      local.backup_inventory["azure-pilot"] == var.expected_workspaces["azure-pilot"] &&
+      local.backup_projects == tolist(["azure-platform", "platform-administration"]) &&
+      local.backup_inventory["azure-platform"] == var.expected_workspaces["azure-platform"] &&
       local.backup_platform["platform-administration"] == tolist(["cloudflare-credentials", "github-admin"]) &&
       local.backup_bindings["platform-administration/cloudflare-credentials"].lineage == "line-a" &&
       strcontains(local.missing_workspace_query, "ws-testCF") && strcontains(local.missing_workspace_query, "ws-testGH") &&
@@ -594,8 +600,8 @@ run "original_function_before_operator_release" {
   state_key = "receipt"
   command   = apply
   variables {
-    expected_workspaces     = { azure-pilot = ["governance"] }
-    platform_workspaces     = { azure-pilot = ["governance"] }
+    expected_workspaces     = { azure-platform = ["governance"] }
+    platform_workspaces     = { azure-platform = ["governance"] }
     retain_rollback_package = true
   }
 }
@@ -604,8 +610,8 @@ run "reject_unverified_inventory_change" {
   state_key = "receipt"
   command   = plan
   variables {
-    expected_workspaces     = { azure-pilot = ["governance"] }
-    platform_workspaces     = { azure-pilot = ["governance"] }
+    expected_workspaces     = { azure-platform = ["governance"] }
+    platform_workspaces     = { azure-platform = ["governance"] }
     retain_rollback_package = true
     administration_bindings = {
       cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
@@ -618,10 +624,10 @@ run "reject_unverified_inventory_change" {
 run "reject_partial_operator_receipt" {
   command = plan
   variables {
-    expected_workspaces       = { azure-pilot = ["governance"] }
-    platform_workspaces       = { azure-pilot = ["governance"] }
+    expected_workspaces       = { azure-platform = ["governance"] }
+    platform_workspaces       = { azure-platform = ["governance"] }
     retain_rollback_package   = true
-    verified_inventory_hashes = { HCP_PROJECT = sha256("azure-pilot") }
+    verified_inventory_hashes = { HCP_PROJECT = sha256("azure-platform") }
   }
   expect_failures = [azapi_resource.backup_job]
 }
@@ -630,19 +636,19 @@ run "verified_operator_release" {
   state_key = "receipt"
   command   = plan
   variables {
-    expected_workspaces     = { azure-pilot = ["governance"] }
-    platform_workspaces     = { azure-pilot = ["governance"] }
+    expected_workspaces     = { azure-platform = ["governance"] }
+    platform_workspaces     = { azure-platform = ["governance"] }
     retain_rollback_package = true
     administration_bindings = {
       cloudflare-credentials = { id = "ws-testCF", lineage = "line-a" }
       github-admin           = { id = "ws-testGH", lineage = null }
     }
     verified_inventory_hashes = {
-      HCP_PROJECT = sha256("azure-pilot,platform-administration")
-      EXPECTED_WORKSPACES = sha256(jsonencode(merge({ azure-pilot = ["governance"] }, {
+      HCP_PROJECT = sha256("azure-platform,platform-administration")
+      EXPECTED_WORKSPACES = sha256(jsonencode(merge({ azure-platform = ["governance"] }, {
         platform-administration = ["cloudflare-credentials", "github-admin"]
       })))
-      PLATFORM_WORKSPACES = sha256(jsonencode(merge({ azure-pilot = ["governance"] }, {
+      PLATFORM_WORKSPACES = sha256(jsonencode(merge({ azure-platform = ["governance"] }, {
         platform-administration = ["cloudflare-credentials", "github-admin"]
       })))
       WORKSPACE_BINDINGS = sha256(jsonencode(merge(var.workspace_bindings, {
@@ -653,8 +659,8 @@ run "verified_operator_release" {
   }
   assert {
     condition = (
-      azapi_resource.backup_job.body.properties.siteConfig.appSettings[10].value == "azure-pilot" &&
-      local.job_app_settings.HCP_PROJECT == "azure-pilot,platform-administration" &&
+      azapi_resource.backup_job.body.properties.siteConfig.appSettings[10].value == "azure-platform" &&
+      local.job_app_settings.HCP_PROJECT == "azure-platform,platform-administration" &&
       strcontains(local.missing_workspace_query, "ws-testCF")
     )
     error_message = "Avoid a site write while retaining the intended inventory for alerts."
@@ -665,7 +671,7 @@ override_resource {
   override_during = apply
   target          = azapi_resource.key_vault
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.KeyVault/vaults/testkey"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.KeyVault/vaults/testkey"
   }
 }
 
@@ -673,7 +679,7 @@ override_resource {
   override_during = apply
   target          = azapi_resource.package_storage_account
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testpackage"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testpackage"
   }
 }
 
@@ -681,7 +687,7 @@ override_resource {
   override_during = apply
   target          = azapi_resource.host_storage_account
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testhost"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Storage/storageAccounts/testhost"
   }
 }
 
@@ -689,6 +695,49 @@ override_resource {
   override_during = apply
   target          = azapi_resource.backup_job
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-state-backup-aue/providers/Microsoft.Web/sites/testbackup"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Web/sites/testbackup"
   }
+}
+
+run "reject_wrong_log_subscription" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/subscriptions/11111111-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
+  }
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "reject_wrong_log_group" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-other-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
+  }
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "accept_workspace_id_case_variation" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/SUBSCRIPTIONS/00000000-0000-0000-0000-000000000003/RESOURCEGROUPS/RG-LZ-EXAMPLE-MANAGEMENT-AUE/PROVIDERS/MICROSOFT.OPERATIONALINSIGHTS/WORKSPACES/LOG-LZ-EXAMPLE-PLATFORM-AUE"
+  }
+
+}
+
+run "reject_shared_destinations" {
+  command = plan
+  variables {
+    approved_log_workspace_ids = {
+      workload = "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
+      platform = "/SUBSCRIPTIONS/00000000-0000-0000-0000-000000000003/RESOURCEGROUPS/RG-LZ-EXAMPLE-MANAGEMENT-AUE/PROVIDERS/MICROSOFT.OPERATIONALINSIGHTS/WORKSPACES/LOG-LZ-EXAMPLE-PLATFORM-AUE"
+    }
+  }
+  expect_failures = [var.approved_log_workspace_ids]
+}
+
+run "reject_invalid_backup_resource_group_name" {
+  command = plan
+  variables {
+    backup_resource_group_name = ""
+  }
+  expect_failures = [var.backup_resource_group_name]
 }

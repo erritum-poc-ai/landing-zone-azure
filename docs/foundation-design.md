@@ -26,7 +26,7 @@ Framework (CAF) guidance.
 
 - Establish a lightweight CAF intermediate management group hierarchy below the
   Tenant Root Group and place the approved initial subscription under the
-  `lz-pilot` child group.
+  **Initial non-production** child group.
 - Enforce baseline Azure Policy guardrails at the initial management group scope
   (never at Tenant Root Group), starting in Audit / `DoNotEnforce` mode and
   moving to Deny only after compliance verification.
@@ -60,10 +60,10 @@ flowchart TB
   Root["Tenant Root Group (no baseline policies)"] --> LZRoot["lz-root (Intermediate Root)"]
   LZRoot --> Platform["lz-platform (Reserved for future Platform subscriptions)"]
   LZRoot --> LZs["lz-landing-zones"]
-  LZs --> Initial["lz-pilot (Initial Policy Scope)"]
+  LZs --> Initial["Initial non-production (initial policy scope)"]
   Initial --> Sub["Approved Non-Production Subscription"]
-  Sub --> RGMon["rg-lz-pilot-management-aue (Log Analytics)"]
-  Sub --> RGWkld["rg-lz-pilot-workload-smoke-aue (Private Storage Account)"]
+  Sub --> RGMon["Management resource group (Log Analytics)"]
+  Sub --> RGWkld["Smoke test resource group (private storage account)"]
 ```
 
 ### HCP Terraform workspace separation
@@ -74,9 +74,9 @@ principals (see [ADR-0001](adr/0001-hcp-terraform-and-oidc-execution.md)).
 
 | Workspace | Working directory | Manages | Scope |
 | --- | --- | --- | --- |
-| `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, `lz-pilot`), initial subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & `lz-pilot` |
-| `management` | `terraform/management` | Independently capped platform and workload Log Analytics workspaces (`australiaeast`, 90-day retention), platform-owned subscription and Stock Compare diagnostic settings, and monthly budget alert | Initial subscription, `rg-lz-pilot-management-aue`, and approved diagnostic sources |
-| `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to workload Log Analytics | `rg-lz-pilot-workload-smoke-aue` only |
+| `governance` | `terraform/governance` | Intermediate management groups (`lz-root`, `lz-platform`, `lz-landing-zones`, **Initial non-production**), initial subscription placement, and Azure Policy assignments | Tenant Root (one-time MG parent) & **Initial non-production** |
+| `management` | `terraform/management` | Independently capped platform and workload Log Analytics workspaces (`australiaeast`, 90-day retention), platform-owned subscription and Stock Compare diagnostic settings, and monthly budget alert | Initial subscription, `management_resource_group_name`, and approved diagnostic sources |
+| `workload-smoke` | `terraform/workload-smoke` | Private-only Storage Account (`australiaeast`, no public access) and storage diagnostic settings to workload Log Analytics | `workload_resource_group_name` only |
 
 Workspaces do not share Terraform state. Only non-secret resource IDs needed
 across layers (such as the Log Analytics workspace resource ID for diagnostic
@@ -123,7 +123,7 @@ flowchart LR
   - Plan identities receive read-only roles (`Reader` / `Management Group Reader`
     as required for the workspace scope).
   - Apply identities receive narrowly scoped write roles for their layer only
-    (for example, `Resource Policy Contributor` at `lz-pilot`, `Log Analytics
+    (for example, `Resource Policy Contributor` at **Initial non-production**, `Log Analytics
     Contributor` / `Monitoring Contributor` at the management resource group,
     and `Storage Account Contributor` at the workload resource group).
   - Do not grant subscription-wide `Owner` or `User Access Administrator` to
@@ -147,7 +147,7 @@ flowchart LR
 Complete the [subscription placement preflight, move, and import](subscription-placement.md)
 before rolling out baseline policy.
 
-Policies are assigned at the `lz-pilot` management group scope (never Tenant
+Policies are assigned at the **Initial non-production** management group scope (never Tenant
 Root Group) in two gated stages (see
 [ADR-0003](adr/0003-policy-audit-then-deny-rollout.md)):
 
@@ -163,7 +163,7 @@ Root Group) in two gated stages (see
    - Verify compliance results in Azure Policy and confirm zero unintended hits
      on existing bootstrap resources before advancing.
 2. **Stage B — Deny (`Default` enforcement):**
-   - Switch the verified assignments at `lz-pilot` to enforce.
+   - Switch the verified assignments at **Initial non-production** to enforce.
    - Record Azure Policy evaluation and propagation delays (~15–30 minutes) in
      the rollout runbook.
    - Document any required exemption with scope, owner, rationale, and expiry
@@ -173,8 +173,8 @@ Root Group) in two gated stages (see
 
 - **Capacity-isolated Log Analytics workspaces:** Platform-controlled workload
   smoke, baseline routes, and the Stock Compare managed-environment diagnostic
-  setting use `log-lz-pilot-aue`; platform, security, and backup-health signals
-  use `log-lz-pilot-platform-aue`. Both are deployed in `australiaeast` using
+  setting use `workload_log_analytics_workspace_id`; platform, security, and backup-health signals
+  use `platform_log_analytics_workspace_id`. Both are deployed in `australiaeast` using
   the `PerGB2018` SKU with **90-day retention** and independent 0.5 GB daily
   caps. Application-controlled identities receive no workspace-key retrieval
   access; the management root owns Stock Compare's cross-scope diagnostic route.
@@ -205,7 +205,7 @@ After `governance` (in Deny mode) and `management` are verified:
 2. **Policy enforcement test:** Verify through a non-applied plan or controlled
    negative test that attempting to deploy a resource in a disallowed region
    (for example, `eastus`) or without required tags is denied by Azure Policy at
-   `lz-pilot`.
+   **Initial non-production**.
 3. **Observability test:** Confirm the deployment's Activity Log entries and
    Storage diagnostic logs appear in the workload Log Analytics workspace and
    Activity Logs appear in the protected platform workspace.

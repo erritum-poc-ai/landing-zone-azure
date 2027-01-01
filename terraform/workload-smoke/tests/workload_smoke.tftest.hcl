@@ -3,18 +3,23 @@ mock_provider "azapi" {
 }
 
 variables {
-  tenant_id                  = "00000000-0000-0000-0000-000000000001"
-  subscription_id            = "00000000-0000-0000-0000-000000000002"
-  owner_tag                  = "platform-team"
-  storage_account_name       = "stlzpilotsmoke001"
-  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
+  approved_log_workspace_ids = {
+    workload = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+    platform = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
+  }
+  workload_resource_group_name = "rg-lz-example-workload-smoke-aue"
+  tenant_id                    = "00000000-0000-0000-0000-000000000001"
+  subscription_id              = "00000000-0000-0000-0000-000000000002"
+  owner_tag                    = "platform-team"
+  storage_account_name         = "stlzexamplesmoke001"
+  log_analytics_workspace_id   = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
 }
 
 override_resource {
   override_during = plan
   target          = azapi_resource.workload_rg[0]
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-workload-smoke-aue"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-workload-smoke-aue"
   }
 }
 
@@ -22,7 +27,7 @@ override_resource {
   override_during = plan
   target          = azapi_resource.storage_account[0]
   values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-workload-smoke-aue/providers/Microsoft.Storage/storageAccounts/stlzpilotsmoke001"
+    id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-workload-smoke-aue/providers/Microsoft.Storage/storageAccounts/stlzexamplesmoke001"
   }
 }
 
@@ -51,7 +56,7 @@ run "build_private_storage_smoke" {
   assert {
     condition = (
       azapi_resource.workload_rg[0].type == "Microsoft.Resources/resourceGroups@2025-04-01" &&
-      azapi_resource.workload_rg[0].name == "rg-lz-pilot-workload-smoke-aue" &&
+      azapi_resource.workload_rg[0].name == "rg-lz-example-workload-smoke-aue" &&
       azapi_resource.workload_rg[0].location == "australiaeast" &&
       azapi_resource.workload_rg[0].tags["environment"] == "pilot" &&
       azapi_resource.workload_rg[0].tags["cost-centre"] == "azure-platform" &&
@@ -128,8 +133,51 @@ run "reject_platform_log_analytics_workspace" {
   command = plan
 
   variables {
-    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-pilot-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-platform-aue"
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-platform-aue"
   }
 
   expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "reject_wrong_log_subscription" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/subscriptions/11111111-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+  }
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "reject_wrong_log_group" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-other-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+  }
+  expect_failures = [var.log_analytics_workspace_id]
+}
+
+run "accept_workspace_id_case_variation" {
+  command = plan
+  variables {
+    log_analytics_workspace_id = "/SUBSCRIPTIONS/00000000-0000-0000-0000-000000000002/RESOURCEGROUPS/RG-LZ-EXAMPLE-MANAGEMENT-AUE/PROVIDERS/MICROSOFT.OPERATIONALINSIGHTS/WORKSPACES/LOG-LZ-EXAMPLE-AUE"
+  }
+
+}
+
+run "reject_shared_destinations" {
+  command = plan
+  variables {
+    approved_log_workspace_ids = {
+      workload = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-management-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-example-aue"
+      platform = "/SUBSCRIPTIONS/00000000-0000-0000-0000-000000000002/RESOURCEGROUPS/RG-LZ-EXAMPLE-MANAGEMENT-AUE/PROVIDERS/MICROSOFT.OPERATIONALINSIGHTS/WORKSPACES/LOG-LZ-EXAMPLE-AUE"
+    }
+  }
+  expect_failures = [var.approved_log_workspace_ids]
+}
+
+run "reject_invalid_workload_resource_group_name" {
+  command = plan
+  variables {
+    workload_resource_group_name = ""
+  }
+  expect_failures = [var.workload_resource_group_name]
 }
