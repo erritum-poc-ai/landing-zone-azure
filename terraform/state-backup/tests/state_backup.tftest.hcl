@@ -741,3 +741,45 @@ run "reject_invalid_backup_resource_group_name" {
   }
   expect_failures = [var.backup_resource_group_name]
 }
+
+run "tag_merge_is_opt_in" {
+  command = plan
+  assert {
+    condition     = length(azapi_resource_action.merge_backup_cost_centre) == 0
+    error_message = "Normal plans must never run tag actions."
+  }
+}
+
+run "isolate_cost_centre_merge" {
+  command = plan
+  variables {
+    retain_legacy_backup_alert  = true
+    cost_centre_tag             = "previous"
+    backup_tag_migration_source = "previous"
+  }
+  assert {
+    condition = (
+      length(azapi_resource_action.merge_backup_cost_centre) == 15 &&
+      azapi_resource.job_identity.tags["cost-centre"] == "previous" &&
+      azapi_resource.backup_vnet.tags["cost-centre"] == "previous" &&
+      azapi_resource_action.merge_backup_cost_centre["group"].resource_id == "${azapi_resource.backup_rg.id}/providers/Microsoft.Resources/tags/default" &&
+      azapi_resource_action.merge_backup_cost_centre["identity"].resource_id == "${azapi_resource.job_identity.id}/providers/Microsoft.Resources/tags/default" &&
+      azapi_resource_action.merge_backup_cost_centre["network"].resource_id == "${azapi_resource.backup_vnet.id}/providers/Microsoft.Resources/tags/default" &&
+      alltrue([for a in azapi_resource_action.merge_backup_cost_centre :
+        a.type == "Microsoft.Resources/tags@2021-04-01" &&
+        a.method == "PATCH" && a.when == "apply" &&
+        jsonencode(a.body) == jsonencode({ operation = "Merge", properties = { tags = { cost-centre = "azure-platform" } } })
+      ])
+    )
+    error_message = "Only a single tag key may be merged on the original 15 scopes."
+  }
+}
+
+run "reject_stale_cost_centre" {
+  command = plan
+  variables {
+    retain_legacy_backup_alert  = true
+    backup_tag_migration_source = "stale"
+  }
+  expect_failures = [var.backup_tag_migration_source]
+}
