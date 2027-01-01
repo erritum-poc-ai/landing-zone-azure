@@ -372,3 +372,100 @@ run "reject_midmonth_parallel_budget" {
   }
   expect_failures = [var.parallel_monthly_budget]
 }
+
+run "monitoring_stage_off_by_default" {
+  command = plan
+  assert {
+    condition = (
+      length(azapi_resource.parallel_monitoring_rg) == 0 &&
+      length(azapi_resource.parallel_logs) == 0 &&
+      length(azapi_resource.parallel_action_group) == 0 &&
+      length(azapi_resource.parallel_cap_alert) == 0
+    )
+    error_message = "Staging requires explicit opt-in."
+  }
+}
+
+run "stage_monitoring_without_audit" {
+  command = plan
+  variables {
+    stage_parallel_monitoring = true
+  }
+  assert {
+    condition     = toset(keys(azapi_resource.parallel_logs)) == toset(["workload", "platform"]) && length(azapi_resource.parallel_cap_alert) == 2
+    error_message = "Omit the additional audit workspace when the original is absent."
+  }
+}
+
+run "stage_monitoring_preserves_live_routes" {
+  command = plan
+  variables {
+    stage_parallel_monitoring            = true
+    stock_compare_dev_vault_name         = "kv-example-dev"
+    enable_stock_compare_dev_diagnostics = true
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_monitoring_rg[0]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue" }
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_action_group[0]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.Insights/actionGroups/ag-lz-observability" }
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_logs["workload"]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-workload-aue" }
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_logs["platform"]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-protected-aue" }
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_logs["audit"]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-vault-audit-aue" }
+  }
+  assert {
+    condition = (
+      length(azapi_resource.parallel_logs) == 3 &&
+      length(distinct([for log in azapi_resource.parallel_logs : log.name])) == 3 &&
+      alltrue([for key, log in azapi_resource.parallel_logs :
+        log.parent_id == azapi_resource.parallel_monitoring_rg[0].id &&
+        log.body.properties.retentionInDays == 90 &&
+        log.body.properties.workspaceCapping.dailyQuotaGb == 0.5 &&
+        azapi_resource.parallel_cap_alert[key].identity[0].type == "SystemAssigned" &&
+        !azapi_resource.parallel_cap_alert[key].body.properties.enabled &&
+        azapi_resource.parallel_cap_alert[key].body.properties.scopes == [log.id] &&
+        azapi_resource.parallel_cap_alert[key].body.properties.actions.actionGroups == [azapi_resource.parallel_action_group[0].id]
+      ]) &&
+      azapi_resource.activity_log_diagnostics.body.properties.workspaceId == azapi_resource.platform_log_analytics.id &&
+      azapi_resource.stock_compare_dev_environment_logs[0].body.properties.workspaceId == azapi_resource.log_analytics.id &&
+      azapi_resource.stock_compare_dev_vault_audit[0].body.properties.workspaceId == azapi_resource.stock_audit_logs[0].id &&
+      output.platform_log_analytics_workspace_id == azapi_resource.platform_log_analytics.id &&
+      output.workload_log_analytics_workspace_id == azapi_resource.log_analytics.id
+    )
+    error_message = "Keep all three log streams isolated, preserve live destinations and leave new rules inactive."
+  }
+}
+
+run "reject_active_monitoring_group" {
+  command = plan
+  variables {
+    stage_parallel_monitoring      = true
+    management_resource_group_name = "RG-LZ-OBSERVABILITY-AUE"
+  }
+  expect_failures = [azapi_resource.parallel_monitoring_rg]
+}
+
+run "reject_active_workspace_name" {
+  command = plan
+  variables {
+    stage_parallel_monitoring = true
+    platform_workspace_name   = "LOG-LZ-WORKLOAD-AUE"
+  }
+  expect_failures = [azapi_resource.parallel_logs]
+}
