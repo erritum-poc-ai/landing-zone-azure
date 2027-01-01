@@ -281,3 +281,22 @@ run "protect_administration_name" {
   }
   expect_failures = [var.enable_platform_admin_workspaces]
 }
+
+run "preserves_explicit_project_tags_on_rename" {
+  command = plan
+  variables {
+    organization = "example-org"
+    projects = {
+      first  = { name = "new-first", rename_tags = {} }
+      second = { name = "new-second", rename_tags = { owner = "ops" } }
+    }
+  }
+
+  assert {
+    condition = (
+      length(tfe_project.managed["first"].tags) == 0 &&
+      tfe_project.managed["second"].tags == tomap({ owner = "ops" })
+    )
+    error_message = "Preserve the reviewed tag maps under the original project keys."
+  }
+}
