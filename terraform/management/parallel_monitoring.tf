@@ -81,9 +81,20 @@ resource "azapi_resource" "parallel_cap_alert" {
     properties = merge(azapi_resource.platform_law_daily_cap_alert.body.properties, {
       displayName = "Staged ${each.key} Log Analytics approaching daily cap"
       description = "Review ${each.key} ingestion before the independent daily quota is reached."
-      enabled     = false
+      enabled     = contains(var.active_parallel_cap_alerts, each.key)
       scopes      = [azapi_resource.parallel_logs[each.key].id]
       actions     = { actionGroups = [azapi_resource.parallel_action_group[0].id] }
     })
+  }
+}
+
+variable "active_parallel_cap_alerts" {
+  description = "Cumulative list of tested alert identities to activate after delivery verification."
+  type        = set(string)
+  default     = []
+  nullable    = false
+  validation {
+    condition     = length(setsubtract(var.active_parallel_cap_alerts, keys(local.parallel_monitoring_targets))) == 0
+    error_message = "Only staged cap rules can be enabled."
   }
 }

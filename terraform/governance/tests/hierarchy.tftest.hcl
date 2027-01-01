@@ -382,3 +382,24 @@ run "reject_invalid_initial_management_group_id" {
   }
   expect_failures = [var.initial_management_group_id]
 }
+
+run "empty_successor_preserves_placement" {
+  command = plan
+  variables {
+    stage_isolated_successor = true
+  }
+  override_resource {
+    target          = azapi_resource.successor[0]
+    override_during = plan
+    values          = { id = "/providers/Microsoft.Management/managementGroups/lz-initial-workloads" }
+  }
+  assert {
+    condition = (azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
+      length(azapi_resource.successor_assignment) == 6 &&
+      alltrue([for key, rule in azapi_resource.successor_definition :
+        rule.body.properties.policyRule == merge(azapi_resource.pilot_audit_definition, azapi_resource.pilot_extended_audit_definition)[key].body.properties.policyRule &&
+        azapi_resource.successor_assignment[key].parent_id == azapi_resource.successor[0].id
+    ]))
+    error_message = "The sibling must have equivalent policy rules without moving subscriptions."
+  }
+}
