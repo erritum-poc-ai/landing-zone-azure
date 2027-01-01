@@ -53,6 +53,25 @@ variable "monthly_budget_name" {
   }
 }
 
+variable "parallel_monthly_budget" {
+  description = "Optional second subscription budget during migration. Set a distinct name and the first day of the creation month, then keep both values stable."
+  type = object({
+    name       = string
+    start_date = string
+  })
+  default = null
+
+  validation {
+    condition = var.parallel_monthly_budget == null || try(
+      can(regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,89}$", var.parallel_monthly_budget.name)) &&
+      lower(var.parallel_monthly_budget.name) != lower(var.monthly_budget_name) &&
+      can(regex("^[0-9]{4}-(0[1-9]|1[0-2])-01$", var.parallel_monthly_budget.start_date)),
+      false
+    )
+    error_message = "Use a distinct subscription budget name and a start date in YYYY-MM-01 format."
+  }
+}
+
 variable "tenant_id" {
   description = "Approved Entra tenant UUID. Set only in HCP Terraform."
   type        = string
@@ -397,6 +416,22 @@ resource "azapi_resource" "monthly_budget" {
         }
       }
     }
+  }
+}
+
+# Keep the original address and all existing notification consumers intact.
+resource "azapi_resource" "parallel_monthly_budget" {
+  count = var.parallel_monthly_budget == null ? 0 : 1
+
+  type      = "Microsoft.Consumption/budgets@2023-11-01"
+  name      = var.parallel_monthly_budget.name
+  parent_id = local.subscription_scope
+  body = {
+    properties = merge(azapi_resource.monthly_budget.body.properties, {
+      timePeriod = {
+        startDate = "${var.parallel_monthly_budget.start_date}T00:00:00Z"
+      }
+    })
   }
 }
 

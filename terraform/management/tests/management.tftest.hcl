@@ -325,3 +325,50 @@ run "reject_invalid_platform_workspace_name" {
   }
   expect_failures = [var.platform_workspace_name]
 }
+
+run "no_parallel_budget_by_default" {
+  command = plan
+  assert {
+    condition     = length(azapi_resource.parallel_monthly_budget) == 0
+    error_message = "The original budget must remain the only subscription budget by default."
+  }
+}
+
+run "overlap_subscription_budgets" {
+  command = plan
+  variables {
+    parallel_monthly_budget = { name = "budget-lz-platform-monthly", start_date = "2027-01-01" }
+    budget_amount           = 37
+    budget_alert_emails     = ["first@example.com", "second@example.com"]
+  }
+  assert {
+    condition = (
+      azapi_resource.monthly_budget.name == var.monthly_budget_name &&
+      azapi_resource.monthly_budget.body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
+      azapi_resource.parallel_monthly_budget[0].name == "budget-lz-platform-monthly" &&
+      azapi_resource.parallel_monthly_budget[0].parent_id == azapi_resource.monthly_budget.parent_id &&
+      azapi_resource.parallel_monthly_budget[0].body.properties.amount == 37 &&
+      azapi_resource.parallel_monthly_budget[0].body.properties.timeGrain == "Monthly" &&
+      azapi_resource.parallel_monthly_budget[0].body.properties.category == "Cost" &&
+      azapi_resource.parallel_monthly_budget[0].body.properties.timePeriod.startDate == "2027-01-01T00:00:00Z" &&
+      azapi_resource.parallel_monthly_budget[0].body.properties.notifications == azapi_resource.monthly_budget.body.properties.notifications
+    )
+    error_message = "Both budgets must cover the same subscription, costs, thresholds and recipients with independent start dates."
+  }
+}
+
+run "reject_duplicate_subscription_budget" {
+  command = plan
+  variables {
+    parallel_monthly_budget = { name = "BUDGET-LZ-EXAMPLE-MONTHLY", start_date = "2027-01-01" }
+  }
+  expect_failures = [var.parallel_monthly_budget]
+}
+
+run "reject_midmonth_parallel_budget" {
+  command = plan
+  variables {
+    parallel_monthly_budget = { name = "budget-lz-platform-monthly", start_date = "2027-01-15" }
+  }
+  expect_failures = [var.parallel_monthly_budget]
+}
