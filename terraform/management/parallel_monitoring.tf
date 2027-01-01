@@ -1,4 +1,4 @@
-# Phase 3B staging only. No live diagnostic route or output points here.
+# Staging alone leaves all live routes and outputs unchanged.
 variable "stage_parallel_monitoring" {
   description = "Stage isolated Log Analytics destinations and inactive cap alerts. Keep enabled after creation to retain protected resources."
   type        = bool

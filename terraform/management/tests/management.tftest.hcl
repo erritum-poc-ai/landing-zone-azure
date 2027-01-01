@@ -442,6 +442,7 @@ run "stage_monitoring_preserves_live_routes" {
         azapi_resource.parallel_cap_alert[key].body.properties.scopes == [log.id] &&
         azapi_resource.parallel_cap_alert[key].body.properties.actions.actionGroups == [azapi_resource.parallel_action_group[0].id]
       ]) &&
+      length(azapi_resource.stock_compare_dev_environment_mirror) == 0 &&
       azapi_resource.activity_log_diagnostics.body.properties.workspaceId == azapi_resource.platform_log_analytics.id &&
       azapi_resource.stock_compare_dev_environment_logs[0].body.properties.workspaceId == azapi_resource.log_analytics.id &&
       azapi_resource.stock_compare_dev_vault_audit[0].body.properties.workspaceId == azapi_resource.stock_audit_logs[0].id &&
@@ -468,4 +469,49 @@ run "reject_active_workspace_name" {
     platform_workspace_name   = "LOG-LZ-WORKLOAD-AUE"
   }
   expect_failures = [azapi_resource.parallel_logs]
+}
+
+run "mirror_requires_original" {
+  command = plan
+  variables {
+    mirror_stock_compare_dev_logs = true
+    stage_parallel_monitoring     = true
+  }
+  expect_failures = [var.mirror_stock_compare_dev_logs]
+}
+
+run "mirror_requires_staging" {
+  command = plan
+  variables {
+    mirror_stock_compare_dev_logs        = true
+    enable_stock_compare_dev_diagnostics = true
+  }
+  expect_failures = [var.mirror_stock_compare_dev_logs]
+}
+
+run "mirror_only_dev_workload_logs" {
+  command = plan
+  variables {
+    mirror_stock_compare_dev_logs        = true
+    enable_stock_compare_dev_diagnostics = true
+    stage_parallel_monitoring            = true
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_logs["workload"]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-workload-aue" }
+  }
+  assert {
+    condition = (
+      length(azapi_resource.stock_compare_dev_environment_mirror) == 1 &&
+      azapi_resource.stock_compare_dev_environment_mirror[0].name == "diag-stock-dev-logs-to-observability" &&
+      azapi_resource.stock_compare_dev_environment_mirror[0].parent_id == azapi_resource.stock_compare_dev_environment_logs[0].parent_id &&
+      azapi_resource.stock_compare_dev_environment_mirror[0].body.properties.workspaceId == azapi_resource.parallel_logs["workload"].id &&
+      azapi_resource.stock_compare_dev_environment_mirror[0].body.properties.logAnalyticsDestinationType == "Dedicated" &&
+      azapi_resource.stock_compare_dev_environment_mirror[0].body.properties.logs == azapi_resource.stock_compare_dev_environment_logs[0].body.properties.logs &&
+      azapi_resource.stock_compare_dev_environment_logs[0].body.properties.workspaceId == azapi_resource.log_analytics.id &&
+      output.workload_log_analytics_workspace_id == azapi_resource.log_analytics.id
+    )
+    error_message = "Only the new copy may use the staged workload destination."
+  }
 }

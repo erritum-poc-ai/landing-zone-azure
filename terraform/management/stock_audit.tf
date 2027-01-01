@@ -111,3 +111,29 @@ resource "azapi_resource" "stock_compare_dev_vault_audit" {
     prevent_destroy = true
   }
 }
+
+variable "mirror_stock_compare_dev_logs" {
+  description = "Copy Stock Compare dev console and system logs to the staged workload workspace while retaining the original route."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.mirror_stock_compare_dev_logs || (var.enable_stock_compare_dev_diagnostics && var.stage_parallel_monitoring)
+    error_message = "Mirroring requires both the existing dev diagnostic setting and staged monitoring."
+  }
+}
+
+# Only the mirror is removable. The original setting remains protected.
+resource "azapi_resource" "stock_compare_dev_environment_mirror" {
+  count = var.mirror_stock_compare_dev_logs && var.enable_stock_compare_dev_diagnostics && var.stage_parallel_monitoring ? 1 : 0
+
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  name      = "diag-stock-dev-logs-to-observability"
+  parent_id = azapi_resource.stock_compare_dev_environment_logs[0].parent_id
+  body = {
+    properties = merge(azapi_resource.stock_compare_dev_environment_logs[0].body.properties, {
+      workspaceId = azapi_resource.parallel_logs["workload"].id
+    })
+  }
+}
