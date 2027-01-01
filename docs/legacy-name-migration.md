@@ -208,6 +208,9 @@ addresses during overlap and review retirement in a separate plan.
 - [ ] Follow the [backup mirror sequence](backup-log-mirrors.md) one source
   at a time. Check ownership before adopting an existing Activity Log setting.
   Review shared and production Activity Logs independently.
+- [ ] Verify the [active job environment](backup-log-mirrors.md#container-apps-jobs)
+  separately from the rollback Function. Reconcile each scheduled execution
+  with its own logs, completion marker and per-workspace results.
 - [ ] Stage both freshness rules with `stage_protected_backup_alerts`. Keep
   originals active. Verify the Blob mirror, fresh writes, scoped readers,
   query rights and notification delivery before separately approving
