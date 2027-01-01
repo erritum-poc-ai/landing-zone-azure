@@ -96,6 +96,37 @@ its notification consumers in place until the owner confirms delivery and
 reviews a separate retirement plan. If the replacement fails verification,
 retain the original and review removal of only the parallel budget.
 
+## Phase 3B monitoring preview
+
+Leave `stage_parallel_monitoring` false for normal operation. Preview with
+`stage_parallel_monitoring = true` as a speculative run input. With Stock
+Compare vault diagnostics configured, expect eight creates in Australia
+East and no changes to existing resources or outputs.
+
+| Resource | Purpose |
+| --- | --- |
+| `rg-lz-observability-aue` | Separate group for the new monitoring resources |
+| `log-lz-workload-aue`, `log-lz-protected-aue`, `log-lz-vault-audit-aue` | Separate workload, platform and vault audit capacity with the current retention and daily caps |
+| `ag-lz-observability` | Global action group using the current email recipients |
+| Three disabled scheduled query rules | Separate identities and cap alerts scoped to the new workspaces |
+
+Before authorizing creation, verify name availability, regional policy,
+subscription quotas, inherited permissions, expected Azure Monitor charges
+and email receiver notifications. Confirm a current backup and an approved
+rollback window. Check the exact plan against the existing destinations.
+No source should send data to the new workspaces in this step.
+
+After a separately approved apply, keep the staging input enabled. The group
+and workspaces have deletion protection. Grant each new rule identity Log
+Analytics Reader only on its own workspace through a separate access review.
+Verify workload identities cannot read protected data. Test notifications
+and query permissions before enabling rules and moving any production
+traffic. Until then, leave the new rules disabled. If verification fails,
+keep all existing routes and alert coverage active. Review cleanup separately.
+
+Follow the [migration checklist](../../docs/legacy-name-migration.md) for
+routing, retention, external consumers and rollback.
+
 ## Stock Compare log-isolation migration
 
 The application root uses Container Apps `azure-monitor` mode and has no
