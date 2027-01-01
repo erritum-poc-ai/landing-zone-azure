@@ -515,3 +515,58 @@ run "mirror_only_dev_workload_logs" {
     error_message = "Only the new copy may use the staged workload destination."
   }
 }
+
+run "vault_mirror_off_by_default" {
+  command = plan
+  variables {
+    stage_parallel_monitoring    = true
+    stock_compare_dev_vault_name = "kv-example-dev"
+  }
+  assert {
+    condition     = length(azapi_resource.stock_compare_dev_vault_mirror) == 0 && length(azapi_resource.stock_compare_dev_vault_audit) == 1
+    error_message = "Staging alone must keep only the original vault route."
+  }
+}
+
+run "vault_mirror_requires_staging" {
+  command = plan
+  variables {
+    mirror_stock_compare_dev_vault = true
+    stock_compare_dev_vault_name   = "kv-example-dev"
+  }
+  expect_failures = [var.mirror_stock_compare_dev_vault]
+}
+
+run "vault_mirror_requires_vault" {
+  command = plan
+  variables {
+    mirror_stock_compare_dev_vault = true
+    stage_parallel_monitoring      = true
+    stock_compare_dev_vault_name   = null
+  }
+  expect_failures = [var.mirror_stock_compare_dev_vault]
+}
+
+run "vault_mirror_is_audit_only" {
+  command = plan
+  variables {
+    mirror_stock_compare_dev_vault = true
+    stage_parallel_monitoring      = true
+    stock_compare_dev_vault_name   = "kv-example-dev"
+  }
+  override_resource {
+    override_during = plan
+    target          = azapi_resource.parallel_logs["audit"]
+    values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-vault-audit-aue" }
+  }
+  assert {
+    condition = (
+      azapi_resource.stock_compare_dev_vault_mirror[0].parent_id == azapi_resource.stock_compare_dev_vault_audit[0].parent_id &&
+      azapi_resource.stock_compare_dev_vault_mirror[0].body.properties.workspaceId == azapi_resource.parallel_logs["audit"].id &&
+      azapi_resource.stock_compare_dev_vault_audit[0].body.properties.workspaceId == azapi_resource.stock_audit_logs[0].id &&
+      [for l in azapi_resource.stock_compare_dev_vault_mirror[0].body.properties.logs : l.category if l.enabled] == ["AuditEvent"] &&
+      alltrue([for metric in azapi_resource.stock_compare_dev_vault_mirror[0].body.properties.metrics : !metric.enabled])
+    )
+    error_message = "Copy only AuditEvent to isolated audit logs while preserving the original destination."
+  }
+}

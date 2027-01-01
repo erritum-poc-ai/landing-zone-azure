@@ -137,3 +137,28 @@ resource "azapi_resource" "stock_compare_dev_environment_mirror" {
     })
   }
 }
+
+variable "mirror_stock_compare_dev_vault" {
+  description = "Also send Stock Compare dev AuditEvent logs to the staged audit workspace."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.mirror_stock_compare_dev_vault || (var.stage_parallel_monitoring && var.stock_compare_dev_vault_name != null)
+    error_message = "Vault mirroring requires the existing dev vault and staged audit workspace."
+  }
+}
+
+resource "azapi_resource" "stock_compare_dev_vault_mirror" {
+  count = var.mirror_stock_compare_dev_vault && var.stage_parallel_monitoring && nonsensitive(var.stock_compare_dev_vault_name != null) ? 1 : 0
+
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  name      = "diag-lz-vault-to-observability"
+  parent_id = azapi_resource.stock_compare_dev_vault_audit[0].parent_id
+  body = {
+    properties = merge(azapi_resource.stock_compare_dev_vault_audit[0].body.properties, {
+      workspaceId = azapi_resource.parallel_logs["audit"].id
+    })
+  }
+}
