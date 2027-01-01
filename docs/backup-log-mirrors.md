@@ -87,8 +87,15 @@ and complete the environment, isolation, access and cost checks above.
    import at `azapi_resource.backup_environment_logs[0]` and zero creates,
    updates, replacements, deletions or output changes. Stop on any difference,
    including an update during import. Reconcile with the operator first.
-3. Obtain approval for the exact import plan. After successful adoption,
-   persist only `enable_backup_environment_logs = true`. Leave adoption
-   false. Verify a clean plan and complete the scheduled execution checks
+3. If Azure reports a null table selector and disabled AllMetrics, preview
+   with `use_backup_environment_service_defaults = true` as a third run-only
+   input. A null selector alone cannot establish table routing. Require
+   independent evidence from both dedicated tables for the scheduled jobs
+   in the protected workspace before accepting this representation. Never
+   use this option for new settings. Keep the same import-only gate.
+4. Obtain approval for the exact import plan. After successful adoption,
+   persist `enable_backup_environment_logs = true` and the verified service
+   defaults input if used. Leave adoption false. Reset the service defaults
+   input alongside enablement for any separately approved rollback. Verify a clean plan and complete the scheduled execution checks
    above. If import fails, inspect both state and Azure before retrying.
    Do not remove the live setting to retry an import.

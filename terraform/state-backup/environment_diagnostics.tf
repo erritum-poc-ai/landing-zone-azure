@@ -5,6 +5,18 @@ variable "enable_backup_environment_logs" {
   nullable    = false
 }
 
+variable "use_backup_environment_service_defaults" {
+  description = "Preserve Azure's null table selector and disabled AllMetrics entry after verifying dedicated-table delivery."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.use_backup_environment_service_defaults || var.enable_backup_environment_logs
+    error_message = "Service defaults require the backup environment setting."
+  }
+}
+
 # The operator owns the environment and both schedules. Only this diagnostic
 # setting belongs to Terraform. The existing job mirror covers the Function.
 resource "azapi_resource" "backup_environment_logs" {
@@ -15,8 +27,14 @@ resource "azapi_resource" "backup_environment_logs" {
   parent_id = "${azapi_resource.backup_rg.id}/providers/Microsoft.App/managedEnvironments/cae-lz-backup-aue"
   body = {
     properties = {
-      workspaceId                 = local.protected_mirror_id
-      logAnalyticsDestinationType = "Dedicated"
+      # AzAPI imports this same ARM ID unmarked on the existing activity mirror.
+      workspaceId                 = nonsensitive(local.protected_mirror_id)
+      logAnalyticsDestinationType = var.use_backup_environment_service_defaults ? null : "Dedicated"
+      metrics = [{
+        category        = "AllMetrics"
+        enabled         = false
+        retentionPolicy = local.no_diagnostic_retention
+      }]
       logs = [
         # Azure returns disabled categories as well as the enabled pair.
         for category in [

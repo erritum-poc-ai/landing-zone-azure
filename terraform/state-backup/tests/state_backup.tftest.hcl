@@ -1040,3 +1040,28 @@ run "adopt_fixed_backup_environment_setting" {
     error_message = "Adoption must target only the fixed environment setting without enabling other routes or alerts."
   }
 }
+
+run "preserve_operator_environment_defaults" {
+  command = plan
+  variables {
+    enable_backup_environment_logs          = true
+    use_backup_environment_service_defaults = true
+  }
+  assert {
+    condition = (
+      azapi_resource.backup_environment_logs[0].body.properties.logAnalyticsDestinationType == null &&
+      azapi_resource.backup_environment_logs[0].body.properties.workspaceId == "/subscriptions/00000000-0000-0000-0000-000000000003/resourceGroups/rg-lz-observability-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-protected-aue" &&
+      [for m in azapi_resource.backup_environment_logs[0].body.properties.metrics : m.category if !m.enabled] == ["AllMetrics"] &&
+      [for log in azapi_resource.backup_environment_logs[0].body.properties.logs : log.category if log.enabled] == ["ContainerAppConsoleLogs", "ContainerAppSystemLogs"]
+    )
+    error_message = "Preserve the operator's two logs, protected destination and disabled metrics."
+  }
+}
+
+run "reject_service_defaults_without_setting" {
+  command = plan
+  variables {
+    use_backup_environment_service_defaults = true
+  }
+  expect_failures = [var.use_backup_environment_service_defaults]
+}
