@@ -166,14 +166,14 @@ run "build_management_baseline" {
 
   assert {
     condition = (
-      azapi_resource.monthly_budget.body.properties.category == "Cost" &&
-      azapi_resource.monthly_budget.body.properties.timeGrain == "Monthly" &&
-      azapi_resource.monthly_budget.body.properties.amount == 20 &&
-      azapi_resource.monthly_budget.body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
-      length(keys(azapi_resource.monthly_budget.body.properties.notifications)) == 4 &&
-      azapi_resource.monthly_budget.body.properties.notifications.forecasted_100_percent.thresholdType == "Forecasted" &&
-      azapi_resource.monthly_budget.body.properties.notifications.forecasted_100_percent.threshold == 100 &&
-      azapi_resource.monthly_budget.body.properties.notifications.forecasted_100_percent.enabled
+      azapi_resource.monthly_budget[0].body.properties.category == "Cost" &&
+      azapi_resource.monthly_budget[0].body.properties.timeGrain == "Monthly" &&
+      azapi_resource.monthly_budget[0].body.properties.amount == 20 &&
+      azapi_resource.monthly_budget[0].body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
+      length(keys(azapi_resource.monthly_budget[0].body.properties.notifications)) == 4 &&
+      azapi_resource.monthly_budget[0].body.properties.notifications.forecasted_100_percent.thresholdType == "Forecasted" &&
+      azapi_resource.monthly_budget[0].body.properties.notifications.forecasted_100_percent.threshold == 100 &&
+      azapi_resource.monthly_budget[0].body.properties.notifications.forecasted_100_percent.enabled
     )
     error_message = "Monthly budget must configure Cost/Monthly with actual 50/80/100 and forecasted 100 alerts."
   }
@@ -203,7 +203,7 @@ run "dedicated_production_monitoring" {
       azapi_resource.production_activity_log[0].body == azapi_resource.activity_log_diagnostics.body &&
       azapi_resource.production_budget[0].body.properties.amount == 15 &&
       azapi_resource.production_budget[0].body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
-      azapi_resource.production_budget[0].body.properties.notifications == azapi_resource.monthly_budget.body.properties.notifications
+      azapi_resource.production_budget[0].body.properties.notifications == azapi_resource.monthly_budget[0].body.properties.notifications
     )
     error_message = "Production must use a distinct scope, central diagnostics, its own amount and the shared notification routes."
   }
@@ -343,15 +343,15 @@ run "overlap_subscription_budgets" {
   }
   assert {
     condition = (
-      azapi_resource.monthly_budget.name == var.monthly_budget_name &&
-      azapi_resource.monthly_budget.body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
+      azapi_resource.monthly_budget[0].name == var.monthly_budget_name &&
+      azapi_resource.monthly_budget[0].body.properties.timePeriod.startDate == "2026-12-01T00:00:00Z" &&
       azapi_resource.parallel_monthly_budget[0].name == "budget-lz-platform-monthly" &&
-      azapi_resource.parallel_monthly_budget[0].parent_id == azapi_resource.monthly_budget.parent_id &&
+      azapi_resource.parallel_monthly_budget[0].parent_id == azapi_resource.monthly_budget[0].parent_id &&
       azapi_resource.parallel_monthly_budget[0].body.properties.amount == 37 &&
       azapi_resource.parallel_monthly_budget[0].body.properties.timeGrain == "Monthly" &&
       azapi_resource.parallel_monthly_budget[0].body.properties.category == "Cost" &&
       azapi_resource.parallel_monthly_budget[0].body.properties.timePeriod.startDate == "2027-01-01T00:00:00Z" &&
-      azapi_resource.parallel_monthly_budget[0].body.properties.notifications == azapi_resource.monthly_budget.body.properties.notifications
+      azapi_resource.parallel_monthly_budget[0].body.properties.notifications == azapi_resource.monthly_budget[0].body.properties.notifications
     )
     error_message = "Both budgets must cover the same subscription, costs, thresholds and recipients with independent start dates."
   }
@@ -688,4 +688,24 @@ run "reject_unstaged_alert" {
     active_parallel_cap_alerts = ["platform"]
   }
   expect_failures = [var.active_parallel_cap_alerts]
+}
+
+run "reject_budget_retirement_without_replacement" {
+  command = plan
+  variables {
+    retire_original_monthly_budget = true
+  }
+  expect_failures = [var.retire_original_monthly_budget]
+}
+
+run "retire_only_original_budget" {
+  command = plan
+  variables {
+    parallel_monthly_budget        = { name = "budget-platform-replacement", start_date = "2027-01-01" }
+    retire_original_monthly_budget = true
+  }
+  assert {
+    condition     = length(azapi_resource.monthly_budget) == 0 && length(azapi_resource.parallel_monthly_budget) == 1 && length(keys(azapi_resource.parallel_monthly_budget[0].body.properties.notifications)) == 4
+    error_message = "Keep all four replacement budget alerts."
+  }
 }
