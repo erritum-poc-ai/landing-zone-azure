@@ -925,3 +925,12 @@ run "empty_recovery_group" {
     error_message = "Keep the active scheduler in the existing group."
   }
 }
+
+run "reject_adoption_without_activity_mirror" {
+  command = plan
+  variables {
+    backup_log_mirrors           = ["blob"]
+    adopt_backup_activity_mirror = true
+  }
+  expect_failures = [var.adopt_backup_activity_mirror]
+}
