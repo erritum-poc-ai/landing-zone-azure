@@ -9,6 +9,7 @@ variable "enable_platform_admin_workspaces" {
   validation {
     condition = !var.enable_platform_admin_workspaces || (
       !contains(keys(var.projects), "platform-administration") &&
+      !contains([for k, p in var.projects : lower(coalesce(p.name, k))], "platform-administration") &&
       length(setintersection(keys(var.workspaces), keys(local.platform_roots))) == 0
     )
     error_message = "The platform project and workspace names must not also appear in the general inventory."

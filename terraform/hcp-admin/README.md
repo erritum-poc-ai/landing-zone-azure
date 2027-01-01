@@ -126,3 +126,17 @@ the resulting access with the team identity. Write includes the ability to
 queue applies, edit variables and access state. Treat team membership and
 configuration uploads as privileged. Removing the input plans revocation of
 both grants. No project role or team membership is managed by this option.
+
+## Staging a name change
+
+Keys in `projects` and `teams` identify Terraform instances. An optional
+`name` changes the remote name while preserving the instance key. Omitting
+it keeps the existing key as the name. Reference keys in workspace and access
+maps, including during a rename. The key outputs continue to return keys.
+
+Before an approved rename, check the full organization for collisions, including
+objects outside this root. Compare the saved plan with the approved name list
+and stop on replacement, grant changes, workspace reassignment or other drift.
+Coordinate project renames with federated subjects and backup bindings. Keep
+the previous subject available through validation. Roll back by restoring the
+prior name on the same ID. Review any later key moves separately.
