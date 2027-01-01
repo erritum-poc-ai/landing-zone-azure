@@ -6,6 +6,9 @@ with phase-specific Entra ID OIDC identities.
 
 ## Azure platform operations
 
+Use the [migration checklist](docs/legacy-name-migration.md) to verify existing
+workspaces and plan any live name changes.
+
 Start with the [CAF design areas and review checklist](docs/platform-operations.md).
 The default HCP project for state backups and the default cost centre for
 management, workload smoke and state backups are `azure-platform`.
