@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+FROM python:3.15.3-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 WORKDIR /app
 COPY --chmod=0444 azure_access.py backup.py container_job.py hcp.py http_client.py job.py settings_export.py state_metadata.py workspace_process.py workspace_worker.py ./
 USER 65532:65532
