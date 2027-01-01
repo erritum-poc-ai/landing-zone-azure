@@ -184,3 +184,52 @@ operation that needs a key. Remove access first, check inherited roles, rotate
 both keys without displaying values and confirm delivery at the intended
 workspace. Record the two successful rotation events privately. Never retain
 an old key for testing.
+
+### Phase 3C — Stock Compare dev log mirror
+
+This is the first overlap step. The original managed-environment setting stays
+active and remains the source for existing consumers. The mirror copies only
+new console and system events to dedicated tables in `log-lz-workload-aue`.
+No historical data moves. Vault audit, Activity Logs, alert rules, outputs
+and application permissions stay unchanged. Both destinations can bill for
+ingestion. The new cap alert remains disabled, so monitor usage manually.
+
+1. Record the owner, UTC start, end of the overlap and rollback contact.
+   List diagnostic settings on `cae-stock-compare-dev-aue`. Confirm the
+   original is healthy, fewer than five settings exist and neither the
+   mirror name nor its destination is in use. Verify the apply identity
+   can write settings on this environment and link the new workspace.
+2. Keep `enable_stock_compare_dev_diagnostics` and `stage_parallel_monitoring`
+   enabled. In management, preview `mirror_stock_compare_dev_logs = true`
+   as a run variable. Require exactly one create at
+   `azapi_resource.stock_compare_dev_environment_mirror[0]` and no other
+   changes. Discard a stale plan and replan if state, settings or inputs change.
+3. Only after approval, persist the Boolean input in HCP Terraform for
+   subsequent runs and confirm the reviewed plan if still valid. If the
+   ticket is cancelled before apply, discard the run and remove that override.
+4. Confirm both settings are present. Compare the same UTC window in each
+   workspace after ingestion settles. Check fresh events in both tables,
+   including a known dev console event and a system event. Compare the
+   source app, time and event identifiers privately. An empty window cannot
+   prove delivery. Check usage against the daily cap and verify a clean
+   management plan and all workspace assessments. Keep the original until
+   alert delivery and consumer access are verified under separate approval.
+
+```kusto
+union withsource=SourceTable ContainerAppConsoleLogs, ContainerAppSystemLogs
+| where TimeGenerated > ago(30m)
+| where _ResourceId contains "/resourceGroups/rg-stock-compare-dev-aue/"
+| summarize Events=count(), Latest=max(TimeGenerated) by SourceTable, bin(TimeGenerated, 5m)
+| order by TimeGenerated desc
+```
+
+**Rollback after apply.** On delivery gaps, excess volume, unexpected access
+or a failed validation, confirm the original still receives logs. If it is
+impaired, restore and verify it before removing the copy. Set only
+`mirror_stock_compare_dev_logs` to false and plan against refreshed state.
+Require exactly one deletion of `diag-stock-dev-logs-to-observability` on
+the dev environment. Stop on any other change. After rollback approval,
+apply that plan, verify fresh console and system events via the original
+route, rerun a zero-change plan and check all workspace assessments.
+Retain both workspaces and their history. If creation failed partway,
+reconcile the actual setting and Terraform state before retrying.
