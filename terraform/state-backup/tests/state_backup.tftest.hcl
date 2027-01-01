@@ -898,3 +898,30 @@ run "labels_merge_two_tags_only" {
     error_message = "Only environment and owner merges are allowed."
   }
 }
+run "staged_backup_checks_are_inactive" {
+  command = plan
+  variables {
+    stage_protected_backup_alerts = true
+  }
+  assert {
+    condition = length(azapi_resource.protected_backup_alert) == 2 && alltrue([
+      for key, rule in azapi_resource.protected_backup_alert :
+      !rule.body.properties.enabled &&
+      rule.body.properties.scopes == [local.protected_mirror_id] &&
+      rule.body.properties.criteria == local.backup_checks[key].body.properties.criteria &&
+      local.backup_checks[key].body.properties.enabled
+    ])
+    error_message = "Duplicate only the inactive checks and keep the original checks enabled."
+  }
+}
+
+run "empty_recovery_group" {
+  command = plan
+  variables {
+    stage_recovery_group = true
+  }
+  assert {
+    condition     = one(azapi_resource.recovery_group).name == "rg-lz-recovery-aue" && azapi_resource.backup_job.parent_id == azapi_resource.backup_rg.id
+    error_message = "Keep the active scheduler in the existing group."
+  }
+}

@@ -668,3 +668,24 @@ run "require_production_source" {
   }
   expect_failures = [var.diagnostic_mirrors]
 }
+
+run "only_selected_cap_alert_enabled" {
+  command = plan
+  variables {
+    stage_parallel_monitoring  = true
+    active_parallel_cap_alerts = ["workload"]
+  }
+  assert {
+    condition     = azapi_resource.parallel_cap_alert["workload"].body.properties.enabled && !azapi_resource.parallel_cap_alert["platform"].body.properties.enabled && azapi_resource.law_daily_cap_alert.body.properties.enabled
+    error_message = "Enable the selected rule only, retaining the original."
+  }
+}
+
+run "reject_unstaged_alert" {
+  command = plan
+  variables {
+    stage_parallel_monitoring  = false
+    active_parallel_cap_alerts = ["platform"]
+  }
+  expect_failures = [var.active_parallel_cap_alerts]
+}
