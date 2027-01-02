@@ -7,6 +7,15 @@ variable "verified_inventory_hashes" {
   default     = null
 }
 
+# This receipt is separate so the original four hashes remain mandatory
+# and existing handoffs with an unchanged export filter still work.
+variable "verified_export_prefix_sha256" {
+  type        = string
+  description = "Private digest of the exact EXPORT_APP_NAME_PREFIX string read back by the operator. Omit until the filter changes on the retained site."
+  sensitive   = true
+  default     = null
+}
+
 locals {
   inventory_slots = {
     EXPECTED_WORKSPACES = 6

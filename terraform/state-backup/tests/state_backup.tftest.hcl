@@ -667,6 +667,79 @@ run "verified_operator_release" {
   }
 }
 
+
+run "reject_unverified_export_filter_change" {
+  state_key = "receipt"
+  command   = plan
+  variables {
+    expected_workspaces      = { azure-platform = ["governance"] }
+    platform_workspaces      = { azure-platform = ["governance"] }
+    retain_rollback_package  = true
+    export_app_name_prefixes = ["app-azure-platform-", "example-dev-plan", "example-dev-apply"]
+  }
+  expect_failures = [azapi_resource.backup_job]
+}
+
+run "reject_export_receipt_without_inventory" {
+  state_key = "receipt"
+  command   = plan
+  variables {
+    expected_workspaces           = { azure-platform = ["governance"] }
+    platform_workspaces           = { azure-platform = ["governance"] }
+    retain_rollback_package       = true
+    export_app_name_prefixes      = ["app-azure-platform-", "example-dev-plan"]
+    verified_export_prefix_sha256 = sha256("app-azure-platform-,example-dev-plan")
+  }
+  expect_failures = [azapi_resource.backup_job]
+}
+
+
+run "reject_stale_export_filter_receipt" {
+  state_key = "receipt"
+  command   = plan
+  variables {
+    expected_workspaces           = { azure-platform = ["governance"] }
+    platform_workspaces           = { azure-platform = ["governance"] }
+    retain_rollback_package       = true
+    export_app_name_prefixes      = ["app-azure-platform-", "example-dev-plan", "example-dev-apply"]
+    verified_export_prefix_sha256 = sha256("app-azure-platform-,example-dev-plan")
+    verified_inventory_hashes = {
+      HCP_PROJECT         = sha256("azure-platform")
+      EXPECTED_WORKSPACES = sha256(jsonencode({ azure-platform = ["governance"] }))
+      PLATFORM_WORKSPACES = sha256(jsonencode({ azure-platform = ["governance"] }))
+      WORKSPACE_BINDINGS  = sha256(jsonencode(var.workspace_bindings))
+    }
+  }
+  expect_failures = [azapi_resource.backup_job]
+}
+
+
+run "verified_export_filter_release" {
+  state_key = "receipt"
+  command   = plan
+  variables {
+    expected_workspaces           = { azure-platform = ["governance"] }
+    platform_workspaces           = { azure-platform = ["governance"] }
+    retain_rollback_package       = true
+    export_app_name_prefixes      = ["app-azure-platform-", "example-dev-plan", "example-dev-apply"]
+    verified_export_prefix_sha256 = sha256("app-azure-platform-,example-dev-plan,example-dev-apply")
+    verified_inventory_hashes = {
+      HCP_PROJECT         = sha256("azure-platform")
+      EXPECTED_WORKSPACES = sha256(jsonencode({ azure-platform = ["governance"] }))
+      PLATFORM_WORKSPACES = sha256(jsonencode({ azure-platform = ["governance"] }))
+      WORKSPACE_BINDINGS  = sha256(jsonencode(var.workspace_bindings))
+    }
+  }
+  assert {
+    condition = (
+      azapi_resource.backup_job.body.properties.siteConfig.appSettings[7].name == "EXPORT_APP_NAME_PREFIX" &&
+      azapi_resource.backup_job.body.properties.siteConfig.appSettings[7].value == "app-azure-platform-" &&
+      local.job_app_settings.EXPORT_APP_NAME_PREFIX == "app-azure-platform-,example-dev-plan,example-dev-apply"
+    )
+    error_message = "Retain the cached Function body and verify the new operator release separately."
+  }
+}
+
 override_resource {
   override_during = apply
   target          = azapi_resource.key_vault
