@@ -2,7 +2,7 @@
 
 ## Migration status · 2 January 2027
 
-**70 of 122 checks verified.** Checks differ in risk and effort. Keep the project
+**71 of 122 checks verified.** Checks differ in risk and effort. Keep the project
 switch on hold until the owner joins and the required evidence is complete.
 
 | Area | Verified | Open |
@@ -13,9 +13,9 @@ switch on hold until the owner joins and the required evidence is complete.
 | 3B. Labels and budgets | 11 | 2 |
 | 3C. Monitoring | 23 | 16 |
 | 3D. Recovery | 7 | 5 |
-| 3E. Governance | 4 | 6 |
+| 3E. Governance | 5 | 5 |
 | 4. Retirement | 1 | 5 |
-| **Total** | **70** | **52** |
+| **Total** | **71** | **51** |
 
 Each tick records one observed result for this deployment. An open box
 needs evidence or a decision. Recheck time-sensitive results before acting.
@@ -446,7 +446,7 @@ and keep the current group if replacement has no operational benefit.
 - [x] Verify [state address adoption](https://github.com/erritum-poc-ai/landing-zone-azure/pull/141) preserved Azure IDs and produced a clean follow-up.
 - [x] Confirm [display-name updates](https://github.com/erritum-poc-ai/landing-zone-azure/pull/144) preserved placement and policy behavior.
 - [x] Compare the policy maps used by the current and successor configurations.
-- [ ] Verify the successor's parent and prove it has no descendants.
+- [x] Verify the successor's parent and prove it has no descendant groups or subscriptions.
 - [ ] Compare effective policies, exemptions, exclusions, assignments, conditions and denies.
 - [x] Model forward and reverse association handoffs offline, including refusal on conflicting parent evidence.
 - [ ] Prove forward and reverse permissions and rehearse both directions in an isolated Azure sandbox.

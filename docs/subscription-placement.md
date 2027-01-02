@@ -77,6 +77,15 @@ change can represent the successor association and its reversal.
    the shared parent, no descendants and equivalent effective policies,
    exemptions, exclusions, enforcement, inherited RBAC, conditions and denies.
    Stop on incomplete reads, differences or unexpected creator privileges.
+
+   Check descendant management groups and subscription associations separately.
+   A descendant query can return zero for a group known to contain a subscription.
+   Use an authorized reader at both scopes, follow all pages and cross-check
+   the expanded parent hierarchy. Confirm the subscription list returns the
+   expected subscription under the original group. Require zero groups and
+   zero subscriptions under the successor. An omitted children field, a
+   filtered portal view or a denied read cannot establish emptiness. Repeat
+   these checks immediately before the move.
 3. **Review creator access while empty.** If the exact direct governance
    Owner assignment remains, review the [guarded removal](../terraform/governance/owner_removal.tf)
    separately. Verify inherited Policy Author and recovery access. Require
