@@ -93,7 +93,7 @@ provider "azapi" {
 locals {
   # Shared by the deployed group and its policy definitions and assignments.
   # Changing this label is an Azure update, independent of documentation naming.
-  initial_group_display_name = "Pilot"
+  initial_group_display_name = "Original Workloads"
 
   management_group_type = "Microsoft.Management/managementGroups@2023-04-01"
   tenant_root_id        = "/providers/Microsoft.Management/managementGroups/${var.tenant_id}"
