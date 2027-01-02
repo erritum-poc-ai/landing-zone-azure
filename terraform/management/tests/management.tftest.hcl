@@ -115,7 +115,7 @@ run "build_management_baseline" {
     condition = (
       azapi_resource.management_rg.name == "rg-lz-example-management-aue" &&
       azapi_resource.management_rg.location == "australiaeast" &&
-      azapi_resource.management_rg.tags["environment"] == "pilot" &&
+      azapi_resource.management_rg.tags["environment"] == "prod" &&
       azapi_resource.management_rg.tags["cost-centre"] == "azure-platform" &&
       azapi_resource.management_rg.tags["data-classification"] == "internal" &&
       azapi_resource.management_rg.tags["org"] == "erritum-poc-ai" &&
@@ -571,40 +571,29 @@ run "vault_mirror_is_audit_only" {
   }
 }
 
-run "labels_disabled" {
-  command = plan
-  assert {
-    condition     = length(azapi_resource_action.merge_platform_labels) == 0
-    error_message = "No implicit tag requests."
-  }
-}
-
-run "labels_reject_missing_owner" {
+run "reject_retired_label_migration" {
   command = plan
   variables {
-    stage_parallel_monitoring    = true
-    stock_compare_dev_vault_name = "kv-example-dev"
-    stage_platform_labels        = true
+    stage_platform_labels = true
   }
-  expect_failures = [var.stage_platform_labels]
+  expect_failures = [azapi_resource.management_rg]
 }
 
-run "labels_merge_two_tags_only" {
+run "reject_retired_owner_override" {
   command = plan
   variables {
-    stage_parallel_monitoring    = true
-    stock_compare_dev_vault_name = "kv-example-dev"
-    stage_platform_labels        = true
-    next_owner_tag               = "example-team"
+    next_owner_tag = "example-team"
   }
-  assert {
-    condition = length(azapi_resource_action.merge_platform_labels) == 16 && alltrue([
-      for item in azapi_resource_action.merge_platform_labels :
-      item.when == "apply" && item.method == "PATCH" && item.type == "Microsoft.Resources/tags@2021-04-01" &&
-      jsonencode(item.body) == jsonencode({ operation = "Merge", properties = { tags = { environment = "prod", owner = "example-team" } } })
-    ])
-    error_message = "Only environment and owner merges are allowed."
+  expect_failures = [azapi_resource.management_rg]
+}
+
+run "reject_replay_with_owner" {
+  command = plan
+  variables {
+    stage_platform_labels = true
+    next_owner_tag        = "example-team"
   }
+  expect_failures = [azapi_resource.management_rg]
 }
 
 run "isolated_route_destinations" {
