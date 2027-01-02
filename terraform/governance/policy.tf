@@ -121,12 +121,12 @@ locals {
   }
 }
 
-resource "azapi_resource" "pilot_audit_definition" {
+resource "azapi_resource" "initial_audit_definition" {
   for_each = local.initial_audit_policies
 
   type      = "Microsoft.Authorization/policyDefinitions@2023-04-01"
   name      = each.key
-  parent_id = azapi_resource.pilot.id
+  parent_id = azapi_resource.initial_group.id
   body = {
     properties = {
       displayName = each.value.display_name
@@ -140,27 +140,27 @@ resource "azapi_resource" "pilot_audit_definition" {
   }
 }
 
-resource "azapi_resource" "pilot_audit_assignment" {
+resource "azapi_resource" "initial_audit_assignment" {
   for_each = local.initial_audit_policies
 
   type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
   name      = each.key
-  parent_id = azapi_resource.pilot.id
+  parent_id = azapi_resource.initial_group.id
   body = {
     properties = {
       displayName        = each.value.display_name
-      policyDefinitionId = "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.pilot_audit_definition[each.key].name}"
+      policyDefinitionId = "${azapi_resource.initial_group.id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.initial_audit_definition[each.key].name}"
       enforcementMode    = each.value.enforcement_mode
     }
   }
 }
 
-resource "azapi_resource" "pilot_extended_audit_definition" {
+resource "azapi_resource" "initial_extended_audit_definition" {
   for_each = local.initial_extended_audit_policies
 
   type      = "Microsoft.Authorization/policyDefinitions@2023-04-01"
   name      = each.key
-  parent_id = azapi_resource.pilot.id
+  parent_id = azapi_resource.initial_group.id
   body = {
     properties = {
       displayName = each.value.display_name
@@ -174,16 +174,16 @@ resource "azapi_resource" "pilot_extended_audit_definition" {
   }
 }
 
-resource "azapi_resource" "pilot_extended_audit_assignment" {
+resource "azapi_resource" "initial_extended_audit_assignment" {
   for_each = local.initial_extended_audit_policies
 
   type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
   name      = each.value.assignment_name
-  parent_id = azapi_resource.pilot.id
+  parent_id = azapi_resource.initial_group.id
   body = {
     properties = {
       displayName        = each.value.display_name
-      policyDefinitionId = "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.pilot_extended_audit_definition[each.key].name}"
+      policyDefinitionId = "${azapi_resource.initial_group.id}/providers/Microsoft.Authorization/policyDefinitions/${azapi_resource.initial_extended_audit_definition[each.key].name}"
       enforcementMode    = each.value.enforcement_mode
     }
   }
