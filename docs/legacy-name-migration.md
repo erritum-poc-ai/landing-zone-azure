@@ -1,5 +1,20 @@
 # Retire legacy landing zone names safely
 
+## Migration status · 2 January 2027
+
+Six checks are complete across sections 2 and 3. The remaining boxes include
+work in progress. A checked box records a verified step for this deployment.
+When using this runbook elsewhere, start with all boxes clear.
+
+| Area | Verified | Still open |
+| --- | --- | --- |
+| Repository and governance | [State address moves](https://github.com/erritum-poc-ai/landing-zone-azure/pull/141), [tag migration cleanup](https://github.com/erritum-poc-ai/landing-zone-azure/pull/143) and [display names](https://github.com/erritum-poc-ai/landing-zone-azure/pull/144) | Keep migration mappings until older states and recovery paths are covered. Verify controls before changing placement. |
+| Project and identity | Same-ID rename preview and offline rollback rehearsal | Complete access and recovery checks before the live switch. |
+| Monitoring | Separate destinations and a full day of matching development events | Verify vault routing, access boundaries and alert delivery. |
+| Recovery | First scheduled cycle and an isolated state restore | Verify a second consecutive scheduled cycle, copy intervals and corrected exports. |
+
+## How to use this checklist
+
 Use **Azure platform** for new work. The owner can stop after phase 2 and
 keep deployed names, Terraform addresses and history. Phase 3 covers optional
 live changes. Skip a wave when the owner accepts the current identifiers.
@@ -129,10 +144,10 @@ diagnostic routing and the next scheduled backup before closing it.
 
 ### Verify the retired smoke workspace
 
-- [ ] Follow the [retired root procedure](../terraform/workload-smoke/README.md).
+- [x] Follow the [retired root procedure](../terraform/workload-smoke/README.md).
   Require empty state and outputs, an empty plan and disabled activation.
   Stop if objects remain. Never apply a removal plan to achieve this check.
-- [ ] Verify `TFC_AZURE_PROVIDER_AUTH=false` only for this retired workspace
+- [x] Verify `TFC_AZURE_PROVIDER_AUTH=false` only for this retired workspace
   after adoption. Preserve masked inputs and backup history, confirm the
   follow-up plan is empty and exclude it from new Entra trusts. Keep the
   standalone example separate.
@@ -174,13 +189,15 @@ addresses during overlap and review retirement in a separate plan.
 
 ### B. Cost centres, labels and budget
 
-- [ ] Check actual billing tags before proposing any merge. If still needed,
+- [x] Check actual billing tags before proposing any merge. If still needed,
   follow the [backup tag procedure](backup-tag-migration.md) before staging
   recovery or additional alerts. Require exactly 15 tag-only actions, verify
   network and identity settings, persist the verified value and review
   action-record cleanup separately. Do not replay it on an expanded inventory.
-- [ ] Review environment and owner labels separately from cost centres.
-  Compare the live tags with the approved environment and owner inputs.
+- [x] Review environment and owner labels separately from cost centres.
+  Check the deployed environment and confirm that each owner tag is populated.
+- [ ] Compare the live tags with the approved environment and owner inputs.
+  Verify masked owner values privately before signing off on the comparison.
   Both platform roots default to `prod`. Set the environment explicitly for
   other deployments. Before upgrading, confirm no label merge actions remain
   in state and require a clean plan. Remove any one-time owner override and
@@ -196,10 +213,11 @@ addresses during overlap and review retirement in a separate plan.
 
 ### C. Monitoring and consumers
 
-- [ ] Reconcile or stage the [parallel monitoring resources](../terraform/management/README.md#phase-3b-monitoring-preview).
+- [x] Reconcile or stage the [parallel monitoring resources](../terraform/management/README.md#phase-3b-monitoring-preview).
   Keep `stage_parallel_monitoring` enabled after creation. Verify the
-  workload, protected and vault audit destinations separately.
-- [ ] Follow the [Stock Compare dev mirror procedure](../terraform/management/README.md).
+  workload, protected and vault audit destinations separately. Staging alone
+  does not establish vault ingestion or alert delivery.
+- [x] Follow the [Stock Compare dev mirror procedure](../terraform/management/README.md).
   Check configuration with `infra/dev/review_monitor.py` once for each
   `REVIEW_STAGED_WORKLOAD` value (`false`, then `true`). For ingestion set
   `VERIFY_INGESTION=true` and require single-workspace attribution for both
