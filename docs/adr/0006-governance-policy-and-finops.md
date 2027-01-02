@@ -39,12 +39,17 @@ standard documented in archived `landing-zone-aws`):
 | Tag | Required value pattern | Purpose |
 | --- | --- | --- |
 | `owner` | Team handle (avoid personal email addresses in public repos) | Incident & budget accountability |
-| `environment` | `dev`, `staging`, `prod`, `sandbox`, or `pilot` | Lifecycle & policy scoping |
+| `environment` | `dev`, `staging`, `prod`, or `sandbox` for new workloads | Lifecycle & policy scoping |
 | `cost-centre` | Non-sensitive code (e.g., `cc-<repo>`) | FinOps attribution & filtered budgets |
 | `data-classification` | `public`, `internal`, `confidential`, `restricted` | Isolation & handling tier |
 | `org` *(new)* | `erritum-poc-ai` | Cross-org billing & inventory consistency |
 | `repo` *(new)* | GitHub repo slug (matches `registry/repos.yaml`) | Exact Resource Graph ↔ registry reconciliation |
 | `managed-by` *(new)* | `terraform` (or approved exception) | Separates IaC from manual/break-glass resources |
+
+Existing deployments retain their original environment value until the
+[separate label migration](../legacy-name-migration.md#b-cost-centres-labels-and-budget)
+is reviewed. See [ADR-0007](0007-azure-platform-naming.md) for naming and
+compatibility requirements.
 
 - **Rollout:** Per [ADR-0003](0003-policy-audit-then-deny-rollout.md), introduce
   the three new tag policies in `Audit` / `DoNotEnforce` mode first, update

@@ -95,7 +95,7 @@ variable "owner_tag" {
 variable "environment_tag" {
   description = "Value for the required environment tag."
   type        = string
-  default     = "pilot"
+  default     = "sandbox"
   nullable    = false
 }
 

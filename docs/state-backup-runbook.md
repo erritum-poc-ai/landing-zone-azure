@@ -26,18 +26,42 @@ targets (tracking [#7](https://github.com/erritum-poc-ai/landing-zone-azure/issu
 - A private operations-journal entry recorded **before** granting temporary
   access to the backup storage account.
 - A clean, temporary local directory outside any Git repository.
+- An independently approved inventory of the workspace IDs and lineages,
+  including the administration workspaces. Keep it separate from the backup
+  being checked. Never paste state, binding maps or credentials into a ticket.
+
+### Choose a recovery host
+
+Use an approved, disposable Linux VM on a trusted network. Prefer an existing
+private path to the backup container. For a one-off local drill, an isolated
+VM on an operator network with a stable, dedicated public IPv4 address can
+use the temporary access procedure below. Keep state out of shared folders,
+cloud sync and terminal output. Use encrypted temporary storage and encrypted
+or disabled swap. Check the Terraform version against the backed-up workspaces.
+
+[Standard Cloud Shell](https://learn.microsoft.com/en-us/azure/cloud-shell/vnet/overview)
+runs in a separate Microsoft network. A successful control-plane read of the
+storage account does not prove access to blobs. Use Cloud Shell for metadata
+checks. A private Cloud Shell session would need a separately approved network
+path, isolation and cleanup controls, and an independently verified toolchain
+before it could handle state. Never allowlist a shared Cloud Shell outbound IP.
 
 ## 1. Open temporary read access
 
-The backup storage account denies all public access except the job subnet, and
-the job identity has add-only access (`blobs/add/action`). For a drill or
-restore, grant yourself the minimum temporary read access:
+The backup storage account denies network access by default. Keep the
+backup job's add-only permission (`blobs/add/action`) unchanged. Check network
+reachability and the operator's data-plane role independently. If either is
+missing, obtain approval for the specific exception before proceeding.
 
-1. Record the planned access in the private operations journal.
-2. Assign `Storage Blob Data Reader` to your signed-in user on the
-   `tfstate-backups` container scope only.
-3. Add your current public IPv4 address (`/32`) to the backup storage
-   account's network rules.
+1. Record the baseline, approved operator, window and cleanup owner privately.
+2. If required, assign temporary `Storage Blob Data Reader` to the approved
+   user on the `tfstate-backups` container only.
+3. If required for an approved external host, allow only its dedicated
+   public IPv4 address (`/32`). [Storage firewall limitations](https://learn.microsoft.com/en-us/azure/storage/common/storage-network-security-limitations)
+   apply to same-region Azure clients. For an Azure VM, use an approved
+   storage service endpoint and subnet rule or a private endpoint with DNS.
+4. Verify container access using Entra authentication before downloading
+   any data. Stop if the identity or network path is unexpected.
 
 ## 2. Download and verify a backup run
 
@@ -105,12 +129,12 @@ Always perform cleanup in a `finally` step (even if verification fails):
 
 1. Delete the local temporary directory containing the downloaded `.tfstate`
    and `settings/` files.
-2. Remove your temporary `/32` IP rule from the backup storage account.
-3. Remove the temporary `Storage Blob Data Reader` role assignment from the
-   `tfstate-backups` container.
+2. Revert only the network exception created for this drill.
+3. Remove only the temporary `Storage Blob Data Reader` assignment created
+   for this drill. Dispose of the temporary host and any associated disks.
 4. Verify:
-   - Storage account `ipRules` count is `0`.
-   - No leftover operator role assignment exists on `tfstate-backups`.
+   - Network rules match the recorded baseline, normally zero IP exceptions.
+   - No temporary operator assignment remains on `tfstate-backups`.
    - The local temporary directory no longer exists.
 5. Update the private operations-journal record with the UTC times, checksum
    verification outcome, and cleanup confirmation.

@@ -126,11 +126,11 @@ locals {
   host_storage_name    = "stlzbkfn${local.name_suffix}"
   function_app_name    = "func-lz-backup-${local.name_suffix}"
 
-  job_subnet_name           = "snet-backup-job"
-  job_subnet_id             = "${azapi_resource.backup_vnet.id}/subnets/${local.job_subnet_name}"
-  deployment_container_name = "app-package"
-  token_secret_name         = "hcp-team-token"
-  pilot_subscription_id     = split("/", var.log_analytics_workspace_id)[2]
+  job_subnet_name            = "snet-backup-job"
+  job_subnet_id              = "${azapi_resource.backup_vnet.id}/subnets/${local.job_subnet_name}"
+  deployment_container_name  = "app-package"
+  token_secret_name          = "hcp-team-token"
+  management_subscription_id = split("/", var.log_analytics_workspace_id)[2]
 
   job_app_settings = {
     AzureWebJobsStorage__accountName = local.host_storage_name
@@ -145,7 +145,7 @@ locals {
     EXPECTED_WORKSPACES              = jsonencode(local.backup_inventory)
     WORKSPACE_BINDINGS               = jsonencode(local.backup_bindings)
     PLATFORM_WORKSPACES              = jsonencode(local.backup_platform)
-    EXPORT_SUBSCRIPTION_IDS          = "${local.pilot_subscription_id},${var.subscription_id}"
+    EXPORT_SUBSCRIPTION_IDS          = "${local.management_subscription_id},${var.subscription_id}"
     EXPORT_APP_NAME_PREFIX           = join(",", var.export_app_name_prefixes)
   }
 

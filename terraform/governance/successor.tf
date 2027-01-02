@@ -24,7 +24,7 @@ resource "azapi_resource" "successor" {
 }
 
 locals {
-  successor_policies = { for key, policy in merge(local.pilot_audit_policies, local.pilot_extended_audit_policies) : key => merge(policy, {
+  successor_policies = { for key, policy in merge(local.initial_audit_policies, local.initial_extended_audit_policies) : key => merge(policy, {
     display_name = replace(policy.display_name, local.initial_group_display_name, "Initial Workloads")
   }) if var.stage_isolated_successor }
 }

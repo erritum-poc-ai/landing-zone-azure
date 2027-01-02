@@ -47,9 +47,10 @@ Keep existing OIDC subjects and backup paths until the
 
 ## Resolving deployed names
 
-**Initial non-production** refers to the original management
-group under `lz-landing-zones` (deployed display name `Pilot`). Verify its ID against `azapi_resource.pilot`
-in the governance state before using it for placement or policy changes.
+**Initial non-production** refers to the original management group under
+`lz-landing-zones`. Verify the governance input `initial_management_group_id`
+against the applied group ID and the Azure hierarchy before making placement
+or policy changes. Follow the [placement preflight](docs/subscription-placement.md#1-read-only-preflight).
 
 Use the latest applied HCP outputs for resource names and IDs. The management
 root provides `management_resource_group_name`, `workload_log_analytics_workspace_id`

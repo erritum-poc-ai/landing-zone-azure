@@ -58,7 +58,7 @@ run "build_private_storage_smoke" {
       azapi_resource.workload_rg[0].type == "Microsoft.Resources/resourceGroups@2025-04-01" &&
       azapi_resource.workload_rg[0].name == "rg-lz-example-workload-smoke-aue" &&
       azapi_resource.workload_rg[0].location == "australiaeast" &&
-      azapi_resource.workload_rg[0].tags["environment"] == "pilot" &&
+      azapi_resource.workload_rg[0].tags["environment"] == "sandbox" &&
       azapi_resource.workload_rg[0].tags["cost-centre"] == "azure-platform" &&
       azapi_resource.workload_rg[0].tags["data-classification"] == "internal" &&
       azapi_resource.workload_rg[0].tags["org"] == "erritum-poc-ai" &&
@@ -81,7 +81,7 @@ run "build_private_storage_smoke" {
       azapi_resource.storage_account[0].body.properties.minimumTlsVersion == "TLS1_2" &&
       azapi_resource.storage_account[0].body.properties.networkAcls.defaultAction == "Deny" &&
       azapi_resource.storage_account[0].body.properties.networkAcls.bypass == "None" &&
-      azapi_resource.storage_account[0].tags["environment"] == "pilot" &&
+      azapi_resource.storage_account[0].tags["environment"] == "sandbox" &&
       azapi_resource.storage_account[0].tags["cost-centre"] == "azure-platform" &&
       azapi_resource.storage_account[0].tags["data-classification"] == "internal"
     )
