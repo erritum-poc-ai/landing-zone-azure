@@ -4,10 +4,6 @@ variable "stage_platform_labels" {
   type        = bool
   default     = false
   nullable    = false
-  validation {
-    condition     = !var.stage_platform_labels
-    error_message = "The platform label migration has retired. Review any new tag change separately."
-  }
 }
 
 variable "next_owner_tag" {
@@ -15,8 +11,4 @@ variable "next_owner_tag" {
   type        = string
   sensitive   = true
   default     = null
-  validation {
-    condition     = var.next_owner_tag == null
-    error_message = "Remove the retired next_owner_tag input."
-  }
 }

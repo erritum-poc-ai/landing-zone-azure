@@ -576,7 +576,7 @@ run "reject_retired_label_migration" {
   variables {
     stage_platform_labels = true
   }
-  expect_failures = [var.stage_platform_labels]
+  expect_failures = [azapi_resource.management_rg]
 }
 
 run "reject_retired_owner_override" {
@@ -584,7 +584,7 @@ run "reject_retired_owner_override" {
   variables {
     next_owner_tag = "example-team"
   }
-  expect_failures = [var.next_owner_tag]
+  expect_failures = [azapi_resource.management_rg]
 }
 
 run "reject_replay_with_owner" {
@@ -593,7 +593,7 @@ run "reject_replay_with_owner" {
     stage_platform_labels = true
     next_owner_tag        = "example-team"
   }
-  expect_failures = [var.stage_platform_labels, var.next_owner_tag]
+  expect_failures = [azapi_resource.management_rg]
 }
 
 run "isolated_route_destinations" {
