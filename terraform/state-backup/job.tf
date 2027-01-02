@@ -491,14 +491,35 @@ resource "azapi_resource" "backup_job" {
   }
 
   lifecycle {
-    # Only these four values are released by the operator. Fail closed if the
+    # The operator releases inventory and export settings. Fail closed if the
     # sorted list ever moves a different setting into one of these positions.
     ignore_changes = [
       body.properties.siteConfig.appSettings[6].value,
+      body.properties.siteConfig.appSettings[7].value,
       body.properties.siteConfig.appSettings[10].value,
       body.properties.siteConfig.appSettings[12].value,
       body.properties.siteConfig.appSettings[13].value,
     ]
+    precondition {
+      condition     = try(keys(local.job_app_settings)[7] == "EXPORT_APP_NAME_PREFIX", false)
+      error_message = "Review the Function export setting position before changing the settings list."
+    }
+    precondition {
+      condition = var.verified_export_prefix_sha256 == null ? true : (
+        var.retain_rollback_package &&
+        var.verified_inventory_hashes != null &&
+        var.verified_export_prefix_sha256 == sha256(local.job_app_settings.EXPORT_APP_NAME_PREFIX)
+      )
+      error_message = "Verify the exact live export value and the complete inventory on the retained Function."
+    }
+    postcondition {
+      condition = try(
+        self.body.properties.siteConfig.appSettings[7].name == "EXPORT_APP_NAME_PREFIX" &&
+        (var.verified_export_prefix_sha256 != null || self.body.properties.siteConfig.appSettings[7].value == local.job_app_settings.EXPORT_APP_NAME_PREFIX),
+        false
+      )
+      error_message = "Export filter changes require an operator release and verified read-back of the stopped Function."
+    }
     precondition {
       condition = alltrue([
         for name, slot in local.inventory_slots : try(keys(local.job_app_settings)[slot] == name, false)
