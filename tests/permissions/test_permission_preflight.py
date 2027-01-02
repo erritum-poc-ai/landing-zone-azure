@@ -51,6 +51,35 @@ def compare(scenario, evidence):
 
 
 class PermissionRegressionTests(unittest.TestCase):
+    def test_operator_access_never_substitutes_for_backup_identity_denials(self):
+        scenario = "routine-identity-isolation"
+        for scope, operation in (
+            ("backup-function", "Microsoft.Web/sites/config/write"),
+            ("platform-log-workspace", "Microsoft.OperationalInsights/workspaces/sharedKeys/action"),
+        ):
+            with self.subTest(scope=scope):
+                evidence = confirmed(scenario)
+                for row in evidence["assessments"]:
+                    row["result"] = "denied"
+                target, = [row for row in evidence["assessments"]
+                           if row["principal"] == "state-backup-apply"
+                           and row["scope"] == scope and row["operation"] == operation]
+                target["principal"] = "backup-operator"
+                self.assertEqual(compare(scenario, evidence),
+                                 [("state-backup-apply", scope, operation, "missing")])
+
+    def test_workspace_read_does_not_establish_key_isolation(self):
+        scenario = "stock-compare-log-isolation"
+        evidence = confirmed(scenario)
+        for row in evidence["assessments"]:
+            row["result"] = "denied"
+        selected = evidence["assessments"][0]
+        required = selected["operation"]
+        selected["operation"] = "Microsoft.OperationalInsights/workspaces/read"
+        selected["result"] = "confirmed"
+        self.assertEqual(compare(scenario, evidence),
+                         [(selected["principal"], selected["scope"], required, "missing")])
+
     def test_routine_access_fails_closed(self):
         scenario = "routine-identity-isolation"
         evidence = confirmed(scenario)
