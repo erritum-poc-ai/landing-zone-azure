@@ -123,7 +123,7 @@ variable "owner_tag" {
 variable "environment_tag" {
   description = "Value for the required environment tag."
   type        = string
-  default     = "pilot"
+  default     = "prod"
   nullable    = false
 }
 
@@ -299,6 +299,11 @@ resource "azapi_resource" "management_rg" {
 
   lifecycle {
     prevent_destroy = true
+
+    precondition {
+      condition     = !var.stage_platform_labels && var.next_owner_tag == null
+      error_message = "The one-time label migration has retired. Remove the staging switch and owner override."
+    }
   }
 }
 
