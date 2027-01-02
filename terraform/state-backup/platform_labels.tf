@@ -1,35 +1,22 @@
+# Reject old automation explicitly instead of silently ignoring its inputs.
 variable "stage_platform_labels" {
-  description = "One-run switch to merge environment and owner on the existing platform inventory."
+  description = "Retired one-time tag migration. Leave disabled."
   type        = bool
   default     = false
   nullable    = false
   validation {
-    condition = !var.stage_platform_labels || (
-      var.environment_tag == "pilot" && var.cost_centre_tag == "azure-platform" &&
-      var.retain_legacy_backup_alert && var.backup_tag_migration_source == null && try(trimspace(var.next_owner_tag) != "" && var.next_owner_tag != var.owner_tag, false)
-    )
-    error_message = "Confirm the original inventory, current labels and a distinct owner before staging."
+    condition     = !var.stage_platform_labels
+    error_message = "The platform label migration has retired. Review any new tag change separately."
   }
 }
 
 variable "next_owner_tag" {
-  description = "Proposed team handle for the one-time merge. Supply privately."
+  description = "Retired migration input. Use owner_tag for the approved owner."
   type        = string
   sensitive   = true
   default     = null
-}
-
-resource "azapi_resource_action" "merge_platform_labels" {
-  for_each    = var.stage_platform_labels ? local.backup_tag_scopes : {}
-  type        = "Microsoft.Resources/tags@2021-04-01"
-  resource_id = "${each.value}/providers/Microsoft.Resources/tags/default"
-  method      = "PATCH"
-  when        = "apply"
-  body = {
-    operation = "Merge"
-    properties = {
-      tags = { environment = "prod", owner = var.next_owner_tag }
-    }
+  validation {
+    condition     = var.next_owner_tag == null
+    error_message = "Remove the retired next_owner_tag input."
   }
-  response_export_values = []
 }

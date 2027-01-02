@@ -180,11 +180,12 @@ addresses during overlap and review retirement in a separate plan.
   network and identity settings, persist the verified value and review
   action-record cleanup separately. Do not replay it on an expanded inventory.
 - [ ] Review environment and owner labels separately from cost centres.
-  Check each root's `stage_platform_labels` prerequisites, including staged
-  monitoring in management. Defer until those prerequisites exist. Verify
-  the exact scopes and billing approval, preserve unrelated tags and reconcile
-  persistent inputs before releasing the workspace. Restore snapshot values
-  only on affected scopes if an approved reversal is needed.
+  Compare the live tags with the approved environment and owner inputs.
+  Both platform roots default to `prod`. Set the environment explicitly for
+  other deployments. Before upgrading, confirm no label merge actions remain
+  in state and require a clean plan. Remove any one-time owner override and
+  leave `stage_platform_labels` disabled. Review future tag changes separately,
+  preserve unrelated tags and retain a rollback snapshot of affected scopes.
 - [ ] Follow the [parallel budget procedure](../terraform/management/README.md).
   Separate the original budget's address move from phase 2. Verify zero Azure
   actions for that move. Keep `parallel_monthly_budget` fixed once created.

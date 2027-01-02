@@ -85,7 +85,7 @@ run "build_immutable_restricted_backup_storage" {
       local.platform_alert_import_id == "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-lz-example-state-backup-aue/providers/Microsoft.Insights/scheduledQueryRules/alert-lz-state-backup-platform-missing?api-version=2023-12-01" &&
       azapi_resource.backup_rg.name == "rg-lz-example-state-backup-aue" &&
       azapi_resource.backup_rg.location == "australiaeast" &&
-      azapi_resource.backup_rg.tags["environment"] == "pilot" &&
+      azapi_resource.backup_rg.tags["environment"] == "prod" &&
       azapi_resource.backup_rg.tags["cost-centre"] == "azure-platform" &&
       azapi_resource.backup_rg.tags["data-classification"] == "restricted" &&
       azapi_resource.backup_rg.tags["org"] == "erritum-poc-ai" &&
@@ -947,38 +947,29 @@ run "parallel_recovery_routes" {
   }
 }
 
-run "labels_disabled" {
-  command = plan
-  assert {
-    condition     = length(azapi_resource_action.merge_platform_labels) == 0
-    error_message = "No implicit tag requests."
-  }
-}
-
-run "labels_reject_missing_owner" {
+run "reject_retired_label_migration" {
   command = plan
   variables {
-    retain_legacy_backup_alert = true
-    stage_platform_labels      = true
+    stage_platform_labels = true
   }
   expect_failures = [var.stage_platform_labels]
 }
 
-run "labels_merge_two_tags_only" {
+run "reject_retired_owner_override" {
   command = plan
   variables {
-    retain_legacy_backup_alert = true
-    stage_platform_labels      = true
-    next_owner_tag             = "example-team"
+    next_owner_tag = "example-team"
   }
-  assert {
-    condition = length(azapi_resource_action.merge_platform_labels) == 15 && alltrue([
-      for item in azapi_resource_action.merge_platform_labels :
-      item.when == "apply" && item.method == "PATCH" && item.type == "Microsoft.Resources/tags@2021-04-01" &&
-      jsonencode(item.body) == jsonencode({ operation = "Merge", properties = { tags = { environment = "prod", owner = "example-team" } } })
-    ])
-    error_message = "Only environment and owner merges are allowed."
+  expect_failures = [var.next_owner_tag]
+}
+
+run "reject_replay_with_owner" {
+  command = plan
+  variables {
+    stage_platform_labels = true
+    next_owner_tag        = "example-team"
   }
+  expect_failures = [var.stage_platform_labels, var.next_owner_tag]
 }
 run "staged_backup_checks_are_inactive" {
   command = plan
