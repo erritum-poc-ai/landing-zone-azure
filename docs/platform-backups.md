@@ -52,7 +52,7 @@ policy. Do not copy state into Git, tickets, terminal logs or workflow artifacts
    Run a fresh Terraform plan. Require zero pending changes before deployment.
    Do not grant the routine apply identity Function write or settings-list
    access. The site GET omits the values, so Terraform can retain old inventory
-   in state. The four lifecycle exclusions keep that cache out of the release
+   in state. The inventory and filter exclusions keep that cache out of the release
    decision. A stored receipt proves the last check only. Recheck Azure
    directly before every deployment and replace the receipt after any change.
    Never restore inventory from the cached site body or use that body for
@@ -64,6 +64,35 @@ policy. Do not copy state into Git, tickets, terminal logs or workflow artifacts
    platform (16:30 UTC) and workload (17:00 UTC) results. If rollback is
    needed, restore the prior settings, alert and job digest together, review
    removal of the new grants and record the coverage gap.
+
+## Change Entra registration coverage after handoff
+
+The platform job selects registrations by display-name prefix. A settings file
+can be written even when an expected registration is missing. Check every
+expected plan and apply subject against its approved application and principal.
+Retain the existing filters. Check the incremental matches in Graph before the
+release, including names that start with the full proposed display name.
+Stop on any extra or missing match.
+
+1. Confirm explicit approval, the release window, stopped Function, idle jobs,
+   rollback settings, existing image digest and the four inventory values above.
+   The operator owns the settings update. Keep Terraform site write and settings
+   list permissions disabled. Never use a cached site body for a settings update.
+2. Preserve unrelated live settings. Update only `EXPORT_APP_NAME_PREFIX` using
+   the approved operator path. Read the exact value back and compare the full
+   settings privately, including all four inventory hashes. Ensure the Function
+   stays stopped. On mismatch, stop and restore the prior reviewed configuration.
+3. Set `export_app_name_prefixes` to the matching ordered list. Set sensitive
+   `verified_export_prefix_sha256` to the lowercase SHA-256 digest of the exact
+   live UTF-8 comma-separated value, without a trailing newline. This supplements
+   the four inventory hashes. Never generate a receipt from the proposed list.
+   An unchanged filter with no prior prefix receipt remains compatible.
+4. Require a fresh zero-change plan, then use the operator release above for
+   both jobs. Verify actual filters, independent export contents and full state
+   coverage after release. On rollback restore the previous settings, inputs,
+   receipts and job configuration, then verify the plan and scheduled backups.
+   Preserve old artifacts. A receipt records one verification, so recheck
+   current values and matching registrations before each release.
 
 ## Verification and first state
 
