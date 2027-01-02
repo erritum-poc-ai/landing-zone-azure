@@ -24,7 +24,7 @@ variables {
 
   tenant_id                  = "00000000-0000-0000-0000-000000000001"
   subscription_id            = "00000000-0000-0000-0000-000000000002"
-  owner_tag                  = "platform-pilot"
+  owner_tag                  = "example-platform-team"
   storage_account_name       = "stlzpstatebak0001"
   budget_start_date          = "2026-12-01"
   budget_alert_emails        = ["alerts@example.com"]

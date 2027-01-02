@@ -48,7 +48,7 @@ override_resource {
   }
 }
 
-run "build_the_pilot_hierarchy" {
+run "build_the_initial_hierarchy" {
   command = plan
 
   assert {
@@ -140,7 +140,7 @@ run "preserve_deployed_display_names" {
   }
 }
 
-run "pilot_policy_enforces_all_verified_rules" {
+run "initial_policy_enforces_all_verified_rules" {
   command = plan
 
   assert {
@@ -162,15 +162,15 @@ run "pilot_policy_enforces_all_verified_rules" {
 
   assert {
     condition = (
-      toset(local.required_pilot_tags) == toset(["owner", "environment", "cost-centre", "data-classification"]) &&
-      local.pilot_audit_policies["lz-audit-resource-tags"].mode == "Indexed" &&
-      local.pilot_audit_policies["lz-audit-rg-tags"].mode == "All" &&
-      local.pilot_audit_policies["lz-audit-location"].rule.allOf[1].notEquals == "australiaeast" &&
-      toset(local.pilot_audit_policies["lz-audit-location"].rule.allOf[2].not.allOf[1].in) == toset(["Microsoft.Insights/diagnosticSettings", "Microsoft.Insights/actionGroups", "Microsoft.Consumption/budgets"]) &&
-      local.pilot_audit_policies["lz-audit-location"].rule.allOf[3].not.allOf[0].equals == "Microsoft.Web/staticSites" &&
-      local.pilot_audit_policies["lz-audit-location"].rule.allOf[3].not.allOf[1].equals == "eastasia" &&
-      local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[0].notEquals == false &&
-      local.pilot_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[1].notEquals == "Disabled"
+      toset(local.required_initial_tags) == toset(["owner", "environment", "cost-centre", "data-classification"]) &&
+      local.initial_audit_policies["lz-audit-resource-tags"].mode == "Indexed" &&
+      local.initial_audit_policies["lz-audit-rg-tags"].mode == "All" &&
+      local.initial_audit_policies["lz-audit-location"].rule.allOf[1].notEquals == "australiaeast" &&
+      toset(local.initial_audit_policies["lz-audit-location"].rule.allOf[2].not.allOf[1].in) == toset(["Microsoft.Insights/diagnosticSettings", "Microsoft.Insights/actionGroups", "Microsoft.Consumption/budgets"]) &&
+      local.initial_audit_policies["lz-audit-location"].rule.allOf[3].not.allOf[0].equals == "Microsoft.Web/staticSites" &&
+      local.initial_audit_policies["lz-audit-location"].rule.allOf[3].not.allOf[1].equals == "eastasia" &&
+      local.initial_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[0].notEquals == false &&
+      local.initial_audit_policies["lz-audit-storage-public"].rule.allOf[1].anyOf[1].notEquals == "Disabled"
     )
     error_message = "Baseline policy rules must preserve the approved region, narrow global exceptions, required tags, and both storage public access checks."
   }
@@ -278,7 +278,7 @@ run "place_prod_subscription_under_lz_prod" {
   }
 }
 
-run "reject_shared_prod_with_pilot_subscription" {
+run "reject_shared_prod_with_initial_subscription" {
   command = plan
 
   variables {

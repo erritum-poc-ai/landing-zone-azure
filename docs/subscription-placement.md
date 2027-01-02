@@ -7,9 +7,9 @@ write or delete Azure role assignments to perform the move.
 
 ## 1. Read-only preflight
 
-- Resolve **Initial non-production** (display name `Pilot`) to the group ID in the reviewed
-  governance configuration (`azapi_resource.pilot.name`). Confirm the ID in
-  Azure before using it as a scope. Display names can be ambiguous.
+- Resolve **Initial non-production** using the reviewed governance input
+  `initial_management_group_id`. Match it to the applied management group's
+  name and Azure ID before using it as a scope. Display names can be ambiguous.
 - Verify the current parent and the full destination ancestry in Azure. Compare
   the initial subscription's effective role assignments with the roles it will
   inherit at **Initial non-production**. Include group membership, role conditions, and deny
@@ -41,8 +41,10 @@ write or delete Azure role assignments to perform the move.
 
 - Verify that Azure reports the expected subscription under **Initial non-production** and that
   the governance workspace does not already manage the association. Prepare a
-  reviewed, one-time Terraform `import` block targeting
-  `azapi_resource.pilot_subscription_placement`. Derive the Azure resource ID
+  reviewed, one-time Terraform `import` block targeting the
+  [initial subscription association](../terraform/governance/main.tf#L200-L212).
+  Check that its name uses `var.subscription_id` and its parent is the
+  initial management group. Derive the Azure resource ID
   from the configured destination and private `subscription_id` workspace
   input; do not commit a resolved ID.
 - Verify the HCP plan shows only the intended import, with no creates, updates,
@@ -58,9 +60,10 @@ credentials, and raw plan output out of this public repository.
 
 ## Successor cutover for an already managed subscription
 
-Use this procedure only for the initial subscription already tracked by
-`azapi_resource.pilot_subscription_placement`. The initial adoption instructions
-above assume an unmanaged association. The [current configuration](../terraform/governance/main.tf)
+Use this procedure only when the [initial subscription association](../terraform/governance/main.tf#L200-L212)
+already has a verified state binding. Record its exact Terraform address in
+the private journal. The initial adoption instructions above assume an
+unmanaged association. The [current configuration](../terraform/governance/main.tf)
 still points to the original group. **Hold the move** until a separate reviewed
 change can represent the successor association and its reversal.
 

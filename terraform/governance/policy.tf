@@ -1,9 +1,9 @@
 locals {
-  required_pilot_tags = ["owner", "environment", "cost-centre", "data-classification"]
+  required_initial_tags = ["owner", "environment", "cost-centre", "data-classification"]
   # ADR-0006 extended tags rolled out in Audit mode before promoting to Deny.
   extended_tags = ["org", "repo", "managed-by"]
 
-  pilot_audit_policies = {
+  initial_audit_policies = {
     "lz-audit-location" = {
       display_name     = "${local.initial_group_display_name}: deny locations outside Australia East except approved global and East Asia resources"
       mode             = "All"
@@ -40,7 +40,7 @@ locals {
       rule = {
         allOf = [
           { field = "type", notEquals = "Microsoft.Resources/subscriptions/resourceGroups" },
-          { anyOf = local.missing_pilot_tags },
+          { anyOf = local.missing_initial_tags },
         ]
       }
     }
@@ -52,7 +52,7 @@ locals {
       rule = {
         allOf = [
           { field = "type", equals = "Microsoft.Resources/subscriptions/resourceGroups" },
-          { anyOf = local.missing_pilot_tags },
+          { anyOf = local.missing_initial_tags },
         ]
       }
     }
@@ -75,7 +75,7 @@ locals {
     }
   }
 
-  missing_pilot_tags = [for tag in local.required_pilot_tags : {
+  missing_initial_tags = [for tag in local.required_initial_tags : {
     anyOf = [
       { field = "tags['${tag}']", exists = "false" },
       { field = "tags['${tag}']", equals = "" },
@@ -91,7 +91,7 @@ locals {
 
   # ADR-0006 audit-first rollout for org, repo, and managed-by tags. Keep in
   # audit mode until existing resources are tagged and compliance is verified.
-  pilot_extended_audit_policies = {
+  initial_extended_audit_policies = {
     "lz-audit-extended-resource-tags" = {
       display_name     = "${local.initial_group_display_name}: audit missing or empty extended resource tags"
       assignment_name  = "lz-audit-ext-res-tags"
@@ -122,7 +122,7 @@ locals {
 }
 
 resource "azapi_resource" "pilot_audit_definition" {
-  for_each = local.pilot_audit_policies
+  for_each = local.initial_audit_policies
 
   type      = "Microsoft.Authorization/policyDefinitions@2023-04-01"
   name      = each.key
@@ -141,7 +141,7 @@ resource "azapi_resource" "pilot_audit_definition" {
 }
 
 resource "azapi_resource" "pilot_audit_assignment" {
-  for_each = local.pilot_audit_policies
+  for_each = local.initial_audit_policies
 
   type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
   name      = each.key
@@ -156,7 +156,7 @@ resource "azapi_resource" "pilot_audit_assignment" {
 }
 
 resource "azapi_resource" "pilot_extended_audit_definition" {
-  for_each = local.pilot_extended_audit_policies
+  for_each = local.initial_extended_audit_policies
 
   type      = "Microsoft.Authorization/policyDefinitions@2023-04-01"
   name      = each.key
@@ -175,7 +175,7 @@ resource "azapi_resource" "pilot_extended_audit_definition" {
 }
 
 resource "azapi_resource" "pilot_extended_audit_assignment" {
-  for_each = local.pilot_extended_audit_policies
+  for_each = local.initial_extended_audit_policies
 
   type      = "Microsoft.Authorization/policyAssignments@2023-04-01"
   name      = each.value.assignment_name
@@ -197,38 +197,38 @@ locals {
     "lz-land-location" = {
       display_name    = "Landing zones: deny resources outside Australia East"
       assignment_name = "lz-land-location"
-      mode            = local.pilot_audit_policies["lz-audit-location"].mode
-      rule            = local.pilot_audit_policies["lz-audit-location"].rule
+      mode            = local.initial_audit_policies["lz-audit-location"].mode
+      rule            = local.initial_audit_policies["lz-audit-location"].rule
     }
     "lz-land-resource-tags" = {
       display_name    = "Landing zones: deny missing or empty resource tags"
       assignment_name = "lz-land-res-tags"
-      mode            = local.pilot_audit_policies["lz-audit-resource-tags"].mode
-      rule            = local.pilot_audit_policies["lz-audit-resource-tags"].rule
+      mode            = local.initial_audit_policies["lz-audit-resource-tags"].mode
+      rule            = local.initial_audit_policies["lz-audit-resource-tags"].rule
     }
     "lz-land-rg-tags" = {
       display_name    = "Landing zones: deny missing or empty resource group tags"
       assignment_name = "lz-land-rg-tags"
-      mode            = local.pilot_audit_policies["lz-audit-rg-tags"].mode
-      rule            = local.pilot_audit_policies["lz-audit-rg-tags"].rule
+      mode            = local.initial_audit_policies["lz-audit-rg-tags"].mode
+      rule            = local.initial_audit_policies["lz-audit-rg-tags"].rule
     }
     "lz-land-storage-public" = {
       display_name    = "Landing zones: deny storage accounts without explicit private settings"
       assignment_name = "lz-land-storage-pub"
-      mode            = local.pilot_audit_policies["lz-audit-storage-public"].mode
-      rule            = local.pilot_audit_policies["lz-audit-storage-public"].rule
+      mode            = local.initial_audit_policies["lz-audit-storage-public"].mode
+      rule            = local.initial_audit_policies["lz-audit-storage-public"].rule
     }
     "lz-land-ext-resource-tags" = {
       display_name    = "Landing zones: deny missing or empty extended resource tags"
       assignment_name = "lz-land-ext-res-tags"
-      mode            = local.pilot_extended_audit_policies["lz-audit-extended-resource-tags"].mode
-      rule            = local.pilot_extended_audit_policies["lz-audit-extended-resource-tags"].rule
+      mode            = local.initial_extended_audit_policies["lz-audit-extended-resource-tags"].mode
+      rule            = local.initial_extended_audit_policies["lz-audit-extended-resource-tags"].rule
     }
     "lz-land-ext-rg-tags" = {
       display_name    = "Landing zones: deny missing or empty extended resource group tags"
       assignment_name = "lz-land-ext-rg-tags"
-      mode            = local.pilot_extended_audit_policies["lz-audit-extended-rg-tags"].mode
-      rule            = local.pilot_extended_audit_policies["lz-audit-extended-rg-tags"].rule
+      mode            = local.initial_extended_audit_policies["lz-audit-extended-rg-tags"].mode
+      rule            = local.initial_extended_audit_policies["lz-audit-extended-rg-tags"].rule
     }
   }
 }

@@ -1,7 +1,8 @@
 # Initial workload smoke test (`workload-smoke`)
 
 This standalone example has no HCP workspace binding. Never point the retired workspace at it.
-A future deployment requires a separate review of the code, authentication and permissions.
+It defaults to the `sandbox` environment tag. Review the code, authentication
+and permissions separately before enabling any deployment.
 
 This root implements the Phase 1 `workload-smoke` verification workload defined
 in the [foundation design](../../docs/foundation-design.md):

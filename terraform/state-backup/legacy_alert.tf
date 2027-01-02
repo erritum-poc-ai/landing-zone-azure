@@ -97,7 +97,7 @@ variable "adopt_platform_backup_alert" {
 }
 
 import {
-  for_each = var.adopt_platform_backup_alert ? toset(["pilot"]) : toset([])
+  for_each = var.adopt_platform_backup_alert ? toset(["platform"]) : toset([])
   to       = azapi_resource.platform_missing_backup_alert
   id       = local.platform_alert_import_id
 }
