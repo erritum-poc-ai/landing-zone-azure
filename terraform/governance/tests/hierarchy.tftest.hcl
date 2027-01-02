@@ -124,19 +124,19 @@ run "sandbox_groups_are_empty_siblings" {
   }
 }
 
-run "preserve_deployed_display_names" {
+run "distinguish_original_group_and_policy_labels" {
   command = plan
 
   assert {
     condition = (
-      azapi_resource.initial_group.body.properties.displayName == "Pilot" &&
+      azapi_resource.initial_group.body.properties.displayName == "Original Workloads" &&
       alltrue([
         for key, definition in merge(azapi_resource.initial_audit_definition, azapi_resource.initial_extended_audit_definition) :
-        startswith(definition.body.properties.displayName, "Pilot: ") &&
+        startswith(definition.body.properties.displayName, "Original Workloads: ") &&
         merge(azapi_resource.initial_audit_assignment, azapi_resource.initial_extended_audit_assignment)[key].body.properties.displayName == definition.body.properties.displayName
       ])
     )
-    error_message = "Preserve the deployed management group label and matching policy labels during naming changes."
+    error_message = "Use the original group label consistently on definitions and assignments."
   }
 }
 
