@@ -34,7 +34,7 @@ override_resource {
 
 override_resource {
   override_during = plan
-  target          = azapi_resource.pilot
+  target          = azapi_resource.initial_group
   values = {
     id = "/providers/Microsoft.Management/managementGroups/lz-example"
   }
@@ -73,15 +73,15 @@ run "build_the_initial_hierarchy" {
 
   assert {
     condition = (
-      azapi_resource.pilot.name == "lz-example" &&
-      azapi_resource.pilot.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id &&
+      azapi_resource.initial_group.name == "lz-example" &&
+      azapi_resource.initial_group.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id &&
       toset(keys(azapi_resource.workload_group)) == toset(["lz-nonprod", "lz-prod"]) &&
       alltrue([
         for wg in values(azapi_resource.workload_group) :
         wg.body.properties.details.parent.id == azapi_resource.branch["lz-landing-zones"].id
       ]) &&
       alltrue([
-        for group in concat([azapi_resource.intermediate_root, azapi_resource.pilot], values(azapi_resource.branch), values(azapi_resource.workload_group)) :
+        for group in concat([azapi_resource.intermediate_root, azapi_resource.initial_group], values(azapi_resource.branch), values(azapi_resource.workload_group)) :
         group.parent_id == "/" && group.type == "Microsoft.Management/managementGroups@2023-04-01"
       ])
     )
@@ -90,9 +90,9 @@ run "build_the_initial_hierarchy" {
 
   assert {
     condition = (
-      azapi_resource.pilot_subscription_placement.type == "Microsoft.Management/managementGroups/subscriptions@2023-04-01" &&
-      azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
-      azapi_resource.pilot_subscription_placement.name == var.subscription_id
+      azapi_resource.initial_subscription_placement.type == "Microsoft.Management/managementGroups/subscriptions@2023-04-01" &&
+      azapi_resource.initial_subscription_placement.parent_id == azapi_resource.initial_group.id &&
+      azapi_resource.initial_subscription_placement.name == var.subscription_id
     )
     error_message = "The approved initial subscription must be placed directly under the initial non-production group."
   }
@@ -116,7 +116,7 @@ run "sandbox_groups_are_empty_siblings" {
 
   assert {
     condition = (
-      azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
+      azapi_resource.initial_subscription_placement.parent_id == azapi_resource.initial_group.id &&
       length(azapi_resource.backup_subscription_placement) == 0 &&
       length(azapi_resource.prod_subscription_placement) == 0
     )
@@ -129,11 +129,11 @@ run "preserve_deployed_display_names" {
 
   assert {
     condition = (
-      azapi_resource.pilot.body.properties.displayName == "Pilot" &&
+      azapi_resource.initial_group.body.properties.displayName == "Pilot" &&
       alltrue([
-        for key, definition in merge(azapi_resource.pilot_audit_definition, azapi_resource.pilot_extended_audit_definition) :
+        for key, definition in merge(azapi_resource.initial_audit_definition, azapi_resource.initial_extended_audit_definition) :
         startswith(definition.body.properties.displayName, "Pilot: ") &&
-        merge(azapi_resource.pilot_audit_assignment, azapi_resource.pilot_extended_audit_assignment)[key].body.properties.displayName == definition.body.properties.displayName
+        merge(azapi_resource.initial_audit_assignment, azapi_resource.initial_extended_audit_assignment)[key].body.properties.displayName == definition.body.properties.displayName
       ])
     )
     error_message = "Preserve the deployed management group label and matching policy labels during naming changes."
@@ -145,16 +145,16 @@ run "initial_policy_enforces_all_verified_rules" {
 
   assert {
     condition = (
-      length(azapi_resource.pilot_audit_definition) == 4 &&
-      length(azapi_resource.pilot_audit_assignment) == 4 &&
+      length(azapi_resource.initial_audit_definition) == 4 &&
+      length(azapi_resource.initial_audit_assignment) == 4 &&
       alltrue([
-        for key, definition in azapi_resource.pilot_audit_definition :
-        definition.parent_id == azapi_resource.pilot.id &&
+        for key, definition in azapi_resource.initial_audit_definition :
+        definition.parent_id == azapi_resource.initial_group.id &&
         definition.body.properties.policyRule.then.effect == "deny" &&
-        azapi_resource.pilot_audit_assignment[key].parent_id == azapi_resource.pilot.id &&
-        azapi_resource.pilot_audit_assignment[key].body.properties.enforcementMode == "Default" &&
-        azapi_resource.pilot_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
-        !can(azapi_resource.pilot_audit_assignment[key].body.identity)
+        azapi_resource.initial_audit_assignment[key].parent_id == azapi_resource.initial_group.id &&
+        azapi_resource.initial_audit_assignment[key].body.properties.enforcementMode == "Default" &&
+        azapi_resource.initial_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.initial_group.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
+        !can(azapi_resource.initial_audit_assignment[key].body.identity)
       ])
     )
     error_message = "All four verified baseline policies must enforce Deny/Default with group-scoped assignments and no remediation identity."
@@ -176,18 +176,18 @@ run "initial_policy_enforces_all_verified_rules" {
   }
   assert {
     condition = (
-      length(azapi_resource.pilot_extended_audit_definition) == 2 &&
-      length(azapi_resource.pilot_extended_audit_assignment) == 2 &&
+      length(azapi_resource.initial_extended_audit_definition) == 2 &&
+      length(azapi_resource.initial_extended_audit_assignment) == 2 &&
       toset(local.extended_tags) == toset(["org", "repo", "managed-by"]) &&
       alltrue([
-        for key, definition in azapi_resource.pilot_extended_audit_definition :
-        definition.parent_id == azapi_resource.pilot.id &&
+        for key, definition in azapi_resource.initial_extended_audit_definition :
+        definition.parent_id == azapi_resource.initial_group.id &&
         definition.body.properties.policyRule.then.effect == "audit" &&
-        azapi_resource.pilot_extended_audit_assignment[key].parent_id == azapi_resource.pilot.id &&
-        length(azapi_resource.pilot_extended_audit_assignment[key].name) <= 24 &&
-        azapi_resource.pilot_extended_audit_assignment[key].body.properties.enforcementMode == "Default" &&
-        azapi_resource.pilot_extended_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.pilot.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
-        !can(azapi_resource.pilot_extended_audit_assignment[key].body.identity)
+        azapi_resource.initial_extended_audit_assignment[key].parent_id == azapi_resource.initial_group.id &&
+        length(azapi_resource.initial_extended_audit_assignment[key].name) <= 24 &&
+        azapi_resource.initial_extended_audit_assignment[key].body.properties.enforcementMode == "Default" &&
+        azapi_resource.initial_extended_audit_assignment[key].body.properties.policyDefinitionId == "${azapi_resource.initial_group.id}/providers/Microsoft.Authorization/policyDefinitions/${definition.name}" &&
+        !can(azapi_resource.initial_extended_audit_assignment[key].body.identity)
       ])
     )
     error_message = "ADR-0006 extended tag policies must stay in Audit/Default mode scoped to the initial non-production group with no remediation identity."
@@ -394,10 +394,10 @@ run "empty_successor_preserves_placement" {
     values          = { id = "/providers/Microsoft.Management/managementGroups/lz-initial-workloads" }
   }
   assert {
-    condition = (azapi_resource.pilot_subscription_placement.parent_id == azapi_resource.pilot.id &&
+    condition = (azapi_resource.initial_subscription_placement.parent_id == azapi_resource.initial_group.id &&
       length(azapi_resource.successor_assignment) == 6 &&
       alltrue([for key, rule in azapi_resource.successor_definition :
-        rule.body.properties.policyRule == merge(azapi_resource.pilot_audit_definition, azapi_resource.pilot_extended_audit_definition)[key].body.properties.policyRule &&
+        rule.body.properties.policyRule == merge(azapi_resource.initial_audit_definition, azapi_resource.initial_extended_audit_definition)[key].body.properties.policyRule &&
         azapi_resource.successor_assignment[key].parent_id == azapi_resource.successor[0].id
     ]))
     error_message = "The sibling must have equivalent policy rules without moving subscriptions."

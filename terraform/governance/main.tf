@@ -138,7 +138,7 @@ resource "azapi_resource" "branch" {
   }
 }
 
-resource "azapi_resource" "pilot" {
+resource "azapi_resource" "initial_group" {
   type      = local.management_group_type
   name      = var.initial_management_group_id
   parent_id = "/"
@@ -197,13 +197,13 @@ resource "azapi_resource" "move_sandbox" {
   }
 }
 
-resource "azapi_resource" "pilot_subscription_placement" {
+resource "azapi_resource" "initial_subscription_placement" {
   type = "Microsoft.Management/managementGroups/subscriptions@2023-04-01"
   # AzAPI imports the ARM resource name without a sensitivity mark. Match
   # that representation to avoid scheduling an update to an identical name.
   # The input remains sensitive in HCP; plan details stay in the workspace.
   name      = nonsensitive(var.subscription_id)
-  parent_id = azapi_resource.pilot.id
+  parent_id = azapi_resource.initial_group.id
   body      = {}
 
   lifecycle {
