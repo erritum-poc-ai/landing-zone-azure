@@ -86,6 +86,13 @@ change can represent the successor association and its reversal.
    zero subscriptions under the successor. An omitted children field, a
    filtered portal view or a denied read cannot establish emptiness. Repeat
    these checks immediately before the move.
+
+   If assignment counts differ, compare inherited assignment IDs first.
+   For each extra direct grant, check the principal and role definition IDs,
+   role permissions, conditions, delegation and any applicable denies. Record
+   whether a parent already grants the same access on both branches. Keep
+   any removal separate from the move and verify the original grant can be
+   restored. A policy author role alone does not prove placement rights.
 3. **Review creator access while empty.** If the exact direct governance
    Owner assignment remains, review the [guarded removal](../terraform/governance/owner_removal.tf)
    separately. Verify inherited Policy Author and recovery access. Require
