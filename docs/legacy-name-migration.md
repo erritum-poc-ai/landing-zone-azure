@@ -2,20 +2,20 @@
 
 ## Migration status · 2 January 2027
 
-**58 of 113 checks verified.** Checks differ in risk and effort. Keep the project
+**69 of 122 checks verified.** Checks differ in risk and effort. Keep the project
 switch on hold until the owner joins and the required evidence is complete.
 
 | Area | Verified | Open |
 | --- | ---: | ---: |
-| 1. Baseline | 3 | 2 |
-| 2. Repository and smoke | 9 | 3 |
-| 3A. Project and identity | 8 | 13 |
-| 3B. Labels and budgets | 7 | 5 |
-| 3C. Monitoring | 21 | 16 |
+| 1. Baseline | 4 | 2 |
+| 2. Repository and smoke | 10 | 3 |
+| 3A. Project and identity | 10 | 13 |
+| 3B. Labels and budgets | 10 | 3 |
+| 3C. Monitoring | 23 | 16 |
 | 3D. Recovery | 7 | 5 |
-| 3E. Governance | 3 | 6 |
-| 4. Retirement | 0 | 5 |
-| **Total** | **58** | **55** |
+| 3E. Governance | 4 | 6 |
+| 4. Retirement | 1 | 5 |
+| **Total** | **69** | **53** |
 
 Each tick records one observed result for this deployment. An open box
 needs evidence or a decision. Recheck time-sensitive results before acting.
@@ -53,7 +53,8 @@ authorize an apply, rename, access change, move or deletion.
 - [x] Scan tracked content and paths across the connected repositories.
 - [x] Classify active routing dependencies separately from labels, historical mappings and archived material.
 - [x] Verify the affected workspaces use manual apply and check lock status at inventory time.
-- [ ] Complete the private object inventory below, including restricted scopes.
+- [x] Reconcile visible shared and backup resources across the available inventory views.
+- [ ] Complete the private object inventory below, including restricted scopes and service-managed children.
 - [ ] Recheck rollback access, concurrency and fresh plans immediately before each live wave.
 
 Scan tracked content and paths for the exact initial management group ID
@@ -124,6 +125,7 @@ destination. The original workload ID also scopes the retained backup rule.
 - [x] Run formatting, root validation, mocked Terraform tests and Python regression suites.
 - [x] Verify the independent repository wording changes on the merged default branches.
 - [x] Recheck tracked paths and identify the remaining Terraform migration sources.
+- [x] Check workspace inputs, visible variable sets and environment overrides for routing and retired label controls.
 - [ ] Confirm effective input precedence and full destination IDs across all downstream callers.
 - [ ] Prove equivalence for each affected revision and confirm unchanged routing through the next scheduled backup.
 - [ ] Remove compatibility mappings only after all affected states and recovery paths are covered.
@@ -174,6 +176,7 @@ diagnostic routing and the next scheduled backup before closing it.
 - [x] Verify activation is disabled and the plan is empty.
 
 Stop if objects remain. Never apply a removal plan to achieve this check.
+
 #### S2 · Authentication
 
 - [x] Confirm `TFC_AZURE_PROVIDER_AUTH=false` on the retired workspace after adoption.
@@ -198,21 +201,29 @@ addresses during overlap and review retirement in a separate plan.
 - [x] Check direct project tags and confirm both configured team names in the preview.
 - [x] Verify the rename preview preserves the project ID, grants, tags and workspace assignments.
 - [ ] Reconcile both team IDs, memberships and effective grants with an organization administrator.
-- [ ] Verify variable sets, integrations and organization-wide name collisions with full visibility.
+- [x] Compare visible project and team listings with the configured access mappings and record discrepancies.
+- [ ] Reconcile variable sets, integrations and organization-wide name collisions with full visibility.
 - [ ] Review a fresh actionable plan against the approved inventory during the attended window.
 
 Follow [HCP administration](../terraform/hcp-admin/README.md#staging-a-name-change).
 Keep map keys stable. Use only approved names and the exact verified
 `rename_tags` map, even when empty. Reject replacements or access changes.
+
 #### A2 · Trust overlap
 
 - [x] Match current and proposed subjects by workspace and phase in the operator inventory.
 - [x] Verify distinct plan and apply identities across the active roster.
 - [ ] Reconfirm issuer, audience and exact subjects against [bootstrap](bootstrap.md) before switching.
 - [ ] Verify effective permissions and other project-scoped integrations. Never give plan identities apply rights.
-- [ ] Record the overlap expiry and named rollback owner. Confirm reverse access before the switch.
+- [x] Document the proposed trust overlap, rollback checkpoint and stop conditions.
+- [ ] Record the agreed expiry and named rollback owner. Confirm reverse access before the switch.
 
-Keep both sets of trusts available during the approved overlap.
+Keep both sets of trusts available during the approved overlap. The proposed
+window starts when the owner and operator confirm forward and reverse access.
+Reserve the second half for rollback. At the midpoint, reverse if validation
+cannot finish in time. At expiry, stop and escalate unresolved overlap.
+Never delete a trust on a timer.
+
 #### A3 · Backup readiness
 
 - [x] Rehearse the forward and reverse project mapping offline with unchanged administration bindings.
@@ -226,6 +237,7 @@ Compare `hcp_projects`, `expected_workspaces`, `platform_workspaces`,
 `workspace_bindings` and `export_app_name_prefixes` with the
 [backup configuration](../terraform/state-backup/README.md). Preserve IDs and
 lineages. Hold the rename if the job or its deployment identity cannot operate across the switch.
+
 #### A4 · Attended switch and verification
 
 - [ ] Obtain separate approval and rename the project in place during the attended window.
@@ -247,24 +259,28 @@ If tags still need migration elsewhere, follow the [backup tag procedure](backup
 before staging recovery or additional alerts. Require exactly 15 tag-only actions,
 verify network and identity settings, persist the verified value and review
 action-record cleanup separately. Do not replay it on an expanded inventory.
+
 #### B2 · Label presence
 
 - [x] Verify deployed environment labels separately from cost centres.
 - [x] Confirm each owner tag is populated.
+
 #### B2b · Exact label values
 
 - [ ] Compare live labels with approved inputs, including a private comparison of masked owner values.
-- [ ] Verify no label merge actions remain in state and require a clean upgrade plan.
-- [ ] Confirm any one-time owner override is removed and `stage_platform_labels` is disabled.
+- [x] Verify no label merge actions remain in state and require a clean upgrade plan.
+- [x] Confirm any one-time owner override is removed and `stage_platform_labels` is disabled.
 
 Both platform roots default to `prod`. Set the environment explicitly elsewhere.
 Review future tag changes separately, preserve unrelated tags and retain a rollback snapshot.
+
 #### B3 · Budget coverage
 
 - [x] Reconcile the replacement platform budget in state and confirm the original is absent.
 - [x] Verify the monthly periods and all four enabled notification thresholds on both subscriptions.
 - [x] Check recipient consistency within each budget and review current and forecast spend.
-- [ ] Confirm amounts and intended recipients against the approved subscription budgets.
+- [x] Match live subscription scopes, amounts and start dates to the corresponding Terraform budget plans.
+- [ ] Confirm intended recipients against the approved subscription budgets.
 - [ ] Obtain evidence of genuine budget notification delivery and reconcile any duplicates.
 
 For a new migration follow the [parallel budget procedure](../terraform/management/README.md).
@@ -281,6 +297,7 @@ If coverage differs retain the original and review removal of the copy. Do not r
 - [x] Verify each staged workspace has its expected daily cap.
 
 Keep `stage_parallel_monitoring` enabled after creation. Staging alone does not prove ingestion or delivery.
+
 #### C2 · Stock Compare development logs
 
 - [x] Verify the original and staged workload routes independently.
@@ -292,15 +309,18 @@ Follow the [mirror procedure](../terraform/management/README.md). Run
 Set `VERIFY_INGESTION=true` and require single-workspace attribution for both
 streams. On ambiguous results hold cutover and compare workspace-scoped
 evidence before the [vault audit mirror](dev-vault-mirror.md).
+
 #### C3 · Mirror parity
 
 - [x] Compare shared Activity Log events in the common window.
 - [x] Compare production Activity Log events independently.
 - [x] Match backup Activity Log events, Blob writes and diagnostics across destinations.
-- [ ] Resolve or explicitly accept the historical shared lead-in and metric differences.
+- [x] Bound the historical Activity Log and storage metric differences by time and check for recurrence.
+- [ ] Resolve or explicitly accept those differences before retiring the original history.
 - [ ] Complete the [backup mirror sequence](backup-log-mirrors.md) for every remaining source.
 
 Proceed one source at a time. Check ownership before adopting an existing Activity Log setting.
+
 #### C4 · Scheduled job logging
 
 - [x] Verify the [active job environment](backup-log-mirrors.md#container-apps-jobs) separately from the stopped rollback Function.
@@ -312,16 +332,18 @@ Proceed one source at a time. Check ownership before adopting an existing Activi
 
 Check each execution's timestamps, ingestion delay, errors, duplicates and billable volume.
 Do not count a manual release as a daily cycle.
+
 #### C5 · Freshness rules
 
 - [x] Stage both replacement rules with `stage_protected_backup_alerts` and verify originals remain active.
 - [x] Verify fresh writes and scoped reader grants.
 - [x] Run both queries on both destinations with live data, one omission and all records omitted.
 - [ ] Confirm each rule identity can execute its query and deliver a notification.
-- [ ] Test each staged cap alert individually and record delivery before adding it to `active_parallel_cap_alerts`.
+- [ ] Verify individual test delivery for each cap alert, including already active rules.
 - [ ] Obtain separate approval for `enable_protected_backup_alerts` and verify both coverage levels after activation.
 
 Revert activation to false if verification fails. Query simulations do not send alerts.
+
 #### C6 · Access and event coverage
 
 - [x] Verify dedicated console and system table delivery for workload and platform events.
@@ -329,7 +351,9 @@ Revert activation to false if verification fails. Query simulations do not send 
 - [ ] Prove workload identities cannot query protected logs and intended readers can.
 - [ ] Verify event coverage across workers, Stock Compare, subscription Activity Logs, storage and vault diagnostics.
 
+Require delivery evidence before adding new rules to `active_parallel_cap_alerts`.
 Use C5 for cap delivery tests. A denial for a review identity does not establish workload isolation.
+
 #### C7 · Vault routing
 
 - [x] Check the source diagnostic settings and confirm the original route remains in place.
@@ -340,15 +364,18 @@ Use C5 for cap delivery tests. A denial for a review identity does not establish
 
 If parallel routing is unsupported, rehearse a reversible switch first.
 Retain the current route if a gap cannot be excluded.
+
 #### C8 · Alert switch
 
 - [x] Compare the replacement query rules' criteria and action groups with the originals.
 - [ ] Require effective managed identity permissions and end-to-end delivery from C5 before switching.
 - [ ] Verify the original rollback rule remains bound to its original workspace after the switch.
+
 #### C9 · History and rollback
 
 - [x] Check workspace retention for the original platform and staged destinations.
-- [ ] Confirm per-table overrides, legal holds and last required event dates.
+- [x] Compare table retention and archive overrides with workspace defaults on original and staged destinations.
+- [ ] Confirm legal holds and last required event dates with the data owners.
 - [ ] Demonstrate both histories remain queryable through the required retention window.
 
 On missing events, unexpected access or alert failure, restore the prior
@@ -408,10 +435,19 @@ and keep the current group if replacement has no operational benefit.
 - [x] Compare the policy maps used by the current and successor configurations.
 - [ ] Verify the successor's parent and prove it has no descendants.
 - [ ] Compare effective policies, exemptions, exclusions, assignments, conditions and denies.
-- [ ] Prove forward and reverse permissions and rehearse both directions in a sandbox.
+- [x] Model forward and reverse association handoffs offline, including refusal on conflicting parent evidence.
+- [ ] Prove forward and reverse permissions and rehearse both directions in an isolated Azure sandbox.
 
 Follow the [successor procedure](subscription-placement.md#successor-cutover-for-an-already-managed-subscription).
 Access denied is inconclusive. Do not reuse the initial import.
+
+For either direction, freeze changes and require one binding matching the
+observed source. The operator moves one subscription only after approval.
+Independently confirm the target parent before the reviewed state-only
+handoff. Require one binding and a clean follow-up plan. If validation fails,
+read the actual parent again and obtain approval for the inverse sequence.
+Stop on missing, conflicting or duplicate bindings. Never replay a move blindly.
+
 #### E2 · Placement
 
 - [ ] Obtain approval for the exact placement change and its reversal.
@@ -423,7 +459,23 @@ Access denied is inconclusive. Do not reuse the initial import.
 - [ ] Record the exact plan, commit, owner approval, change window, rollback owner and before/after IDs privately.
 - [ ] Reconcile the evidence and retention dates. Reject unplanned replacements, permission expansion or monitoring gaps.
 - [ ] Require a clean follow-up plan and service-owner acceptance for each wave before continuing.
+- [x] Document the dependency order and rollback conditions for retirement.
 - [ ] Verify every live consumer has switched and rollback windows and holds have expired.
 - [ ] Obtain separate deletion approval after reviewing every child resource.
+
+### Retirement dependencies
+
+| Order | Release condition | Keep available for rollback |
+| --- | --- | --- |
+| 1. Identity | Both phases, team access, exports and copies work under the new name. | Original subjects, project ID and settings until separately reviewed removal. |
+| 2. Monitoring | Consumers use verified destinations. Resolve gaps and prove isolation and alert delivery. | Original routes, rules and both histories through retention and holds. |
+| 3. Backup | If replacing the group, prove the new path with two scheduled cycles and an isolated restore. | Previous scheduler disabled, immutable copies, keys and access. Never run both schedules. |
+| 4. Placement | Demonstrate equivalent controls and verify the new parent, state and workload health. | Previous parent and policies until the reversal window closes. |
+| 5. Compatibility | All active and restorable states can upgrade safely. | Address mappings until that evidence is complete. |
+
+Inventory service-managed groups separately. Check both the group's
+`managedBy` reference and the owning environment's infrastructure group.
+Retire them through their owning service. Never independently rename or
+delete a managed group to remove a historical identifier.
 
 Keep historical state, audit records and immutable backups intact.
