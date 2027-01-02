@@ -2,7 +2,7 @@
 
 ## Migration status · 2 January 2027
 
-**69 of 122 checks verified.** Checks differ in risk and effort. Keep the project
+**70 of 122 checks verified.** Checks differ in risk and effort. Keep the project
 switch on hold until the owner joins and the required evidence is complete.
 
 | Area | Verified | Open |
@@ -10,12 +10,12 @@ switch on hold until the owner joins and the required evidence is complete.
 | 1. Baseline | 4 | 2 |
 | 2. Repository and smoke | 10 | 3 |
 | 3A. Project and identity | 10 | 13 |
-| 3B. Labels and budgets | 10 | 3 |
+| 3B. Labels and budgets | 11 | 2 |
 | 3C. Monitoring | 23 | 16 |
 | 3D. Recovery | 7 | 5 |
 | 3E. Governance | 4 | 6 |
 | 4. Retirement | 1 | 5 |
-| **Total** | **69** | **53** |
+| **Total** | **70** | **52** |
 
 Each tick records one observed result for this deployment. An open box
 needs evidence or a decision. Recheck time-sensitive results before acting.
@@ -280,8 +280,12 @@ Review future tag changes separately, preserve unrelated tags and retain a rollb
 - [x] Verify the monthly periods and all four enabled notification thresholds on both subscriptions.
 - [x] Check recipient consistency within each budget and review current and forecast spend.
 - [x] Match live subscription scopes, amounts and start dates to the corresponding Terraform budget plans.
-- [ ] Confirm intended recipients against the approved subscription budgets.
+- [x] Confirm intended recipients against the approved subscription budgets.
 - [ ] Obtain evidence of genuine budget notification delivery and reconcile any duplicates.
+
+An owner can confirm the configured recipients in the read-only JSON view.
+Record the scope and confirmation time privately. A successful action group
+test does not establish delivery of a budget threshold email.
 
 For a new migration follow the [parallel budget procedure](../terraform/management/README.md).
 Separate the original budget address move from phase 2 and require zero Azure actions.
@@ -318,6 +322,11 @@ evidence before the [vault audit mirror](dev-vault-mirror.md).
 - [x] Bound the historical Activity Log and storage metric differences by time and check for recurrence.
 - [ ] Resolve or explicitly accept those differences before retiring the original history.
 - [ ] Complete the [backup mirror sequence](backup-log-mirrors.md) for every remaining source.
+
+When event IDs repeat, compare record counts on each route by ID, timestamp,
+resource, operation, status and category. Preserve repeated rows for review.
+Do not deduplicate before the comparison. Record when each route began
+delivering and distinguish historical gaps from ongoing divergence.
 
 Proceed one source at a time. Check ownership before adopting an existing Activity Log setting.
 
@@ -370,6 +379,10 @@ Retain the current route if a gap cannot be excluded.
 - [x] Compare the replacement query rules' criteria and action groups with the originals.
 - [ ] Require effective managed identity permissions and end-to-end delivery from C5 before switching.
 - [ ] Verify the original rollback rule remains bound to its original workspace after the switch.
+
+When an older alert still shows as fired, compare its rule ID and original
+scope with the active rules. Check the evaluation window and the last action
+time. Action history alone cannot prove that a recipient got an email.
 
 #### C9 · History and rollback
 
@@ -472,6 +485,11 @@ Stop on missing, conflicting or duplicate bindings. Never replay a move blindly.
 | 3. Backup | If replacing the group, prove the new path with two scheduled cycles and an isolated restore. | Previous scheduler disabled, immutable copies, keys and access. Never run both schedules. |
 | 4. Placement | Demonstrate equivalent controls and verify the new parent, state and workload health. | Previous parent and policies until the reversal window closes. |
 | 5. Compatibility | All active and restorable states can upgrade safely. | Address mappings until that evidence is complete. |
+
+For each retained path, calculate a provisional review date from its latest
+verified write plus the applicable retention period. Move the date forward
+on every later write. Check longer holds and the last required event with
+the data owner. A review date never authorizes deletion.
 
 Inventory service-managed groups separately. Check both the group's
 `managedBy` reference and the owning environment's infrastructure group.
